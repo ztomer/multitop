@@ -153,10 +153,10 @@ dependencies {
     implementation("androidx.camera:camera-view:1.7.0")
     implementation("com.google.zxing:core:3.5.4")
     // A3 push (owner ruling OW.26, "both, ntfy first"). The UnifiedPush
-    // connector 3.3.5 (newest, 2026) registers with the phone's distributor and
+    // connector 3.3.6 (newest, 2026) registers with the phone's distributor and
     // decrypts RFC 8291 Web Push itself; Firebase Messaging 26.0.2 (newest) is
     // the fallback route when the phone has no distributor.
-    implementation("org.unifiedpush.android:connector:3.3.5")
+    implementation("org.unifiedpush.android:connector:3.3.6")
     implementation("com.google.firebase:firebase-messaging:26.0.2")
 
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
