@@ -148,9 +148,9 @@ dependencies {
     // decodes them. Pure Java, so the decoder is tested on the JVM against the
     // QR code the server really draws, and it reads both polarities
     // (DecodeHintType.ALSO_INVERTED): the terminal code is light-on-dark.
-    implementation("androidx.camera:camera-camera2:1.6.2")
-    implementation("androidx.camera:camera-lifecycle:1.6.2")
-    implementation("androidx.camera:camera-view:1.6.2")
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
+    implementation("androidx.camera:camera-view:1.7.0")
     implementation("com.google.zxing:core:3.5.4")
     // A3 push (owner ruling OW.26, "both, ntfy first"). The UnifiedPush
     // connector 3.3.5 (newest, 2026) registers with the phone's distributor and

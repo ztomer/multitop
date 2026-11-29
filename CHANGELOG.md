@@ -14,6 +14,7 @@ document for anything before this point.
   currency refused the push. The pairing QR golden test passes unchanged.
 - Gradle 9.9.1 -> 9.9.3: lint's AndroidGradlePluginVersion is an Error here. The
   wrapper names 9.9.3 with its published sha256.
+- CameraX 1.6.2 -> 1.7.0 (camera2, lifecycle, view).
 - lifecycle-runtime-compose 2.11.0 -> 2.11.1.
 - Compose BOM 2026.09.00 -> 2026.11.01 (lint's GradleDependency, an Error here).
 
