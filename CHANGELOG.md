@@ -9,6 +9,11 @@ document for anything before this point.
 
 ## Unreleased
 
+### Security — curve25519-dalek 5.1.0 for RUSTSEC-2026-0620 (MON.PUSHRED1120)
+- The AVX-512 scalar multiplication advisory (published 2026-11-29) covers
+  curve25519-dalek below 5.1.0, reached through ed25519-dalek in multitop-vault;
+  `Cargo.lock` and `fuzz/Cargo.lock` both resolve 5.1.0.
+
 ### Changed — dependencies current again, so the push gate passes (MON.PUSHRED1120)
 - qrcode 0.14.1 -> 0.15.0 (a major, in its own commit): the rust gate's dependency
   currency refused the push. The pairing QR golden test passes unchanged.
