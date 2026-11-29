@@ -143,7 +143,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     // CameraX for the scanner's frames; ZXing (core 3.5.4, released 2025-11)
     // decodes them. Pure Java, so the decoder is tested on the JVM against the
     // QR code the server really draws, and it reads both polarities
