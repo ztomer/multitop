@@ -340,6 +340,20 @@ fn a_cpufreq_reading_is_averaged_across_the_cores_that_report_one() {
 }
 
 #[test]
+fn a_cpufreq_tree_under_a_long_root_is_still_read() {
+    // A root well past the live one's 54 bytes, as a deep TMPDIR gives: a
+    // path buffer sized to /sys alone read it as "no clock".
+    let root = tempfile::tempdir().expect("tempdir");
+    let deep = root.path().join("d".repeat(120)).join("e".repeat(120));
+    let core = deep.join("cpu0/cpufreq");
+    std::fs::create_dir_all(&core).expect("mkdir");
+    std::fs::write(core.join("scaling_cur_freq"), "1800000\n").expect("write");
+    let mhz = multitop_agent::cpufreq::scaling_mhz_under(deep.to_str().expect("utf-8"))
+        .expect("a clock under a long root");
+    assert!((mhz - 1800.0).abs() < 0.01, "{mhz}");
+}
+
+#[test]
 fn a_cpufreq_file_that_says_nothing_usable_yields_no_clock() {
     // A zero is not a measurement of an idle core; it is the absence of one,
     // and drawing it as 0 MHz would be inventing a reading.

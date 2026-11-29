@@ -9,6 +9,13 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — a deep TMPDIR no longer turns agent tests red (MON.PUSHRED1120)
+- The cpufreq sampler built its path in a 96-byte stack buffer sized to the
+  live `/sys` root, so a root that did not fit read as "no clock"; the buffer is
+  `PATH_MAX` now, held once per pass. The fake Docker socket of
+  `docker_transport_test` falls back to `/tmp` when the temp dir leaves no room
+  in `sun_path`. The gate's per-step TMPDIR (~70 bytes) turned both red.
+
 ### Security — curve25519-dalek 5.1.0 for RUSTSEC-2026-0620 (MON.PUSHRED1120)
 - The AVX-512 scalar multiplication advisory (published 2026-11-29) covers
   curve25519-dalek below 5.1.0, reached through ed25519-dalek in multitop-vault;

@@ -43,10 +43,10 @@ impl Mean {
 #[must_use]
 pub fn scaling_mhz_under(root: &str) -> Option<f64> {
     let mut mean = Mean::default();
+    let mut path_buf = [0u8; crate::consts::SYSFS_PATH_BUF];
     for cpu in 0..crate::consts::CPUFREQ_PROBE_CORES {
-        let mut path = [0u8; crate::consts::SYSFS_PATH_BUF];
         let Some(path) = fmt_into(
-            &mut path,
+            &mut path_buf,
             format_args!("{root}/cpu{cpu}/cpufreq/scaling_cur_freq"),
         ) else {
             break;

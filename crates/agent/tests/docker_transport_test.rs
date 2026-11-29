@@ -30,14 +30,27 @@ use multitop_agent::docker::{
 /// A unix socket in the temp dir that is removed when the test ends.
 struct TempSocket(PathBuf);
 
+/// `sockaddr_un.sun_path` holds 104 bytes on macOS (108 on Linux), its NUL
+/// included: a socket path longer than this cannot be bound at all.
+const SUN_PATH_MAX: usize = 103;
+
 impl TempSocket {
     fn new(tag: &str) -> Self {
         static N: AtomicUsize = AtomicUsize::new(0);
-        let path = std::env::temp_dir().join(format!(
+        let name = format!(
             "multitop-fake-docker-{tag}-{}-{}.sock",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
-        ));
+        );
+        // The temp dir when the socket fits in it; a deep TMPDIR (a gate's
+        // per-step one is ~70 bytes) leaves no room, and bind() refuses the
+        // path, so the socket goes to /tmp, whose name always fits.
+        let in_tmpdir = std::env::temp_dir().join(&name);
+        let path = if in_tmpdir.as_os_str().len() <= SUN_PATH_MAX {
+            in_tmpdir
+        } else {
+            PathBuf::from("/tmp").join(&name)
+        };
         let _ = std::fs::remove_file(&path);
         Self(path)
     }
