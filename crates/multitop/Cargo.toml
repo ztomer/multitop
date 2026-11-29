@@ -58,7 +58,7 @@ rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "
 sha2 = "0.11"
 base64 = "0.23"
 # The pairing string as a terminal QR code; no image backend.
-qrcode = { version = "0.14.1", default-features = false }
+qrcode = { version = "0.15.0", default-features = false }
 # A3 push (docs/roadmap.md): the alert's way to the phone. `ring` is already the
 # one crypto provider in the graph (rustls, rcgen); declared so the RFC 8291
 # WebPush seal (P-256 ECDH, HKDF, AES-128-GCM) and FCM's RS256 assertion are ours.
