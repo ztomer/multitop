@@ -3,14 +3,14 @@
 //! Paths come from:
 //! 1. `MULTITOP_AGENT_X86_64` / `MULTITOP_AGENT_AARCH64`, which `build.sh` sets
 //!    after cross-compiling.
-//! 2. Candidate target directories (`CARGO_TARGET_DIR`, then the workspace's
-//!    `target/`, `target/docker`, `target/agent-build`) where cross-compiled
-//!    binaries reside. Only roots this checkout owns: a host-wide cache was a
-//!    root until 2026-09-21, and an agent left there by an earlier build would
-//!    have been embedded ahead of auto-compilation whenever `target/` had
-//!    none -- exactly the stale binary `tools/check_agent_version.py` exists
-//!    to refuse.
-//! 3. Auto-compilation with `cargo zigbuild` if toolchains are available.
+//! 2. Auto-compilation with `cargo zigbuild` if toolchains are available:
+//!    cargo decides whether the agent is current, so it is never stale.
+//! 3. Without that toolchain, candidate target directories (`CARGO_TARGET_DIR`,
+//!    then the workspace's `target/`, `target/docker`, `target/agent-build`)
+//!    where cross-compiled binaries reside. Only roots this checkout owns: a
+//!    host-wide cache was a root until 2026-09-21, and an agent left there by
+//!    an earlier build would have been embedded -- exactly the stale binary
+//!    `tools/check_agent_version.py` exists to refuse.
 //!
 //! When an agent binary is not found and cannot be built, the corresponding slot is `None`
 //! and the binary still builds — you just cannot monitor a host of that architecture,
@@ -62,6 +62,17 @@ fn try_auto_build(target_triple: &str, workspace_root: &Path) -> Option<PathBuf>
             // no earlier step had left an agent to find). The environment
             // outranks every config file.
             .env("CARGO_BUILD_BUILD_DIR", out_target_dir.join("build-dir"))
+            // The agent's bytes are the same whoever builds multitop: the outer
+            // cargo's compiler settings (clippy's driver, coverage's
+            // instrumentation flags, its target dir) are its own and must not
+            // reach this build, or the release embeds an agent no plain build
+            // would produce.
+            .env_remove("RUSTC_WORKSPACE_WRAPPER")
+            .env_remove("RUSTFLAGS")
+            .env_remove("CARGO_ENCODED_RUSTFLAGS")
+            .env_remove("CARGO_TARGET_DIR")
+            .env_remove("CARGO_INCREMENTAL")
+            .env_remove("LLVM_PROFILE_FILE")
             .current_dir(workspace_root)
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
@@ -97,7 +108,17 @@ fn find_agent_binary(
         }
     }
 
-    // 2. Discover from candidate target roots
+    // 2. Build it: cargo decides whether the agent is current, a no-op when it
+    // is. Discovery came first until 2026-11-29, and a discovered binary is
+    // whatever an earlier build left: goh's kept push tree embedded agents from
+    // 11-22 into a release built on 11-29 from changed agent sources, with the
+    // version string unchanged so the gate below could not see it, and
+    // `tools/installed_freshness.py` refused the push (MON.PUSHRED1120).
+    if let Some(p) = try_auto_build(target_triple, manifest_dir_workspace(manifest_dir)) {
+        return Some(p);
+    }
+
+    // 3. No toolchain to build with: discover from candidate target roots
     let mut roots: Vec<PathBuf> = Vec::new();
 
     // Climb up from OUT_DIR (e.g. <target_dir>/[<triple>/]<profile>/build/<multitop-hash>/out)
@@ -116,10 +137,7 @@ fn find_agent_binary(
         }
     }
 
-    let workspace_root = manifest_dir
-        .parent()
-        .and_then(Path::parent)
-        .unwrap_or(manifest_dir);
+    let workspace_root = manifest_dir_workspace(manifest_dir);
 
     // Project target dirs
     roots.push(workspace_root.join("target"));
@@ -138,8 +156,15 @@ fn find_agent_binary(
         }
     }
 
-    // 3. Try to auto-build if toolchains are present
-    try_auto_build(target_triple, workspace_root)
+    None
+}
+
+/// The workspace root: `crates/multitop`'s grandparent.
+fn manifest_dir_workspace(manifest_dir: &Path) -> &Path {
+    manifest_dir
+        .parent()
+        .and_then(Path::parent)
+        .unwrap_or(manifest_dir)
 }
 
 /// A build script reports failure by returning it: cargo prints the error

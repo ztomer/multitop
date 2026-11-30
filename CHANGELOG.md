@@ -9,6 +9,16 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — a release embeds the agent its own sources build (MON.PUSHRED1120)
+- `crates/multitop/build.rs` took any agent binary an earlier build had left
+  under `target/` before building one, so goh's kept push tree embedded 11-22
+  agents in an 11-29 release (same version string, so the version check could
+  not see it) and `installed_freshness` refused the push. It now builds the
+  agent first (cargo decides it is current; a no-op when it is) and discovers
+  only without a toolchain, and the nested build drops the outer cargo's
+  compiler settings (clippy's driver, coverage flags), so the agent's bytes do
+  not depend on who builds multitop.
+
 ### Fixed — a deep TMPDIR no longer turns agent tests red (MON.PUSHRED1120)
 - The cpufreq sampler built its path in a 96-byte stack buffer sized to the
   live `/sys` root, so a root that did not fit read as "no clock"; the buffer is
