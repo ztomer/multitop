@@ -43,7 +43,7 @@ jobs:
           git clone --depth 1 --branch "$GOH_TAG" https://github.com/ztomer/gates_of_heck "$GOH_DIR"
           git -C "$GOH_DIR" describe --tags --exact-match
       - name: Meet goh's tool floors
-        uses: ztomer/gates_of_heck/.github/actions/goh-floors@fd42b30b5aa437ba2f1dd28e71cc36c44b6525e7 # v0.151.0
+        uses: ztomer/gates_of_heck/.github/actions/goh-floors@76901703bcf6b8dd18fa1be57689aae4eb1cb295 # v0.151.0
         with:
           goh-dir: ${{ env.GOH_DIR }}
       - name: Rust toolchain from rust-toolchain.toml, and the shipped targets
