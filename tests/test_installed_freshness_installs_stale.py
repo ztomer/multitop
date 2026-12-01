@@ -131,10 +131,12 @@ def _fake_git(monkeypatch: pytest.MonkeyPatch, *, status: str = "", status_code:
         ({"status": " M src/main.rs\n"}, False, "uncommitted or untracked"),
         ({"status": "?? multitop/src/bin/extra.rs\n"}, False, "uncommitted or untracked"),
         ({"status_code": 128}, False, "git status failed"),
-        ({"branch_code": 1}, False, "detached"),
+        # goh's push gate runs in a clean, DETACHED export of the pushed commit: the one place
+        # this install is for (47ebb65's push was refused by a detached-HEAD guard).
+        ({"branch_code": 1}, False, None),
     ],
 )
-def test_only_a_clean_branch_build_over_this_machines_own_install_may_be_installed(
+def test_only_a_clean_build_over_this_machines_own_install_may_be_installed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, git: dict[str, Any], overridden: bool, blocked_by: str | None
 ) -> None:
     _fake_git(monkeypatch, **git)

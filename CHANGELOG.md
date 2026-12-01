@@ -24,8 +24,8 @@ multitop's bytes until someone ran ./install.sh by hand and pushed again (twice
 on 2026-12-01). From a clean tree on a branch it now installs the build being
 pushed itself, says so, and passes only if the installed bytes then match. A
 pinned older build recorded in `tools/installed_freshness_allow.json` is never
-overwritten, and a dirty tree, a detached HEAD, a named path or a symlinked
-install keep the refusal with their reason.
+overwritten, and a dirty tree, a named path or a symlinked install keep the
+refusal with their reason.
 
 ### Fixed — a token FCM refuses is not used again for the rest of its hour (HS.MONITOR)
 

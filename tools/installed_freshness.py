@@ -47,8 +47,9 @@ all.
    (`./install.sh --bin <build> --prefix <its directory>`), says so, and
    passes only if the installed bytes then match -- when the build is the
    commit being pushed and the install is this machine's own: a clean tree
-   (untracked files included), HEAD on a branch, the path resolved rather than
-   named, a file rather than a symlink (`install_blocker`). Otherwise it
+   (untracked files included; goh's push gate runs it in a clean, detached
+   export of the pushed commit), the path resolved rather than named, a file
+   rather than a symlink (`install_blocker`). Otherwise it
    refuses with the reason and the one command that fixes it. Two pushes on
    2026-12-01 (98073db, e1d054c) each needed a hand `./install.sh` and a second
    push for no other finding (MON.FRESHINSTALLPUSH); a staleness the gate can
@@ -345,10 +346,14 @@ def install_blocker(installed: Path, *, overridden: bool) -> str | None:
 
     It may only when the build is the commit being pushed and `installed` is
     this machine's own install: a clean tree (untracked files too -- cargo
-    compiles an untracked `src/bin/*.rs`), HEAD on a branch (a detached HEAD
-    is a bisect or a review checkout, not a push), the path resolved rather
-    than named by `--installed`/`$MULTITOP_INSTALLED`, and a file rather than a
-    package manager's symlink, which install.sh would replace with a file.
+    compiles an untracked `src/bin/*.rs`), the path resolved rather than named
+    by `--installed`/`$MULTITOP_INSTALLED`, and a file rather than a package
+    manager's symlink, which install.sh would replace with a file.
+
+    A detached HEAD does NOT block it: goh's push gate runs this in a clean,
+    detached export of the commit being pushed, and the first version refused
+    exactly that (47ebb65's push, 2026-12-01). A bisect that must keep its
+    build records a skip in the allow file, which is never installed over.
     """
     status = None if overridden or installed.is_symlink() else _git("status", "--porcelain")
     checks = (
@@ -367,12 +372,7 @@ def install_blocker(installed: Path, *, overridden: bool) -> str | None:
             "the tree has uncommitted or untracked changes, so this build is not the commit being pushed",
         ),
     )
-    for blocked, why in checks:
-        if blocked:
-            return why
-    if _git("symbolic-ref", "-q", "HEAD").returncode != 0:
-        return "HEAD is detached (a bisect or a review checkout), so this build is not a branch being pushed"
-    return None
+    return next((why for blocked, why in checks if blocked), None)
 
 
 def settle(
