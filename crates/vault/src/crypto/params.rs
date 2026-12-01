@@ -54,7 +54,19 @@ impl Argon2Params {
     /// Panics if system memory detection fails and falls back to defaults.
     #[must_use]
     pub fn auto_detect() -> Self {
-        let mem_kib = get_available_memory_kib().unwrap_or(8_388_608); // 8 GiB default
+        Self::for_available_kib(get_available_memory_kib())
+    }
+
+    /// The parameters [`Self::auto_detect`] picks for a machine with `available_kib`
+    /// free, or 8 GiB when the reading failed (`None`).
+    ///
+    /// Apart from the reading so that every tier is tested on every machine: read
+    /// live, the tier a test reached was whichever the host's free memory decided
+    /// at that moment, and the vault's line count moved between runs of one tree
+    /// (MON.COVMEASURED).
+    #[must_use]
+    pub fn for_available_kib(available_kib: Option<u64>) -> Self {
+        let mem_kib = available_kib.unwrap_or(8_388_608); // 8 GiB default
         let target_mib = (mem_kib / 1024 / 4).clamp(64, 1024);
         let t = if target_mib >= HIGH_MEMORY_MIB {
             PASSES_HIGH

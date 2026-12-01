@@ -38,26 +38,47 @@ pub fn format_breach_notification(
     (title, body)
 }
 
-/// Asynchronously dispatch upgrade notifications to all configured targets.
+/// Asynchronously dispatch upgrade notifications to all configured targets,
+/// fire and forget: the TUI never waits on a notification.
 pub fn dispatch_upgrade_notification(
     server: &Server,
     success: bool,
     duration_secs: Option<u64>,
     targets: &[AlertTarget],
 ) {
+    drop(spawn_upgrade_notification(
+        server,
+        success,
+        duration_secs,
+        targets,
+    ));
+}
+
+/// [`dispatch_upgrade_notification`], keeping the spawned task.
+///
+/// Returns the spawned task, or `None` when there is no target or no tokio
+/// runtime to run it on. The task runs whether or not the handle is kept: a
+/// test awaits it so the dispatch has
+/// finished before the test's runtime shuts down (MON.COVMEASURED: left to the
+/// scheduler, whether it finished in time decided the line count).
+#[must_use = "the task runs detached either way; keep the handle only to await it"]
+pub fn spawn_upgrade_notification(
+    server: &Server,
+    success: bool,
+    duration_secs: Option<u64>,
+    targets: &[AlertTarget],
+) -> Option<tokio::task::JoinHandle<()>> {
     if targets.is_empty() {
-        return;
+        return None;
     }
     let (title, body) = format_upgrade_notification(server, success, duration_secs);
     let targets = targets.to_vec();
-    if let Ok(handle) = tokio::runtime::Handle::try_current() {
-        handle.spawn(async move {
-            dispatch_all(&title, &body, &targets).await;
-        });
-    }
+    let runtime = tokio::runtime::Handle::try_current().ok()?;
+    Some(runtime.spawn(async move {
+        dispatch_all(&title, &body, &targets).await;
+    }))
 }
 
-/// Asynchronously dispatch metric breach notifications to all configured targets.
 /// A percentage as the whole `u8` a threshold is compared against.
 ///
 /// Rounded, and clamped to 0..=100: a metric cannot exceed the scale it is
@@ -68,6 +89,8 @@ pub fn pct_u8(pct: f64) -> u8 {
     u8::try_from(whole).unwrap_or(100)
 }
 
+/// Asynchronously dispatch metric breach notifications to all configured
+/// targets, fire and forget: the TUI never waits on a notification.
 pub fn dispatch_breach_notification(
     server: &Server,
     metric: &str,
@@ -75,16 +98,35 @@ pub fn dispatch_breach_notification(
     threshold: u8,
     targets: &[AlertTarget],
 ) {
+    drop(spawn_breach_notification(
+        server, metric, value, threshold, targets,
+    ));
+}
+
+/// [`dispatch_breach_notification`], keeping the spawned task.
+///
+/// Returns the spawned task, or `None` when there is no target or no tokio
+/// runtime to run it on. The task runs whether or not the handle is kept: a
+/// test awaits it so the dispatch has
+/// finished before the test's runtime shuts down (MON.COVMEASURED: left to the
+/// scheduler, whether it finished in time decided the line count).
+#[must_use = "the task runs detached either way; keep the handle only to await it"]
+pub fn spawn_breach_notification(
+    server: &Server,
+    metric: &str,
+    value: u8,
+    threshold: u8,
+    targets: &[AlertTarget],
+) -> Option<tokio::task::JoinHandle<()>> {
     if targets.is_empty() {
-        return;
+        return None;
     }
     let (title, body) = format_breach_notification(server, metric, value, threshold);
     let targets = targets.to_vec();
-    if let Ok(handle) = tokio::runtime::Handle::try_current() {
-        handle.spawn(async move {
-            dispatch_all(&title, &body, &targets).await;
-        });
-    }
+    let runtime = tokio::runtime::Handle::try_current().ok()?;
+    Some(runtime.spawn(async move {
+        dispatch_all(&title, &body, &targets).await;
+    }))
 }
 
 async fn dispatch_all(title: &str, body: &str, targets: &[AlertTarget]) {
@@ -185,6 +227,8 @@ mod tests {
         };
         dispatch_upgrade_notification(&server, true, None, &[]);
         dispatch_breach_notification(&server, "MEM", 95, 85, &[]);
+        assert!(spawn_upgrade_notification(&server, true, None, &[]).is_none());
+        assert!(spawn_breach_notification(&server, "MEM", 95, 85, &[]).is_none());
     }
 
     #[tokio::test]
@@ -203,8 +247,13 @@ mod tests {
                 desktop: true,
             },
         ];
-        dispatch_upgrade_notification(&server, false, Some(10), &targets);
-        dispatch_breach_notification(&server, "DISK", 99, 90, &targets);
-        dispatch_all("Title", "Body", &targets).await;
+        // Awaited, so the dispatch has run to its end before the runtime stops.
+        let upgrade = spawn_upgrade_notification(&server, false, Some(10), &targets);
+        let breach = spawn_breach_notification(&server, "DISK", 99, 90, &targets);
+        for task in [upgrade, breach] {
+            task.expect("a target and a runtime: the dispatch is spawned")
+                .await
+                .expect("the dispatch task ran to its end");
+        }
     }
 }

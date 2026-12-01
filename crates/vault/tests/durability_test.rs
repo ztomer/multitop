@@ -221,6 +221,29 @@ fn auto_detected_parameters_scale_with_the_memory_they_find() {
     );
 }
 
+#[test]
+fn each_memory_tier_picks_its_passes_whatever_this_machine_has_free() {
+    // (free KiB, passes, memory KiB): a quarter of what is free, clamped to
+    // 64..=1024 MiB, and the passes the tier that quarter falls in asks for.
+    let table: [(Option<u64>, u8, u32); 6] = [
+        (None, 10, 1_048_576),             // the reading failed: 8 GiB assumed
+        (Some(16_777_216), 10, 1_048_576), // 16 GiB: the 1 GiB ceiling
+        (Some(1_048_576), 10, 262_144),    // 1 GiB: 256 MiB, the high tier's edge
+        (Some(1_048_572), 8, 261_120),     // 4 KiB under: 255 MiB, the mid tier
+        (Some(524_288), 8, 131_072),       // 512 MiB: 128 MiB, the mid tier's edge
+        (Some(262_144), 6, 65_536),        // 256 MiB: the 64 MiB floor, the low tier
+    ];
+    for (free, t, m_kib) in table {
+        let got = Argon2Params::for_available_kib(free);
+        assert_eq!(
+            (got.t, got.m_kib, got.p),
+            (t, m_kib, 4),
+            "free {free:?} KiB"
+        );
+        assert!(got.validate().is_ok(), "{got:?}");
+    }
+}
+
 // ---------------------------------------------------------------- unwrapping
 
 #[test]

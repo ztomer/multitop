@@ -86,7 +86,19 @@ async fn local_agent_streams_binary_packets() {
         other => panic!("expected a Monitor snapshot after Hello, got {other:?}"),
     }
 
-    let _ = child.kill().await;
+    // The client hangs up by closing the agent's stdin, and the agent ends on
+    // its own at its next tick. Ended so rather than SIGKILLed, it also writes
+    // its coverage profile: killed, its monitor-mode tick counted only when
+    // some other agent happened to exit in time (MON.COVMEASURED).
+    drop(child.stdin.take());
+    let status = tokio::time::timeout(std::time::Duration::from_secs(30), child.wait())
+        .await
+        .expect("the agent ends within a tick or two of its stdin closing")
+        .expect("wait for the agent");
+    assert!(
+        status.success(),
+        "the agent ended with {status} once its stdin closed"
+    );
 }
 
 #[tokio::test]

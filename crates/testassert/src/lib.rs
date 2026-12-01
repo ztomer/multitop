@@ -226,16 +226,15 @@ mod tests {
     /// The optional `why` reaches the failure line.
     #[test]
     fn a_why_is_appended() {
-        let message = failure!(|| {
-            crate::assert_empty!([1u8], "a CPU-less host reports no cores");
-        });
+        // One expression, no block: a block's closing line after a call that
+        // always panics is a line no run reaches, counted against the crate.
+        let message = failure!(|| crate::assert_empty!([1u8], "a CPU-less host reports no cores"));
         assert!(
             message.ends_with("a CPU-less host reports no cores"),
             "{message}"
         );
-        let message = failure!(|| {
-            crate::assert_not_empty!(Vec::<u8>::new(), "silence is the defect");
-        });
+        let message =
+            failure!(|| crate::assert_not_empty!(Vec::<u8>::new(), "silence is the defect"));
         assert!(message.ends_with("silence is the defect"), "{message}");
     }
 
