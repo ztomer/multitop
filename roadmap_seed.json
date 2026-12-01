@@ -69,7 +69,6 @@
     "crates/multitop/src/tasks/spawn.rs#dead-id": 1,
     "crates/multitop/tests/ops_view_e2e.rs#dead-id": 1,
     "docs/detection-record.md#dead-id": 5,
-    "docs/roadmap.md#queue-done": 2,
     "tests/test_android_gate.py#dead-id": 1,
     "tests/test_comprehensive_e2e.py#dead-id": 1,
     "tests/test_ops_agent_install.py#dead-id": 1,

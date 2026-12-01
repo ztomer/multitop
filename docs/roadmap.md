@@ -20,18 +20,12 @@ credentials outside this repo, so it cannot be hurried from here.
 * **D.MON1** (queue: D.MON1). A3 live delivery. Measured 2026-11-08: a test
   alert decrypts with an independent RFC 8291 implementation; the publish to
   `ntfy.sh` was refused with 507 (it refuses a sender and a phone behind the
-  same home IP), which is why the route moved to the fleet's own ntfy (queue:
-  SRV.NTFY, servers repo, in progress); FCM is untested for want of credentials.
+  same home IP), which is why the route moved to the fleet's own ntfy (the
+  servers repo's self-hosted ntfy, now up). The owner ruled FCM out for now
+  ("NTFY only for now"), so the FCM route stays built and inert, without its
+  Firebase credentials.
   Done when: one live alert reaches the Pixel over UnifiedPush through the
-  self-hosted ntfy, one live alert reaches it over FCM (or the owner rules FCM
-  out under OW.MONPUSH and the route is deleted), each path is held by a test,
-  and the release is installed.
-* **OW.MONPUSH** (queue: OW.MONPUSH; owner's). The FCM fallback needs a Firebase
-  project for `com.ztomer.multitop.android`: `android/app/google-services.json`
-  at build time (gitignored) and `fcm-service-account.json` (`chmod 600`) beside
-  the server's `config.toml`. Without them the route is built and inert, and the
-  app says so.
-  Done when: both files exist where named, or the owner rules the FCM route out.
+  self-hosted ntfy, that path is held by a test, and the release is installed.
 * **M.DEVICE.** The pairing screen's live camera path and its Keystore key have
   only ever been exercised by building, never by a test or on a phone (CameraX
   into ZXing, the Keystore-sealed pairing file); no automated test can hold
@@ -81,8 +75,8 @@ Each is dated and sourced; the later ruling wins where two disagree.
 
 * **2026-11-08, OW.26, "both, ntfy first".** Alerts go UnifiedPush first, FCM
   after it (also when UnifiedPush fails), none when nothing is registered
-  (`crates/multitop/src/push/`). Owner, same day: "Self-host ntfy" (queue:
-  SRV.NTFY); a private distributor's token and CA apply to that origin only.
+  (`crates/multitop/src/push/`). Owner, same day: "Self-host ntfy" (SRV.NTFY,
+  done: the fleet's ntfy on .33); a private distributor's token and CA apply to that origin only.
 * **2026-10-18, D4.** The Android companion is native Kotlin in this repo at
   `android/`, with pinned self-signed TLS from pairing, its own gates and a
   `check_gate_parity.py` entry. A read-only glance surface, not a terminal.
