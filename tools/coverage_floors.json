@@ -1,20 +1,24 @@
 {
   "crate_floors": {
     "agent": {
-      "floor": 90.3,
-      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet): measured 90.50, was 95; test back up (reruns measured 90.48 and 90.35: the count moves between runs, so the floor is the lowest seen rounded down)"
+      "floor": 90.5,
+      "measured": [90.71, 90.56, 90.56, 90.56],
+      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is four runs of tree 58c5841 (MON.COVMEASURED, 2026-12-01); the floor is the lowest rounded down. The spread is 7 lines: lib.rs's monitor-mode tick (372-380) counts only when the agent a local_agent_test spawns exits on its own (SIGKILLed or still asleep when the profiles are merged, it writes no profile), and pump.rs drain_post_exit (130, 132) runs only when the pty still holds output after the child is reaped"
     },
     "multitop": {
-      "floor": 89.6,
-      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet): measured 89.74, was 95; test back up (reruns measured 89.67 to 89.82: the count moves between runs, so the floor is the lowest seen rounded down)"
+      "floor": 89.8,
+      "measured": [89.87, 89.86, 89.87, 89.86],
+      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is four runs of tree 58c5841 (MON.COVMEASURED, 2026-12-01); the floor is the lowest rounded down. The spread is 2 lines: notify.rs's spawned dispatch tasks (56, 86) run only if the test's tokio runtime polls them before it shuts down"
     },
     "testassert": {
       "floor": 93.9,
-      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet): measured 93.94, was 95; test back up"
+      "measured": [93.94, 93.94, 93.94, 93.94],
+      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is four runs of tree 58c5841 (MON.COVMEASURED, 2026-12-01): no spread"
     },
     "vault": {
       "floor": 90.5,
-      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet): measured 90.68, was 95; test back up (a rerun measured 90.52: the count moves between runs, so the floor is the lowest seen rounded down)"
+      "measured": [90.68, 90.52, 90.76, 90.52],
+      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is four runs of tree 58c5841 (MON.COVMEASURED, 2026-12-01); the floor is the lowest rounded down. The spread is 3 lines: crypto/params.rs auto_detect picks its passes tier (60-64) from the memory the host has free at that moment"
     }
   }
 }
