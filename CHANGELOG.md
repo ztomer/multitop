@@ -9,6 +9,13 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — a finished upgrade no longer reads as interrupted (HS.MONITOR)
+
+The run's start time was cleared only when the last host to finish succeeded,
+so a run whose last host failed showed "previous run interrupted" on the next
+confirmation, and the same run finishing in the other order did not. The last
+host to finish now ends the run whatever its outcome; each host keeps its own.
+
 ### Fixed — confirming an upgrade never restarts a host already upgrading (HS.MONITOR)
 
 `vault unlock` from the palette opens the upgrade confirmation without asking

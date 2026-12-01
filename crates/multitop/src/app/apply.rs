@@ -377,11 +377,14 @@ impl App {
                 );
             }
 
-            if success && !self.upgrades_in_flight() {
+            // The last host to finish ends the run, whatever its own outcome:
+            // the run's start is what an interrupted run leaves behind, and an
+            // ended run is not one. Gating this on `success` made the answer
+            // depend on which host happened to finish last; each host's outcome
+            // is its own record above.
+            if !self.upgrades_in_flight() {
                 self.last_update = Some(now);
                 self.upgrade_started_at = None;
-            }
-            if !self.upgrades_in_flight() {
                 self.quit = self.quit.stand_down();
             }
             self.persist_state();

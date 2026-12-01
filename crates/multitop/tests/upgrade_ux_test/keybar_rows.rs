@@ -158,3 +158,37 @@ async fn the_upgrade_confirmation_ignores_keys_it_does_not_name() {
         "the key the row names does confirm"
     );
 }
+
+/// A run that ended is not an interrupted one, whichever host ended it.
+///
+/// The run's start was cleared only when the LAST host to finish succeeded, so
+/// a two-host run where the last host failed read "previous run interrupted"
+/// on the next confirmation, and the same run finishing in the other order did
+/// not. The end of the run is the move that clears it; the outcome is each
+/// host's own record.
+#[tokio::test]
+async fn a_finished_run_is_not_interrupted_in_either_finishing_order() {
+    let _k = isolate_keychain_async().await;
+    for last_fails in [true, false] {
+        let mut app = App::new(vec![
+            server("web-01", Some("apt upgrade")),
+            server("web-02", Some("apt upgrade")),
+        ]);
+        let cmds = app.confirm_upgrade();
+        assert_eq!(cmds.len(), 2);
+        for (panel, success) in [(0, last_fails), (1, !last_fails)] {
+            let gen = app.panels[panel].upgrade_gen;
+            app.apply(Msg::AuxDone {
+                panel,
+                gen,
+                note: None,
+                success,
+            });
+        }
+        assert!(!app.upgrades_in_flight());
+        assert!(
+            !app.previous_upgrade_interrupted(),
+            "a finished run (last host failing: {last_fails}) reads as interrupted"
+        );
+    }
+}
