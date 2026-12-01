@@ -4,10 +4,16 @@
 //! `G` view. Spilling the ring to disk lets `G` draw `1d` not `200` ticks
 //! without new agent fields — the `Monitor` packets already feed `History`.
 //!
+//! The spill is OFF in the library until the binary's `main` calls
+//! [`enable_spill`] (MON.TESTREALCACHE). Until 2026-12-01 the library decided
+//! from the keychain mock alone, which only `.gatesrc` turns on for an
+//! integration test, so a bare `cargo test` loaded the owner's history into
+//! its panels and saved test hosts into the owner's cache. Now no process
+//! but the binary can reach the directory, whatever its environment.
+//!
 //! `load` and `save` are one line each: `path_in(spill_dir(), host)` (no
-//! path while the keychain mock is on, or without `$HOME`), then `read_from` / `write_to`.
-//! The suites run with the mock on (`.gatesrc` exports
-//! `MULTITOP_MOCK_KEYCHAIN`), so the directory, the codec and the file round
+//! path until enabled, while the keychain mock is on, or without `$HOME`),
+//! then `read_from` / `write_to`. The directory, the codec and the file round
 //! trip are tested through their own functions rather than through whichever
 //! test process happened to run with the mock off (MON.COVMEASURED: that moved
 //! 20 lines of this file between a bare coverage run and the gate's run).
@@ -15,6 +21,12 @@
 use crate::history::History;
 use std::ffi::OsString;
 use std::path::PathBuf;
+use std::sync::OnceLock;
+
+/// The spill directory, decided once by [`enable_spill`]. Unset in every
+/// process the binary's `main` did not start, so a test cannot reach the
+/// user's cache however it is run.
+static SPILL: OnceLock<Option<PathBuf>> = OnceLock::new();
 
 /// `~/.cache/multitop/history`, or `None` while the keychain mock is on.
 ///
@@ -45,12 +57,21 @@ fn file_name(host: &str) -> String {
     format!("{safe}.zst")
 }
 
-/// The spill directory for this process: none while the keychain mock is on.
+/// Turn the spill on for this process: `~/.cache/multitop/history`, or none
+/// while the keychain mock is on or without `$HOME`. The binary's `main`
+/// calls it; the first call decides, so a later one cannot move the directory.
+pub fn enable_spill() {
+    SPILL.get_or_init(|| {
+        dir_for(
+            crate::password_store::is_mock_enabled(),
+            std::env::var_os("HOME"),
+        )
+    });
+}
+
+/// The spill directory for this process: none until [`enable_spill`].
 fn spill_dir() -> Option<PathBuf> {
-    dir_for(
-        crate::password_store::is_mock_enabled(),
-        std::env::var_os("HOME"),
-    )
+    SPILL.get().cloned().flatten()
 }
 
 /// `host`'s file in `dir`.
@@ -188,8 +209,11 @@ mod tests {
 
     #[test]
     fn under_the_mock_load_and_save_touch_nothing() {
-        // `cfg(test)` turns the mock on, so neither reaches the real cache.
+        // `cfg(test)` turns the mock on, so even enabled the spill has no
+        // directory, and neither call reaches the real cache.
         assert!(crate::password_store::is_mock_enabled());
+        enable_spill();
+        assert_eq!(spill_dir(), None);
         assert_eq!(load("never-written-host"), None);
         save("never-written-host", &sample());
         assert_eq!(load("never-written-host"), None);

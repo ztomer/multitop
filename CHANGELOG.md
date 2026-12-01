@@ -9,6 +9,14 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — a test can no longer read or write your history cache (MON.TESTREALCACHE)
+
+A panel loads `~/.cache/multitop/history/<host>.zst` and every Monitor packet
+saves it. The library decided whether to from the keychain mock alone, so a
+bare `cargo test` (no `.gatesrc`) read the owner's history into its panels and
+wrote test hosts into the cache. The spill is now off in the library until the
+binary's `main` turns it on.
+
 ### Changed — a push no longer needs a hand ./install.sh first (MON.FRESHINSTALLPUSH)
 
 The push gate `tools/installed_freshness.py` refused any push whose commit moved

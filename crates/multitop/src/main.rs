@@ -272,6 +272,9 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // The one place the history spill is turned on: the library keeps it off,
+    // so no test process can reach the user's cache (MON.TESTREALCACHE).
+    multitop::history_store::enable_spill();
 
     let config_path = opts
         .config_path
