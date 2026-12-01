@@ -11,7 +11,7 @@ mod views;
 
 pub use crate::panel::{Mode, Panel};
 pub use crate::types::{Command, Msg};
-pub use types::{AppMode, Confirm, ExecConfirm, ExecKind, Overlay, VaultState};
+pub use types::{AppMode, Confirm, ExecConfirm, ExecKind, Overlay, QuitState, VaultState};
 
 pub struct App {
     pub panels: Vec<Panel>,
@@ -56,8 +56,7 @@ pub struct App {
     pub vault_password_input: String,
     pub vault_epoch: u64,
     pub host_updates: std::collections::BTreeMap<String, crate::state::HostUpdate>,
-    pub should_quit: bool,
-    pub quit_armed: bool,
+    pub quit: QuitState,
     pub panels_epoch: u64,
     /// The overlay in front of the panels: help, the command palette, or none.
     pub overlay: Overlay,

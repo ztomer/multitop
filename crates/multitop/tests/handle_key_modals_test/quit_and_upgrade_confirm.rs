@@ -233,3 +233,30 @@ async fn k_confirms_kill_and_starts_aux_task() {
     assert_eq!(app.active_confirm(), None);
     assert!(app.kill_confirm.is_none());
 }
+
+// ------------------------------------------------ the quit as one state machine
+
+#[tokio::test]
+async fn a_confirmed_quit_is_requested_and_no_longer_armed() {
+    // The quit is running -> armed -> requested, and requested is final. It
+    // used to be two flags, and confirming with `q` set the second without
+    // clearing the first: armed and requested at once, a state no transition
+    // was meant to reach, so the quit row stayed up over a quitting app.
+    let _g = isolate().await;
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app_with_config(&dir, &["alpha"]);
+    app.panels[0].upgrade_state = UpgradeState::STARTED;
+    let mut k = Keys::new(1);
+    k.press(&mut app, KeyCode::Char('q'));
+    assert!(app.quit_armed());
+    k.press(&mut app, KeyCode::Char('q'));
+    assert!(app.should_quit());
+    assert!(!app.quit_armed(), "a requested quit is still armed");
+    assert_eq!(app.active_confirm(), None);
+
+    // Requested is final: standing down or re-arming cannot take it back.
+    app.cancel_quit();
+    app.request_quit();
+    assert!(app.should_quit(), "a requested quit was taken back");
+    assert!(!app.quit_armed());
+}

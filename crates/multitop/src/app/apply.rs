@@ -383,7 +383,7 @@ impl App {
                 self.upgrade_started_at = None;
             }
             if !self.upgrades_in_flight() {
-                self.quit_armed = false;
+                self.quit = self.quit.stand_down();
             }
             self.persist_state();
         }

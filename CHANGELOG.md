@@ -9,6 +9,14 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — a confirmed quit no longer stays armed (HS.MONITOR)
+
+The quit was two flags, `should_quit` and `quit_armed`, and confirming an armed
+quit with `q` or Ctrl-C set the first without clearing the second: armed and
+requested at once, so the quit row still claimed the keys of an app already
+quitting. It is now one `QuitState` (running, armed, requested) whose moves are
+`request` and `stand_down`; requested is final, and a test refuses the old pair.
+
 ### Fixed — a release embeds the agent its own sources build (MON.PUSHRED1120)
 - `crates/multitop/build.rs` took any agent binary an earlier build had left
   under `target/` before building one, so goh's kept push tree embedded 11-22

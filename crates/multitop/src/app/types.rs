@@ -79,6 +79,42 @@ pub enum VaultState {
     },
 }
 
+/// The quit sequence: three states, not two flags.
+///
+/// `Running` until a quit is asked for; `Armed` when it was asked for while
+/// upgrades were in flight and waits on a confirmation; `Requested` once the
+/// loop is to stop, which is final. It was two booleans (`should_quit`,
+/// `quit_armed`), and confirming set the first without clearing the second,
+/// so the quit row stayed armed over an app that was already quitting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum QuitState {
+    #[default]
+    Running,
+    Armed,
+    Requested,
+}
+
+impl QuitState {
+    /// A quit key: arms while `in_flight`, confirms an armed one, else quits.
+    #[must_use]
+    pub const fn request(self, in_flight: bool) -> Self {
+        match self {
+            Self::Running if in_flight => Self::Armed,
+            Self::Running | Self::Armed | Self::Requested => Self::Requested,
+        }
+    }
+
+    /// Stand an armed quit down: Esc, or the upgrades it guarded finished.
+    /// A requested quit is never taken back.
+    #[must_use]
+    pub const fn stand_down(self) -> Self {
+        match self {
+            Self::Armed => Self::Running,
+            other => other,
+        }
+    }
+}
+
 /// The full-screen overlay in front of the panels, if any. Help can be
 /// summoned from the command palette; closing it returns to the palette,
 /// which is what `palette_open` remembers.

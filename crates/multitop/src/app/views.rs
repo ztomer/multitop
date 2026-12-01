@@ -1,6 +1,6 @@
 use crate::app::App;
 use crate::app::Overlay;
-use crate::app::{AppMode, Confirm, VaultState};
+use crate::app::{AppMode, Confirm, QuitState, VaultState};
 use crate::config::Server;
 use crate::panel::{Mode, Panel};
 use crate::types::Command;
@@ -30,8 +30,7 @@ impl App {
             vault_password_input: String::new(),
             vault_epoch: 0,
             host_updates: std::collections::BTreeMap::new(),
-            should_quit: false,
-            quit_armed: false,
+            quit: QuitState::Running,
             panels_epoch: 0,
             overlay: Overlay::None,
             focused_panel: None,
@@ -105,7 +104,7 @@ impl App {
 
     #[must_use]
     pub const fn should_quit(&self) -> bool {
-        self.should_quit
+        matches!(self.quit, QuitState::Requested)
     }
 
     #[must_use]
@@ -379,17 +378,17 @@ impl App {
     }
 
     pub const fn quit(&mut self) {
-        self.should_quit = true;
+        self.quit = QuitState::Requested;
     }
 
     #[must_use]
     pub const fn quit_armed(&self) -> bool {
-        self.quit_armed
+        matches!(self.quit, QuitState::Armed)
     }
 
     #[must_use]
     pub const fn active_confirm(&self) -> Option<Confirm> {
-        if self.quit_armed {
+        if self.quit_armed() {
             Some(Confirm::Quit)
         } else if self.kill_confirm.is_some() {
             Some(Confirm::Kill)
@@ -401,18 +400,11 @@ impl App {
     }
 
     pub const fn cancel_quit(&mut self) {
-        self.quit_armed = false;
+        self.quit = self.quit.stand_down();
     }
 
     pub fn request_quit(&mut self) {
-        if self.quit_armed {
-            self.quit_armed = false;
-            self.should_quit = true;
-        } else if self.upgrades_in_flight() {
-            self.quit_armed = true;
-        } else {
-            self.should_quit = true;
-        }
+        self.quit = self.quit.request(self.upgrades_in_flight());
     }
 
     #[must_use]

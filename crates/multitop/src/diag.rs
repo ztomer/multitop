@@ -438,8 +438,8 @@ pub fn snapshot_app(app: &App, tasks: &Tasks) -> Snapshot {
             .collect(),
         in_flight: app.upgrades_in_flight(),
         quit: QuitFlags {
-            armed: app.quit_armed,
-            requested: app.should_quit,
+            armed: app.quit_armed(),
+            requested: app.should_quit(),
         },
         vault_unlocked: app.vault_unlocked().is_some(),
         last_update: app.last_update,
