@@ -2,17 +2,26 @@
   "crate_floors": {
     "agent": {
       "floor": 90.7,
-      "measured": [90.71, 90.73],
-      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree (MON.COVMEASURED, 2026-12-01, after the monitor-mode tick and the post-exit drain were made deterministic); the floor is the lowest rounded down. What still moves: exec/pty.rs terminate's foreground-group line (410) runs only when the shell's foreground group is missing from the session scan at that instant, and a run on an older state of this lane read 90.88 (8 lines not identified)"
+      "measured": [
+        90.73,
+        90.92
+      ],
+      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree (MON.COVMEASURED, 2026-12-01, after the monitor-mode tick and both post-exit drain passes were made deterministic); the floor is the lowest rounded down. What still moves, only ever upward from 90.73: exec/pty.rs wait()'s blocking reap (298-316, 9 lines) runs only when the pump's loop ends before the child is reaped, and terminate's foreground-group line (410) only when that group is missing from the session scan at that instant"
     },
     "multitop": {
       "floor": 89.9,
-      "measured": [89.91, 89.92],
-      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree (MON.COVMEASURED, 2026-12-01, after the notification tasks became awaited in their tests); the floor is the lowest rounded down. What still moves: health.rs's near-alert CPU branch (53) runs only when a test scores a live snapshot while the host's CPU sits near the alert line"
+      "measured": [
+        89.91,
+        89.92
+      ],
+      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree (MON.COVMEASURED, 2026-12-01, after the notification tasks became awaited in their tests); the floor is the lowest rounded down. What still moves: health.rs's near-alert CPU branch (53) runs only when a test scores a live snapshot while the host's CPU sits near the alert line, and tasks/upgrade.rs:362 (a blank painted line skipped) only when the upgrade output splits there"
     },
     "vault": {
       "floor": 90.7,
-      "measured": [90.78, 90.78],
+      "measured": [
+        90.78,
+        90.78
+      ],
       "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree (MON.COVMEASURED, 2026-12-01): no spread since Argon2Params::for_available_kib tests every memory tier instead of whichever the host's free memory picked"
     }
   }

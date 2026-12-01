@@ -69,9 +69,14 @@ fn stream_bytes(bytes: &[u8], want: Stream) -> usize {
 fn stderr_still_queued_when_the_child_is_reaped_is_delivered_whole() {
     let (master, mut master_w) = std::io::pipe().expect("stdout pipe");
     let (errpipe, mut errpipe_w) = std::io::pipe().expect("stderr pipe");
-    master_w.write_all(&[b'o'; QUEUED]).expect("queue stdout");
+    // stdout: under one read and still open, as a pty held by a background
+    // job is, so the drain meets a quiet stdout beside a busy stderr. stderr:
+    // more than one read, then closed.
+    master_w
+        .write_all(&[b'o'; QUEUED / 3])
+        .expect("queue stdout");
     errpipe_w.write_all(&[b'e'; QUEUED]).expect("queue stderr");
-    drop((master_w, errpipe_w));
+    drop(errpipe_w);
 
     // Exited before the pump starts, and not reaped: the pump's first wait
     // finds it gone while both pipes still hold a read's worth and more.
@@ -105,6 +110,7 @@ fn stderr_still_queued_when_the_child_is_reaped_is_delivered_whole() {
     let mut sent = Vec::new();
     let mut seq = 0;
     let (reaped, _) = pump(&req, &mut Watched::new(&mut sent), &mut seq, &mut child);
+    drop(master_w);
 
     assert!(reaped.is_some(), "the pump reaped the exited child");
     assert!(
@@ -119,6 +125,6 @@ fn stderr_still_queued_when_the_child_is_reaped_is_delivered_whole() {
     assert_eq!(
         (child.master, child.errpipe),
         (-1, -1),
-        "both streams read to their end"
+        "both streams closed once the child was gone"
     );
 }
