@@ -9,12 +9,12 @@
       "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree (MON.COVMEASURED, 2026-12-01, after the monitor-mode tick and both post-exit drain passes were made deterministic); the floor is the lowest rounded down. What still moves, only ever upward from 90.73: exec/pty.rs wait()'s blocking reap (298-316, 9 lines) runs only when the pump's loop ends before the child is reaped, and terminate's foreground-group line (410) only when that group is missing from the session scan at that instant"
     },
     "multitop": {
-      "floor": 89.9,
+      "floor": 90.0,
       "measured": [
-        89.91,
-        89.92
+        90.1,
+        90.1
       ],
-      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree (MON.COVMEASURED, 2026-12-01, after the notification tasks became awaited in their tests); the floor is the lowest rounded down. What still moves: health.rs's near-alert CPU branch (53) runs only when a test scores a live snapshot while the host's CPU sits near the alert line, and tasks/upgrade.rs:362 (a blank painted line skipped) only when the upgrade output splits there"
+      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree in the gate's own environment (MON.COVMEASURED, 2026-12-01: 11617/12894 at load 33 and at load 13 on 16 cores, identical line for line); the floor is the lowest rounded down. The earlier 89.91-89.92 was read from bare runs without .gatesrc: with MULTITOP_MOCK_KEYCHAIN unset an integration test's panel reached history_store past its mock guard, 20 lines the gate never runs (push read 11505/12818 twice, at load ~40). tools/coverage_check.sh now sources .gatesrc itself, history_store's path, codec and file round trip are tested directly, and health.rs's near-alert branches and tasks/upgrade.rs's blank-stderr skip are driven by fixed inputs"
     },
     "vault": {
       "floor": 90.7,

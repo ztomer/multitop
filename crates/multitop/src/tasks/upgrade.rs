@@ -475,3 +475,7 @@ pub fn spawn_upgradable_check(
         }
     }))
 }
+
+#[cfg(test)]
+#[path = "upgrade_tests.rs"]
+mod tests;

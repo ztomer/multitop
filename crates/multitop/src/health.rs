@@ -157,6 +157,17 @@ mod tests {
     }
 
     #[test]
+    fn near_the_alert_line_costs_ten_for_cpu_and_for_memory() {
+        // 75% of the alert line is the warning band: cpu 80 -> from 60, mem 85
+        // -> from 63.75. Driven here with fixed numbers, never a live host's.
+        assert_eq!(health(&snap(60.0, 10, 10), &cfg()), 90);
+        assert_eq!(health(&snap(59.9, 10, 10), &cfg()), 100);
+        assert_eq!(health(&snap(10.0, 64, 10), &cfg()), 90);
+        assert_eq!(health(&snap(10.0, 63, 10), &cfg()), 100);
+        assert!(!is_breaching(&snap(60.0, 64, 10), &cfg()));
+    }
+
+    #[test]
     fn vault_locked_costs_health_and_counts_as_unhealthy() {
         let s = snap(10.0, 10, 10);
         assert_eq!(health(&s, &cfg()), 100);

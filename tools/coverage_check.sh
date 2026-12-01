@@ -55,6 +55,14 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 
+# The gate's environment, whoever runs this: goh's runner sources .gatesrc before every step,
+# and .gatesrc exports MULTITOP_MOCK_KEYCHAIN, which decides whether a spawned multitop reaches
+# history_store past its mock guard. A bare run without it covered 20 more multitop lines than
+# the gate did on the same tree, and that bare reading became a floor the push then failed
+# (MON.COVMEASURED, 2026-12-01: 11525 bare against 11505 gated, of 12818).
+# shellcheck source=/dev/null
+. ./.gatesrc >/dev/null 2>&1 </dev/null
+
 GOH="${GOH_DIR:-$HOME/Projects/gates_of_heck}"
 
 # The uniform floor stays 95; tools/coverage_floors.json lowers ONE crate at a time to its honest
