@@ -30,7 +30,7 @@
   "tools/check_no_hard_coded_colour.py": 2,
   "tools/check_test_only_code.py": 5,
   "tools/gate_lock.py": 2,
-  "tools/installed_freshness.py": 10,
+  "tools/installed_freshness.py": 9,
   "tools/light_terminal_check.py": 24,
   "tools/measure_gather.py": 3,
   "tools/measure_poll.py": 3,

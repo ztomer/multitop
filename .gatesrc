@@ -100,7 +100,8 @@ export CARGO_INCREMENTAL=0
 #
 # installed_freshness runs on the PRE-PUSH list and deliberately not on every
 # commit: its subject is the machine's installed binary, so it is red on any
-# commit that changes the source until ./install.sh runs again. On the
+# commit that changes the source until ./install.sh runs again. On a push from a
+# clean tree it runs that install itself and says so (MON.FRESHINSTALLPUSH); on the
 # pre-commit hook it would be red on every commit, which is the same reason
 # tools/lint_linux.sh is here and not there. It is also not on a
 # `tools/check_*.py` name, so check_gate_parity.py does not demand it in the

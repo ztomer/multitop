@@ -9,6 +9,16 @@ document for anything before this point.
 
 ## Unreleased
 
+### Changed — a push no longer needs a hand ./install.sh first (MON.FRESHINSTALLPUSH)
+
+The push gate `tools/installed_freshness.py` refused any push whose commit moved
+multitop's bytes until someone ran ./install.sh by hand and pushed again (twice
+on 2026-12-01). From a clean tree on a branch it now installs the build being
+pushed itself, says so, and passes only if the installed bytes then match. A
+pinned older build recorded in `tools/installed_freshness_allow.json` is never
+overwritten, and a dirty tree, a detached HEAD, a named path or a symlinked
+install keep the refusal with their reason.
+
 ### Fixed — a token FCM refuses is not used again for the rest of its hour (HS.MONITOR)
 
 The FCM access token was cached until near its expiry and left the cache no
