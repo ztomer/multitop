@@ -147,8 +147,7 @@ impl Reader<'_> {
     fn close_master<W: Write>(&mut self, child: &mut pty::Child, out: &mut W, seq: &mut u32) {
         let tail = self.sieve.finish();
         self.consume(&tail, out, seq, child.master);
-        self.stdout
-            .finish(&mut |b| send_out(out, Stream::Stdout, seq, b));
+        self.stdout.finish(&mut stdout_sink(out, seq));
         unsafe { libc::close(child.master) };
         child.master = -1;
     }
@@ -188,16 +187,16 @@ impl Reader<'_> {
     fn consume<W: Write>(&mut self, pieces: &[Piece], out: &mut W, seq: &mut u32, master: RawFd) {
         for piece in pieces {
             match piece {
-                Piece::Out(bytes) => self.stdout.output(bytes, STARTUP_HOLD_LIMIT, &mut |b| {
-                    send_out(out, Stream::Stdout, seq, b);
-                }),
+                Piece::Out(bytes) => {
+                    self.stdout
+                        .output(bytes, STARTUP_HOLD_LIMIT, &mut stdout_sink(out, seq));
+                }
                 // The two boundaries. Neither is news for the client: they say
                 // which side of the command a byte fell on, and the bytes outside
                 // it were the shell talking to itself.
                 Piece::Mark(MarkerKind::Started) => self.stdout.started(),
                 Piece::Mark(MarkerKind::Done) => {
-                    self.stdout
-                        .finish(&mut |b| send_out(out, Stream::Stdout, seq, b));
+                    self.stdout.finish(&mut stdout_sink(out, seq));
                 }
                 Piece::Mark(k) => {
                     send(out, &ExecFrame::Marker(*k));
@@ -242,4 +241,9 @@ fn emit_stderr<W: Write>(pieces: &[Piece], out: &mut W, seq: &mut u32, sudo_reje
             }
         }
     }
+}
+
+/// Where [`StdoutPhase`] sends what it lets through: the client, as stdout.
+fn stdout_sink<'a, W: Write>(out: &'a mut W, seq: &'a mut u32) -> impl FnMut(&[u8]) + 'a {
+    move |b| send_out(out, Stream::Stdout, seq, b)
 }

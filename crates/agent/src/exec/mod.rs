@@ -40,7 +40,7 @@ pub mod script;
 pub mod serve;
 pub mod session;
 pub mod sieve;
-pub mod stdout_phase;
+mod stdout_phase;
 
 /// Printed by the sudo preamble once it has turned echo off and is ready to
 /// read the password.

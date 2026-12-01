@@ -1,7 +1,7 @@
 use crate::app::App;
 use crate::app::{AppMode, VaultState};
 use crate::config::Server;
-use crate::panel::Mode;
+use crate::panel::{Mode, Panel};
 use crate::types::Command;
 use crate::types::Msg;
 use tokio::sync::mpsc::Sender;
@@ -332,15 +332,12 @@ impl App {
         // anything `mark_upgrades_started` says goes into exactly the buffer
         // the next line empties. Marked first, a failed state write was written
         // to the pane and wiped before the frame that would have drawn it.
+        let running: Vec<bool> = self.panels.iter().map(Panel::upgrading).collect();
         let cmds = self.run_upgrade();
         // Only the hosts this confirmation started: one already upgrading
         // keeps the start time of the run it is in.
-        let began: Vec<usize> = cmds
-            .iter()
-            .filter_map(|c| match c {
-                Command::RunUpgrade { panel, .. } => Some(*panel),
-                _ => None,
-            })
+        let began: Vec<usize> = (0..self.panels.len())
+            .filter(|&i| self.panels[i].upgrading() && !running[i])
             .collect();
         if !began.is_empty() {
             self.mark_upgrades_started(&began);

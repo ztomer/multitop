@@ -77,12 +77,6 @@ impl StdoutPhase {
     }
 }
 
-impl Default for StdoutPhase {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::StdoutPhase;
@@ -112,6 +106,17 @@ mod tests {
         let mut p = StdoutPhase::new();
         assert_eq!(run(&mut p, &["12345", "6789", "x"]), b"123456789x");
         assert_eq!(p, StdoutPhase::Forwarding);
+    }
+
+    #[test]
+    fn finishing_an_empty_hold_sends_no_frame() {
+        // An empty hold is not an empty frame: the client would get a stdout
+        // record with nothing in it.
+        let mut p = StdoutPhase::new();
+        let mut frames = 0;
+        p.finish(&mut |_| frames += 1);
+        assert_eq!(frames, 0);
+        assert_eq!(p, StdoutPhase::Finished);
     }
 
     #[test]
