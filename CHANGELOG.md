@@ -9,6 +9,16 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — confirming an upgrade never restarts a host already upgrading (HS.MONITOR)
+
+`vault unlock` from the palette opens the upgrade confirmation without asking
+whether a run is in flight, and confirming it restarted every shown host, the
+running ones too: a new generation that orphaned the running run's report, a
+cleared log, a reset start time, and a second upgrade sent to a host whose first
+was still going. A panel's run state and generation now move only through
+`upgrade_run.rs` (begin, skip, end at its generation, abandon), which refuses
+started -> started; the confirmation starts and times only the hosts it began.
+
 ### Fixed — a late start marker can no longer drop a run's output (HS.MONITOR)
 
 The agent's pump kept stdout's side of the command as `held` and `done`, two

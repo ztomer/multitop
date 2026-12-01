@@ -260,3 +260,34 @@ async fn a_confirmed_quit_is_requested_and_no_longer_armed() {
     assert!(app.should_quit(), "a requested quit was taken back");
     assert!(!app.quit_armed());
 }
+
+#[tokio::test]
+async fn a_confirmed_upgrade_never_restarts_a_host_already_upgrading() {
+    // `vault unlock` from the palette opens the upgrade confirmation without
+    // asking whether a run is in flight. Confirming it restarted every shown
+    // host, the running ones too: a new generation, a cleared log and a second
+    // upgrade sent to a host whose first one the agent was still running.
+    // Started -> started is not a move; a running host is left to finish.
+    let _g = isolate().await;
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app_with_config(&dir, &["alpha", "beta"]);
+    app.panels[0].upgrade_state = UpgradeState::STARTED;
+    app.panels[0].upgrade_gen = 7;
+    app.panels[0]
+        .last_upgrade
+        .push("dpkg: unpacking".to_string());
+
+    let cmds = app.confirm_upgrade();
+
+    let started: Vec<usize> = cmds
+        .iter()
+        .filter_map(|c| match c {
+            multitop::app::Command::RunUpgrade { panel, .. } => Some(*panel),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(started, vec![1], "a running host was sent a second upgrade");
+    assert_eq!(app.panels[0].upgrade_gen, 7, "the running run lost its gen");
+    assert_eq!(app.panels[0].last_upgrade.len(), 1, "its log was cleared");
+    assert_eq!(app.panels[1].upgrade_state, UpgradeState::STARTED);
+}

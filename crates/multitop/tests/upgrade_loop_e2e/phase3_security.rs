@@ -133,6 +133,14 @@ async fn test_upgrade_generation_staleness() {
         panic!("Expected RunUpgrade");
     };
 
+    // The first run ends; a running host is never restarted (`upgrade_run`).
+    app.apply(Msg::AuxDone {
+        panel: 0,
+        gen: gen1,
+        note: None,
+        success: true,
+    });
+
     // Start second upgrade (gen becomes 2, first is stale)
     let cmds2 = app.run_upgrade();
     let Command::RunUpgrade { gen: gen2, .. } = cmds2[0] else {

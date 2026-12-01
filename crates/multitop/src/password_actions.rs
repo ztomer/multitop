@@ -358,7 +358,7 @@ fn on_save(
     // The condition is broad on purpose otherwise: `mode == Upgrade`
     // holds for the whole session once `u` has been pressed, which is
     // what makes "set the password, watch it resume" work at all.
-    let already_running = app.panels[panel].upgrade_state == crate::panel::UpgradeState::STARTED;
+    let already_running = app.panels[panel].upgrading();
     let should_resume =
         (resume_upgrade || app.panels[panel].mode == crate::app::Mode::Upgrade) && !already_running;
     // From the panel, not from a caller's list: see `apply`'s own note.
@@ -370,8 +370,7 @@ fn on_save(
         let gen = app.bump(panel);
         let palette = app.current_theme();
         app.panels[panel].mode = crate::app::Mode::Upgrade;
-        app.panels[panel].upgrade_state = crate::panel::UpgradeState::STARTED;
-        app.panels[panel].upgrade_gen = gen;
+        app.panels[panel].begin_upgrade(gen);
         // The same bookkeeping the confirmation modal does, through the
         // same method. This used to set only the global
         // `upgrade_started_at` and hand-roll the state write, so the

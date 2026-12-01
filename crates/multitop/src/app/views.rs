@@ -88,9 +88,7 @@ impl App {
 
     #[must_use]
     pub fn upgrades_in_flight(&self) -> bool {
-        self.panels
-            .iter()
-            .any(|p| p.upgrade_state == crate::panel::UpgradeState::STARTED)
+        self.panels.iter().any(crate::panel::Panel::upgrading)
     }
 
     #[must_use]

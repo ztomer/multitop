@@ -346,18 +346,17 @@ impl App {
 
     fn on_aux_done(&mut self, panel: usize, gen: u64, note: Option<String>, success: bool) -> bool {
         if !self.accepts(panel, gen)
-            && !self.panels.get(panel).is_some_and(|p| {
-                p.upgrade_gen == gen && p.upgrade_state == crate::panel::UpgradeState::STARTED
-            })
+            && !self
+                .panels
+                .get(panel)
+                .is_some_and(|p| p.upgrade_gen == gen && p.upgrading())
         {
             return false;
         }
         let cap = self.upgrade_history_lines;
-        // Captured before the state flips to DONE below.
-        let belongs = self.panels[panel].upgrade_state == crate::panel::UpgradeState::STARTED
-            && self.panels[panel].upgrade_gen == gen;
+        // The run at `gen` ends here, or this is not its report.
+        let belongs = self.panels[panel].end_upgrade(gen);
         if belongs {
-            self.panels[panel].upgrade_state = crate::panel::UpgradeState::DONE;
             let now = Self::now_secs();
 
             // Record this host's outcome regardless of how the others

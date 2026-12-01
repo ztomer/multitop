@@ -184,12 +184,16 @@ impl App {
         let _loads = self.load_known_passwords();
         let mut cmds = Vec::new();
         for i in self.filtered_indices() {
+            // Started -> started is not a move (`upgrade_run`): a host already
+            // upgrading keeps its generation, its log and its one run.
+            if self.panels[i].upgrading() {
+                continue;
+            }
             let gen = self.bump(i);
             let p = &mut self.panels[i];
             p.mode = Mode::Upgrade;
             if p.server.upgrade_cmd.is_some() {
-                p.upgrade_state = crate::panel::UpgradeState::STARTED;
-                p.upgrade_gen = gen;
+                p.begin_upgrade(gen);
                 p.last_upgrade.clear();
                 cmds.push(Command::RunUpgrade { panel: i, gen });
             } else {
@@ -197,8 +201,7 @@ impl App {
                 // "set upgrade_cmd in config.toml" guidance, so the old second
                 // hint line here would just be the same advice twice in a panel
                 // that may only be forty columns wide.
-                p.upgrade_state = crate::panel::UpgradeState::DONE;
-                p.upgrade_gen = gen;
+                p.skip_upgrade(gen);
                 p.last_upgrade.replace_with(std::iter::once(format!(
                     "{}No upgrade_cmd configured for {} \u{2014} skipped{}",
                     pal.meter_high(),
@@ -251,10 +254,9 @@ impl App {
         let Some(p) = self.panels.get_mut(panel) else {
             return;
         };
-        if p.upgrade_state != crate::panel::UpgradeState::STARTED {
+        if !p.abandon_upgrade() {
             return;
         }
-        p.upgrade_state = crate::panel::UpgradeState::DONE;
         let now = Self::now_secs();
         let key = crate::password_store::account(&p.server);
         let entry = self.host_updates.entry(key).or_default();
@@ -323,7 +325,6 @@ impl App {
 
     pub fn confirm_upgrade(&mut self) -> Vec<Command> {
         self.mode = AppMode::Running;
-        let runnable = self.upgrade_runnable();
         // `run_upgrade` first, and the order is the whole point.
         //
         // It clears each started panel's `last_upgrade` ring before streaming
@@ -332,9 +333,17 @@ impl App {
         // the next line empties. Marked first, a failed state write was written
         // to the pane and wiped before the frame that would have drawn it.
         let cmds = self.run_upgrade();
-        if runnable {
-            let shown = self.filtered_indices();
-            self.mark_upgrades_started(&shown);
+        // Only the hosts this confirmation started: one already upgrading
+        // keeps the start time of the run it is in.
+        let began: Vec<usize> = cmds
+            .iter()
+            .filter_map(|c| match c {
+                Command::RunUpgrade { panel, .. } => Some(*panel),
+                _ => None,
+            })
+            .collect();
+        if !began.is_empty() {
+            self.mark_upgrades_started(&began);
         }
         cmds
     }

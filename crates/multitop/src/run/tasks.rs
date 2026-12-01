@@ -6,7 +6,6 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 use crate::app::App;
-use crate::panel::UpgradeState;
 
 /// Per-panel task handles.
 ///
@@ -182,9 +181,7 @@ impl Tasks {
             h.abort();
         }
         for p in &mut app.panels {
-            if p.upgrade_state == UpgradeState::STARTED {
-                p.upgrade_state = UpgradeState::DONE;
-            }
+            p.abandon_upgrade();
         }
     }
 }
