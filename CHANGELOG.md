@@ -9,6 +9,14 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — a late start marker can no longer drop a run's output (HS.MONITOR)
+
+The agent's pump kept stdout's side of the command as `held` and `done`, two
+fields whose moves were spread over three places. A `Started` marker read after
+`Done` cleared the hold, so a run whose shell never said it had started lost the
+output it was holding. `StdoutPhase` (holding, forwarding, finished) now owns
+those moves in one table, and finished is final.
+
 ### Fixed — a confirmed quit no longer stays armed (HS.MONITOR)
 
 The quit was two flags, `should_quit` and `quit_armed`, and confirming an armed

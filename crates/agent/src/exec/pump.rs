@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use super::pty;
 use super::run::{send, send_out, Request, Watched};
 use super::sieve::{Piece, Sieve};
+use super::stdout_phase::StdoutPhase;
 use super::{ExecFrame, MarkerKind, Stream};
 
 /// How long a poll waits before looking at the clock. Also the worst case
@@ -29,8 +30,7 @@ const READ_BUF: usize = 8192;
 const STARTUP_HOLD_LIMIT: usize = 64 * 1024;
 
 /// The reader's state across one pump: the two sieves, the read buffer,
-/// what stdout said before the shell finished starting, and the flags the
-/// markers set. One value, so the per-chunk steps are methods instead of a
+/// which side of the command stdout is on, and the flags the markers set. One value, so the per-chunk steps are methods instead of a
 /// ten-argument hand-off.
 struct Reader<'a> {
     req: &'a Request<'a>,
@@ -43,12 +43,9 @@ struct Reader<'a> {
     // arrived on.
     err_sieve: Sieve,
     buf: [u8; READ_BUF],
-    // Everything stdout produced before the shell said it had finished
-    // starting. Released, not dropped, if the marker never comes.
-    held: Option<Vec<u8>>,
-    // Set once the command itself has finished. What a login shell writes on
-    // its way out is never the operator's output.
-    done: bool,
+    // Holding the shell's startup output, forwarding the command's, or
+    // finished; its moves are `StdoutPhase`'s alone.
+    stdout: StdoutPhase,
     password_sent: bool,
     sudo_rejected: bool,
 }
@@ -68,8 +65,7 @@ pub fn pump<W: Write>(
         sieve: Sieve::new(),
         err_sieve: Sieve::new(),
         buf: [0u8; READ_BUF],
-        held: Some(Vec::new()),
-        done: false,
+        stdout: StdoutPhase::new(),
         password_sent: false,
         sudo_rejected: false,
     };
@@ -151,7 +147,8 @@ impl Reader<'_> {
     fn close_master<W: Write>(&mut self, child: &mut pty::Child, out: &mut W, seq: &mut u32) {
         let tail = self.sieve.finish();
         self.consume(&tail, out, seq, child.master);
-        release(&mut self.held, out, seq);
+        self.stdout
+            .finish(&mut |b| send_out(out, Stream::Stdout, seq, b));
         unsafe { libc::close(child.master) };
         child.master = -1;
     }
@@ -191,16 +188,17 @@ impl Reader<'_> {
     fn consume<W: Write>(&mut self, pieces: &[Piece], out: &mut W, seq: &mut u32, master: RawFd) {
         for piece in pieces {
             match piece {
-                Piece::Out(bytes) => {
-                    if !self.done {
-                        stash(&mut self.held, out, seq, bytes);
-                    }
-                }
+                Piece::Out(bytes) => self.stdout.output(bytes, STARTUP_HOLD_LIMIT, &mut |b| {
+                    send_out(out, Stream::Stdout, seq, b);
+                }),
                 // The two boundaries. Neither is news for the client: they say
                 // which side of the command a byte fell on, and the bytes outside
                 // it were the shell talking to itself.
-                Piece::Mark(MarkerKind::Started) => self.held = None,
-                Piece::Mark(MarkerKind::Done) => self.done = true,
+                Piece::Mark(MarkerKind::Started) => self.stdout.started(),
+                Piece::Mark(MarkerKind::Done) => {
+                    self.stdout
+                        .finish(&mut |b| send_out(out, Stream::Stdout, seq, b));
+                }
                 Piece::Mark(k) => {
                     send(out, &ExecFrame::Marker(*k));
                     match k {
@@ -242,31 +240,6 @@ fn emit_stderr<W: Write>(pieces: &[Piece], out: &mut W, seq: &mut u32, sudo_reje
                 }
                 send(out, &ExecFrame::Marker(*k));
             }
-        }
-    }
-}
-
-/// Hold output back while the shell is still starting, or forward it.
-///
-/// The hold is bounded: past [`STARTUP_HOLD_LIMIT`] it is abandoned and
-/// everything since the start of the run is forwarded. A quiet log is a worse
-/// failure than a noisy one.
-fn stash<W: Write>(held: &mut Option<Vec<u8>>, out: &mut W, seq: &mut u32, bytes: &[u8]) {
-    let Some(buf) = held.as_mut() else {
-        send_out(out, Stream::Stdout, seq, bytes);
-        return;
-    };
-    buf.extend_from_slice(bytes);
-    if buf.len() >= STARTUP_HOLD_LIMIT {
-        release(held, out, seq);
-    }
-}
-
-/// Forward whatever is still held and stop holding.
-fn release<W: Write>(held: &mut Option<Vec<u8>>, out: &mut W, seq: &mut u32) {
-    if let Some(buf) = held.take() {
-        if !buf.is_empty() {
-            send_out(out, Stream::Stdout, seq, &buf);
         }
     }
 }
