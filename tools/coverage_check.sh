@@ -15,41 +15,49 @@
 # The rule for adding one: the file must be untestable *by construction*, not
 # merely untested. If a seam would make it testable, add the seam instead.
 #
-# Ignored and why:
-#   ssh.rs            — real SSH transport, needs a live host (#[ignore]d tests)
-#   password_store.rs — OS keychain; the mock covers the logic, the OS path is
-#                       CI-only and a real read puts a dialog on screen
-#   spawn.rs          — spawns real SSH/agent child processes
-#   main.rs           — entry point, exercised by the binary not the suite
-#   entry.rs          — (multitop `run/`) the same, one level down: `run()`
+# Ignored and why. Each entry is the one file its alternative in --ignore hides: the regex is
+# anchored `(^|/)(path|path...)$`, because llvm-cov searches it in every source path and a bare
+# basename hid more than its reason named (MON.COVEXCLUDESTALE, 2026-12-01: `spawn\.rs` hid four
+# files, `sys\.rs` two, `enclave\.rs` two, `main\.rs` agent's beside multitop's, `sparkline\.rs`
+# none). tests/test_coverage_excludes.py holds the two lists equal and each entry to one file.
+#   crates/multitop/src/password_store.rs -- OS keychain; the mock covers the logic,
+#                       the OS path is CI-only and a real read puts a dialog on screen
+#   crates/multitop/src/ssh/spawn.rs -- spawns the real SSH/agent child processes
+#   crates/multitop/src/mcp/spawn.rs -- starts a host's `mcp_host` over ssh or `sh -c`;
+#                       everything a session says is client.rs, tested over a pipe
+#   crates/multitop/src/main.rs -- entry point, exercised by the binary not the suite
+#   crates/multitop/src/run/entry.rs -- the same, one level down: `run()`
 #                       calls `ratatui::init` and reads the process's own stdin,
 #                       so a test running it fights the developer for the
 #                       terminal it is printing into. Everything decidable
 #                       without a terminal lives in `run/`'s other modules and
 #                       is tested there.
-#   build.rs          — build script; cargo runs it while compiling, never from
-#                       a test binary
-#   sparkline.rs      — pure rendering, no branching logic to test
-#   secure_enclave.rs — (vault crate) macOS Security framework
-#   sys.rs            — (agent crate) /proc parsing, Linux-only
-#   fprintd.rs        — (vault crate) Linux fingerprint daemon
-#   tpm2.rs           — (vault crate) sealing the vault key to a TPM. Needs TPM
+#   crates/multitop/build.rs -- build script; cargo runs it while compiling, never
+#                       from a test binary
+#   crates/multitop/src/tasks/kill.rs -- kill/renice/tail through a real SSH exec
+#                       child (exec_runner.rs)
+#   crates/multitop/src/tasks/exec_runner.rs -- connects to a remote SSH pty and
+#                       uploads the agent, needs a live remote host
+#   crates/agent/src/sys.rs -- the non-Linux sampler: mach host and libproc calls
+#                       through libc (the /proc parser is proc_sys.rs, which is
+#                       judged like any other file)
+#   crates/vault/src/secure_enclave.rs -- macOS Security framework
+#   crates/vault/src/fprintd.rs -- Linux fingerprint daemon over D-Bus
+#   crates/vault/src/tpm2.rs -- sealing the vault key to a TPM. Needs TPM
 #                       hardware and `tss` group access to /dev/tpmrm0, so CI
 #                       can execute none of it. The round trip is an
 #                       `#[ignore]`d test run by hand on a machine that has one
 #                       -- visibly not run, rather than a gate reporting success
 #                       for doing nothing. The framing around the sealed blob is
 #                       pure and IS tested.
-#   enclave.rs        — (vault `api/`) unlocking by touch and repairing the
+#   crates/vault/src/api/enclave.rs -- unlocking by touch and repairing the
 #                       enclave wrapper. Needs Secure Enclave hardware holding a
 #                       key bound to this machine's enrolled biometric set, so
 #                       no test can execute it. Split out of `unlock.rs` for
 #                       this reason: mixed in, it hid which of the *password*
-#                       paths were genuinely untested. The decision it feeds —
+#                       paths were genuinely untested. The decision it feeds --
 #                       `Vault::biometric_available`, which picks the door the
-#                       user is shown — stays in `unlock.rs` and is tested.
-#   kill.rs           — spawns real SSH child processes for kill/renice/tail
-#   exec_runner.rs    — connects to remote SSH pty, needs a live remote host
+#                       user is shown -- stays in `unlock.rs` and is tested.
 
 set -euo pipefail
 
@@ -69,7 +77,7 @@ GOH="${GOH_DIR:-$HOME/Projects/gates_of_heck}"
 # measured value (GOH.CRATEFLOOR) after goh v0.137.1 stopped forgiving spans (GOH.SPANFORGIVE,
 # owner ruling 2026-11-18). Queue item COVUP.MONITOR raises each back to 95.
 "$GOH/gates/coverage_gate.sh" --lang rust --floor 95 --floors-json tools/coverage_floors.json \
-    --ignore 'ssh\.rs|password_store\.rs|sparkline\.rs|main\.rs|entry\.rs|build\.rs|spawn\.rs|sys\.rs|secure_enclave\.rs|fprintd\.rs|enclave\.rs|tpm2\.rs|kill\.rs|exec_runner\.rs'
+    --ignore '(^|/)(crates/multitop/src/password_store\.rs|crates/multitop/src/ssh/spawn\.rs|crates/multitop/src/mcp/spawn\.rs|crates/multitop/src/main\.rs|crates/multitop/src/run/entry\.rs|crates/multitop/build\.rs|crates/multitop/src/tasks/kill\.rs|crates/multitop/src/tasks/exec_runner\.rs|crates/agent/src/sys\.rs|crates/vault/src/secure_enclave\.rs|crates/vault/src/fprintd\.rs|crates/vault/src/tpm2\.rs|crates/vault/src/api/enclave\.rs)$'
 
 # CI uploads target/lcov.info as a workflow artifact (if-no-files-found:
 # error). The central gate writes per-target exports under

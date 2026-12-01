@@ -1,20 +1,20 @@
 {
   "crate_floors": {
     "agent": {
-      "floor": 90.7,
+      "floor": 89.3,
       "measured": [
-        90.73,
-        90.92
+        89.55,
+        89.38
       ],
-      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree (MON.COVMEASURED, 2026-12-01, after the monitor-mode tick and both post-exit drain passes were made deterministic); the floor is the lowest rounded down. What still moves, only ever upward from 90.73: exec/pty.rs wait()'s blocking reap (298-316, 9 lines) runs only when the pump's loop ends before the child is reaped, and terminate's foreground-group line (410) only when that group is missing from the session scan at that instant"
+      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree in the gate's environment (MON.COVEXCLUDESTALE, 2026-12-01: 4343/4850 and 4335/4850); the floor is the lowest rounded down. It fell from 90.7 when tools/coverage_check.sh's excludes were anchored to the files their reasons name: unanchored `sys\\.rs` and `main\\.rs` had also hidden src/proc_sys.rs (the /proc reader, uncovered on macOS) and src/main.rs, 126 coverable lines (48 covered) no floor judged. What still moves: exec/pty.rs wait()'s blocking reap (9 lines) runs only when the pump's loop ends before the child is reaped, and terminate's foreground-group line only when that group is missing from the session scan at that instant"
     },
     "multitop": {
-      "floor": 90.0,
+      "floor": 89.1,
       "measured": [
-        90.1,
-        90.1
+        89.11,
+        89.11
       ],
-      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree in the gate's own environment (MON.COVMEASURED, 2026-12-01: 11617/12894 at load 33 and at load 13 on 16 cores, identical line for line); the floor is the lowest rounded down. The earlier 89.91-89.92 was read from bare runs without .gatesrc: with MULTITOP_MOCK_KEYCHAIN unset an integration test's panel reached history_store past its mock guard, 20 lines the gate never runs (push read 11505/12818 twice, at load ~40). tools/coverage_check.sh now sources .gatesrc itself, history_store's path, codec and file round trip are tested directly, and health.rs's near-alert branches and tasks/upgrade.rs's blank-stderr skip are driven by fixed inputs"
+      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree in the gate's environment (MON.COVEXCLUDESTALE, 2026-12-01: 11902/13357 twice, at load 9 and 17 on 16 cores); the floor is the lowest rounded down. It fell from 90.0 when tools/coverage_check.sh's excludes were anchored to the files their reasons name: unanchored `spawn\\.rs` and `ssh\\.rs` had also hidden tasks/spawn.rs and run/spawn.rs (no process of their own: they drive ssh/spawn.rs's) and config/ssh.rs (ssh_config parsing), 466 coverable lines (286 covered) no floor judged. Bare runs without .gatesrc read 20 lines higher (MULTITOP_MOCK_KEYCHAIN, MON.COVMEASURED); tools/coverage_check.sh sources it itself"
     },
     "vault": {
       "floor": 90.7,
