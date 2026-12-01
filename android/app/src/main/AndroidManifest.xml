@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- The paired server's read-only API, over pinned TLS on the LAN. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17 (API 37) drops an app's LAN connections without it (MON.LOCALNET):
+         the paired server is a LAN address. Asked for at runtime before the first read. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- A3: a pushed alert is drawn as a notification (asked for at runtime, API 33+). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 

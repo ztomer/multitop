@@ -99,15 +99,32 @@ class MainActivity : ComponentActivity() {
                 PushController({ Push.choice(this@MainActivity) }, ServerApi(pairing)::pushStatus, { Push.test(pairing) }, network::execute)
             }
         val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-        LaunchedEffect(hosts) {
-            hosts.refresh()
+        val askNotifications = {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) {
                 notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+        }
+        // Android 17 drops LAN connections until ACCESS_LOCAL_NETWORK is granted (MON.LOCALNET):
+        // read again once it is answered, then ask for notifications (one dialog at a time).
+        val localNetwork =
+            rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+                hosts.refresh()
+                push.refresh()
+                askNotifications()
+            }
+        LaunchedEffect(hosts) {
+            hosts.refresh()
             Push.start(this@MainActivity)
             push.refresh()
+            if (Build.VERSION.SDK_INT >= LOCAL_NETWORK_SDK &&
+                checkSelfPermission(LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
+            ) {
+                localNetwork.launch(LOCAL_NETWORK)
+            } else {
+                askNotifications()
+            }
         }
         Column(verticalArrangement = Arrangement.spacedBy(SECTION_GAP.dp)) {
             HostsPanel(hosts.state, hosts::refresh)
@@ -124,5 +141,9 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val SECTION_GAP = 24
+        const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
+        /** Android 17, the first release that enforces local network protection. */
+        const val LOCAL_NETWORK_SDK = 37
     }
 }
