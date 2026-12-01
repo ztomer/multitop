@@ -9,6 +9,13 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — a token FCM refuses is not used again for the rest of its hour (HS.MONITOR)
+
+The FCM access token was cached until near its expiry and left the cache no
+other way, so a token FCM answered 401 for (revoked, or the key rotated) failed
+every push until its hour ran out. A 401 now drops it, and the next push
+exchanges a fresh one.
+
 ### Fixed — a finished upgrade no longer reads as interrupted (HS.MONITOR)
 
 The run's start time was cleared only when the last host to finish succeeded,

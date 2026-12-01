@@ -32,6 +32,8 @@ pub const REGISTRATIONS_FILE: &str = "push-registrations.json";
 pub const UP_TTL_SECS: u32 = 86_400;
 /// The status both FCM and Web Push use for "this registration is gone".
 pub const GONE_NOT_FOUND: u16 = 404;
+/// FCM's answer for an access token it no longer accepts (revoked, key rotated).
+pub const UNAUTHENTICATED: u16 = 401;
 /// Web Push's other "gone" (RFC 8030 section 7.3).
 pub const GONE: u16 = 410;
 /// The longest endpoint or token accepted: real ones are a few hundred bytes.

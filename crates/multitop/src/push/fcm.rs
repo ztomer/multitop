@@ -263,7 +263,15 @@ impl Fcm {
         match answer.status {
             s if super::http::is_success(s) => Ok(()),
             super::GONE_NOT_FOUND => Err(super::Failure::Gone),
-            s => Err(super::Failure::Other(format!("FCM answered {s}"))),
+            s => {
+                // A token FCM refuses leaves the cache now, not at its expiry:
+                // its clock was the cache's only exit, so a revoked token
+                // failed every push for the rest of its hour.
+                if s == super::UNAUTHENTICATED {
+                    *self.cached.lock().await = None;
+                }
+                Err(super::Failure::Other(format!("FCM answered {s}")))
+            }
         }
     }
 }

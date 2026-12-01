@@ -185,3 +185,27 @@ async fn the_access_token_is_cached_until_near_expiry_and_404_means_gone() {
         Err(crate::push::Failure::Other(m)) if m.contains("401")
     ));
 }
+
+#[tokio::test]
+async fn a_token_fcm_refuses_is_dropped_so_the_next_push_gets_a_fresh_one() {
+    // The cache had one exit, its clock. A token FCM answered 401 for (revoked,
+    // or the key rotated) stayed cached for the rest of its hour, and every
+    // push in that hour failed on it. Refused -> dropped is the missing move.
+    let fcm = Fcm::new(account()).expect("test key");
+    let fake = Fake {
+        sends: Mutex::new(vec![200, 401]),
+        token_calls: Mutex::new(0),
+        token_status: 200,
+    };
+    let p = serde_json::json!({});
+    assert_eq!(
+        fcm.deliver(&fake, "dev", &p, 0).await,
+        Err(crate::push::Failure::Other("FCM answered 401".into()))
+    );
+    assert_eq!(fcm.deliver(&fake, "dev", &p, 60).await, Ok(()));
+    assert_eq!(
+        *fake.token_calls.lock().expect("lock"),
+        2,
+        "the refused token was used again"
+    );
+}
