@@ -70,6 +70,9 @@ class TmuxSession:
     #: the event loop on every frame, so its presence means the loop is running.
     READY_MARKER = "Quit"
 
+    #: Shell words before the binary on the pane's own command line (`env -u NAME HOME=... `).
+    launch_prefix = ""
+
     def __init__(self, binary, config_path, size=(80, 24), tag="e2e"):
         self.binary = binary
         self.config_path = config_path
@@ -89,7 +92,8 @@ class TmuxSession:
         # terminal and nothing at all about the app refusing its own config.
         # Holding the pane open keeps that message readable, which is the only
         # reason a `\n` interpolated into a TOML *comment* was ever findable.
-        launch = f"{self.binary} -c {self.config_path}; printf '\\n{self.EXIT_MARKER} rc=%s\\n' \"$?\"; sleep 300"
+        launch = f"{self.launch_prefix}{self.binary} -c {self.config_path}; "
+        launch += f"printf '\\n{self.EXIT_MARKER} rc=%s\\n' \"$?\"; sleep 300"
         subprocess.run(
             [
                 "tmux",
