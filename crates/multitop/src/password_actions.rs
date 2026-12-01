@@ -57,9 +57,10 @@ fn report_server_write(app: &mut App, result: &Result<Vec<String>, String>) {
             Ok(interrupted) if interrupted.is_empty() => "Server configuration saved.".to_string(),
             Ok(interrupted) => format!(
                 "Server configuration saved. The upgrade on {} was interrupted -- \
-                 if it had started installing, remove ~/.cache/multitop/upgrade.lock \
+                 if it had started installing, remove ~/{} \
                  on that host before the next run.",
-                interrupted.join(", ")
+                interrupted.join(", "),
+                multitop_agent::exec::lock::HOME_RELATIVE
             ),
             Err(error) => format!("Could not save server configuration: {error}"),
         });

@@ -165,9 +165,15 @@ fn alive(pid: i32) -> bool {
     io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
 }
 
+/// Where the lock lives relative to the home directory.
+///
+/// The one spelling of it: [`default_path`] joins it, and the client's
+/// operator messages show `~/` and this. They carried their own copy before.
+pub const HOME_RELATIVE: &str = ".cache/multitop/upgrade.lock";
+
 /// Where the lock lives, under the same cache directory the agent binary does.
 #[must_use]
 pub fn default_path() -> PathBuf {
     let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
-    home.join(".cache").join("multitop").join("upgrade.lock")
+    home.join(HOME_RELATIVE)
 }

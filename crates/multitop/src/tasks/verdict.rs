@@ -92,8 +92,9 @@ pub fn verdict(server: &Server, report: &Report) -> Outcome {
         return Outcome {
             note: status_line(format!(
                 "\u{26A0} another upgrade holds the lock on {} \u{2014} this one never ran. If no \
-                 other run is active, remove ~/.cache/multitop/upgrade.lock.",
-                server.host
+                 other run is active, remove ~/{}.",
+                server.host,
+                multitop_agent::exec::lock::HOME_RELATIVE
             )),
             success: false,
         };
