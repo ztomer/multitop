@@ -92,7 +92,7 @@ class ServeEndToEndTest {
     fun `the paired client reads health and hosts over pinned TLS`() {
         var last: Overview? = null
         waitFor("a reading of this machine to arrive") {
-            val fetched = ServerApi(pairing()).overview()
+            val fetched = ServerApi(pairing(), allowed = { true }).overview()
             val read = fetched as? Fetch.Read ?: fail("expected a read, got $fetched; server log:\n${log.readText()}")
             val o = read.overview
             last = o
@@ -120,7 +120,7 @@ class ServeEndToEndTest {
      */
     @Test
     fun `the push routes take this app's registration and report the route`() {
-        val api = ServerApi(pairing())
+        val api = ServerApi(pairing(), allowed = { true })
         val before = api.pushStatus() as? Sent.Answered ?: fail("status unread")
         assertTrue("\"route\":null" in before.body, before.body)
         val key =
@@ -158,23 +158,23 @@ class ServeEndToEndTest {
         assertTrue(said.startsWith("✗ The test alert was not delivered: UnifiedPush (ntfy):"), said)
         val refused = api.post("/api/push/register", "{\"kind\":\"apns\"}") as? Sent.Answered ?: fail("unsent")
         assertEquals(HTTP_BAD_REQUEST, refused.code)
-        val wrong = ServerApi(pairing(token = "0".repeat(TOKEN_HEX))).post("/api/push/test", "{}")
+        val wrong = ServerApi(pairing(token = "0".repeat(TOKEN_HEX)), allowed = { true }).post("/api/push/test", "{}")
         assertTrue(wrong is Sent.Failed && "refused this phone's token" in wrong.reason, "$wrong")
-        val elsewhere = ServerApi(pairing(certificate = Fixtures.certificate("other")))
+        val elsewhere = ServerApi(pairing(certificate = Fixtures.certificate("other")), allowed = { true })
         assertTrue(elsewhere.post("/api/push/test", "{}") is Sent.Failed)
         assertTrue(elsewhere.pushStatus() is Sent.Failed)
     }
 
     @Test
     fun `a client pinned to another certificate is refused before any request`() {
-        val fetched = ServerApi(pairing(certificate = Fixtures.certificate("other"))).overview()
+        val fetched = ServerApi(pairing(certificate = Fixtures.certificate("other")), allowed = { true }).overview()
         val failed = fetched as? Fetch.Failed ?: fail("a client pinned elsewhere read the server: $fetched")
         assertTrue("did not present the paired certificate" in failed.reason, failed.reason)
     }
 
     @Test
     fun `a wrong token is refused and said to be the token`() {
-        val fetched = ServerApi(pairing(token = "0".repeat(TOKEN_HEX))).overview()
+        val fetched = ServerApi(pairing(token = "0".repeat(TOKEN_HEX)), allowed = { true }).overview()
         val failed = fetched as? Fetch.Failed ?: fail("a wrong token read the server: $fetched")
         assertTrue("refused this phone's token" in failed.reason, failed.reason)
     }

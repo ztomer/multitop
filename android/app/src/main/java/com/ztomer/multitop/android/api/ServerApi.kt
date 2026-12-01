@@ -17,6 +17,9 @@ sealed interface Fetch {
     data class Failed(
         val reason: String,
     ) : Fetch
+
+    /** Not attempted: this phone has not allowed the app on the local network ([LocalNetwork]). */
+    data object NoLocalNetwork : Fetch
 }
 
 /** The outcome of one write: the server's status and body, or why it was not reached. */
@@ -29,6 +32,9 @@ sealed interface Sent {
     data class Failed(
         val reason: String,
     ) : Sent
+
+    /** Not attempted: this phone has not allowed the app on the local network ([LocalNetwork]). */
+    data object NoLocalNetwork : Sent
 }
 
 /**
@@ -38,9 +44,14 @@ sealed interface Sent {
  * host name is not checked, because the LAN address may change and the pin may
  * not. There is no plain-HTTP path to fall back to (the manifest forbids
  * cleartext as well).
+ *
+ * [allowed] is read before every exchange: without it no socket is opened and
+ * the answer is NoLocalNetwork (MON.LOCALNET), never a timeout. It has no
+ * default, so no caller can forget the permission.
  */
 class ServerApi(
     private val pairing: Pairing,
+    private val allowed: () -> Boolean,
     private val timeoutMs: Int = TIMEOUT_MS,
 ) {
     private val tls by lazy { PinnedTls.context(pairing.certificate).socketFactory }
@@ -51,6 +62,8 @@ class ServerApi(
             val health = OverviewJson.health(get("/api/health"))
             val hosts = OverviewJson.hosts(get("/api/hosts"))
             Fetch.Read(Overview(health, hosts))
+        } catch (_: NotAllowed) {
+            Fetch.NoLocalNetwork
         } catch (e: Refused) {
             Fetch.Failed(e.message.orEmpty())
         } catch (e: OverviewJson.Malformed) {
@@ -72,6 +85,8 @@ class ServerApi(
         message: String,
     ) : IOException(message)
 
+    private class NotAllowed : IOException(LocalNetwork.PERMISSION)
+
     /**
      * A3 push: one POST to the paired server, answered with what it said.
      * Never throws: a failure is [Sent.Failed] in words a person can act on.
@@ -83,6 +98,8 @@ class ServerApi(
         try {
             val (code, body) = exchange("POST", path, json)
             Sent.Answered(code, body)
+        } catch (_: NotAllowed) {
+            Sent.NoLocalNetwork
         } catch (e: Refused) {
             Sent.Failed(e.message.orEmpty())
         } catch (e: SSLException) {
@@ -95,6 +112,8 @@ class ServerApi(
     fun pushStatus(): Sent =
         try {
             Sent.Answered(HttpURLConnection.HTTP_OK, get("/api/push"))
+        } catch (_: NotAllowed) {
+            Sent.NoLocalNetwork
         } catch (e: IOException) {
             Sent.Failed(e.message ?: e.javaClass.simpleName)
         }
@@ -110,6 +129,7 @@ class ServerApi(
         path: String,
         json: String?,
     ): Pair<Int, String> {
+        if (!allowed()) throw NotAllowed()
         val url = URI("https", null, bracketed(pairing.host), pairing.port, path, null, null).toURL()
         val connection = url.openConnection() as? HttpsURLConnection ?: throw IOException("$url is not HTTPS")
         connection.sslSocketFactory = tls

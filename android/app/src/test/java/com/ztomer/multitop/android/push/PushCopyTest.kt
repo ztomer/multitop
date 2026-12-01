@@ -95,4 +95,14 @@ class PushCopyTest {
         assertEquals(1, tests)
         assertEquals("✓ Test alert sent through UnifiedPush (ntfy)", c.result)
     }
+
+    @Test
+    fun `without local network access both lines say so as a status, not a fault`() {
+        val route = PushCopy.status(Sent.NoLocalNetwork, ntfy)
+        val tested = PushCopy.tested(Sent.NoLocalNetwork)
+        assertEquals(PushCopy.NO_LOCAL_NETWORK, route)
+        assertEquals(PushCopy.TEST_NO_LOCAL_NETWORK, tested)
+        assertTrue(route.startsWith("·") && "local network" in route, route)
+        assertTrue(tested.startsWith("·") && "not sent" in tested, tested)
+    }
 }

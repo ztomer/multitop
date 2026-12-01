@@ -3,6 +3,7 @@ package com.ztomer.multitop.android.push
 import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
+import com.ztomer.multitop.android.api.LocalNetwork
 import com.ztomer.multitop.android.api.Sent
 import com.ztomer.multitop.android.api.ServerApi
 import com.ztomer.multitop.android.pairing.Pairing
@@ -64,8 +65,13 @@ object Push {
         json: String,
     ) {
         val app = context.applicationContext
-        thread(name = "push-register") { pairing(app)?.let { ServerApi(it).post("/api/push/register", json) } }
+        thread(name = "push-register") {
+            pairing(app)?.let { ServerApi(it, { LocalNetwork.allowed(app) }).post("/api/push/register", json) }
+        }
     }
 
-    fun test(pairing: Pairing): Sent = ServerApi(pairing).post("/api/push/test", "{}")
+    fun test(
+        context: Context,
+        pairing: Pairing,
+    ): Sent = ServerApi(pairing, { LocalNetwork.allowed(context) }).post("/api/push/test", "{}")
 }

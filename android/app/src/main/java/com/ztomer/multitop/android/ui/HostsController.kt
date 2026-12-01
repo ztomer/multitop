@@ -21,6 +21,11 @@ sealed interface HostsState {
         val reason: String,
         val last: Overview?,
     ) : HostsState
+
+    /** Not read: this phone has not allowed the app on the local network (a setup step, not a fault). */
+    data class NoLocalNetwork(
+        val last: Overview?,
+    ) : HostsState
 }
 
 /**
@@ -49,6 +54,7 @@ class HostsController(
                         when (result) {
                             is Fetch.Read -> HostsState.Read(result.overview)
                             is Fetch.Failed -> HostsState.Failed(result.reason, last())
+                            Fetch.NoLocalNetwork -> HostsState.NoLocalNetwork(last())
                         }
                 }
             },
@@ -60,5 +66,6 @@ class HostsController(
             is HostsState.Reading -> s.last
             is HostsState.Read -> s.overview
             is HostsState.Failed -> s.last
+            is HostsState.NoLocalNetwork -> s.last
         }
 }

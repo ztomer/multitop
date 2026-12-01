@@ -22,6 +22,15 @@ class HostsControllerTest {
     }
 
     @Test
+    fun `a read the phone refused for want of local network access is its own state, keeping the last overview`() {
+        val answers = ArrayDeque(listOf(Fetch.Read(one), Fetch.NoLocalNetwork))
+        val hosts = HostsController({ answers.removeFirst() }, Runnable::run)
+        hosts.refresh()
+        hosts.refresh()
+        assertEquals(HostsState.NoLocalNetwork(one), hosts.state)
+    }
+
+    @Test
     fun `last wins - an answer to a superseded read is dropped`() {
         val queued = mutableListOf<Runnable>()
         var answer: Fetch = Fetch.Read(two)

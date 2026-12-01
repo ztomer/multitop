@@ -19,6 +19,7 @@ import com.ztomer.multitop.android.api.Overview
 @Composable
 fun HostsPanel(
     state: HostsState,
+    allowInSettings: Boolean = false,
     refresh: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP.dp)) {
@@ -40,8 +41,20 @@ fun HostsPanel(
                 )
                 state.last?.let { Last(it) }
             }
+
+            is HostsState.NoLocalNetwork -> {
+                // A setup step with its action beside it: status (·), not the error colour.
+                Text(HostsCopy.NO_LOCAL_NETWORK, style = MaterialTheme.typography.titleMedium)
+                state.last?.let { Last(it) }
+            }
         }
-        OutlinedButton(onClick = refresh, enabled = state !is HostsState.Reading) { Text(HostsCopy.REFRESH) }
+        val label =
+            when {
+                state !is HostsState.NoLocalNetwork -> HostsCopy.REFRESH
+                allowInSettings -> HostsCopy.ALLOW_IN_SETTINGS
+                else -> HostsCopy.ALLOW_LOCAL_NETWORK
+            }
+        OutlinedButton(onClick = refresh, enabled = state !is HostsState.Reading) { Text(label) }
     }
 }
 
@@ -65,6 +78,15 @@ object HostsCopy {
     const val REFRESH = "Read again"
     const val LAST_READ = "What the last read found:"
     const val NO_HOSTS = "· The server watches no hosts"
+    const val ALLOW_LOCAL_NETWORK = "Allow local network"
+
+    /** After a final denial the system shows no dialog: the button opens the app's settings, and says so. */
+    const val ALLOW_IN_SETTINGS = "Allow local network in Settings"
+
+    /** MON.LOCALNET: Android 17 drops LAN connections without it; the permission is named, not a timeout. */
+    const val NO_LOCAL_NETWORK =
+        "· The server is on the local network, which this phone has not allowed multitop to reach " +
+            "(android.permission.ACCESS_LOCAL_NETWORK)"
 
     fun failed(reason: String): String = "✗ Could not read the server: $reason"
 

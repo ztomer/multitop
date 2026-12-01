@@ -11,6 +11,7 @@ import com.ztomer.multitop.android.api.Overview
 import com.ztomer.multitop.android.pairing.Fixtures
 import com.ztomer.multitop.android.pairing.PairingPayload
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +57,24 @@ class HostsPanelTest {
         compose.onNodeWithText("✗ Could not read the server: could not reach 192.168.1.20:8443: timeout").assertIsDisplayed()
         compose.onNodeWithText(HostsCopy.LAST_READ).assertIsDisplayed()
         compose.onNodeWithText("✓ beelink: health 87/100").assertIsDisplayed()
+    }
+
+    @Test
+    fun noLocalNetworkNamesThePermissionAndOffersToAllowIt() {
+        show(HostsState.NoLocalNetwork(overview))
+        compose.onNodeWithText(HostsCopy.NO_LOCAL_NETWORK).assertIsDisplayed()
+        assertTrue(HostsCopy.NO_LOCAL_NETWORK.startsWith("·"))
+        assertTrue("android.permission.ACCESS_LOCAL_NETWORK" in HostsCopy.NO_LOCAL_NETWORK)
+        compose.onNodeWithText(HostsCopy.LAST_READ).assertIsDisplayed()
+        compose.onNodeWithText(HostsCopy.ALLOW_LOCAL_NETWORK).performClick()
+        assertEquals(1, refreshed)
+    }
+
+    @Test
+    fun afterAFinalDenialTheButtonSaysItOpensSettings() {
+        compose.setContent { HostsPanel(HostsState.NoLocalNetwork(null), allowInSettings = true) { refreshed++ } }
+        compose.onNodeWithText(HostsCopy.ALLOW_IN_SETTINGS).performClick()
+        assertEquals(1, refreshed)
     }
 
     @Test

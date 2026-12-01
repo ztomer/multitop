@@ -1,9 +1,12 @@
 package com.ztomer.multitop.android
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -21,9 +24,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.ztomer.multitop.android.api.LocalNetwork
 import com.ztomer.multitop.android.api.ServerApi
 import com.ztomer.multitop.android.pairing.Pairing
 import com.ztomer.multitop.android.push.Push
@@ -33,6 +40,9 @@ import com.ztomer.multitop.android.scan.CameraScanner
 import com.ztomer.multitop.android.ui.CameraAccess
 import com.ztomer.multitop.android.ui.HostsController
 import com.ztomer.multitop.android.ui.HostsPanel
+import com.ztomer.multitop.android.ui.HostsState
+import com.ztomer.multitop.android.ui.LocalNetworkFlow
+import com.ztomer.multitop.android.ui.LocalNetworkStep
 import com.ztomer.multitop.android.ui.PairingActions
 import com.ztomer.multitop.android.ui.PairingController
 import com.ztomer.multitop.android.ui.PairingScreen
@@ -93,10 +103,16 @@ class MainActivity : ComponentActivity() {
      */
     @Composable
     private fun Hosts(pairing: Pairing) {
-        val hosts = remember(pairing) { HostsController(ServerApi(pairing)::overview, network::execute) }
+        val lan = { LocalNetwork.allowed(this@MainActivity) }
+        val hosts = remember(pairing) { HostsController(ServerApi(pairing, lan)::overview, network::execute) }
         val push =
             remember(pairing) {
-                PushController({ Push.choice(this@MainActivity) }, ServerApi(pairing)::pushStatus, { Push.test(pairing) }, network::execute)
+                PushController(
+                    { Push.choice(this@MainActivity) },
+                    ServerApi(pairing, lan)::pushStatus,
+                    { Push.test(this@MainActivity, pairing) },
+                    network::execute,
+                )
             }
         val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
         val askNotifications = {
@@ -106,30 +122,63 @@ class MainActivity : ComponentActivity() {
                 notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        // Android 17 drops LAN connections until ACCESS_LOCAL_NETWORK is granted (MON.LOCALNET):
-        // read again once it is answered, then ask for notifications (one dialog at a time).
+        // Android 17 drops LAN connections until ACCESS_LOCAL_NETWORK is granted (MON.LOCALNET);
+        // the flow decides (and is tested), this performs its steps.
+        val flow = rememberSaveable(saver = Saver({ it.saved() }, LocalNetworkFlow::restored)) { LocalNetworkFlow() }
+        lateinit var perform: (LocalNetworkStep?) -> Unit
         val localNetwork =
-            rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-                hosts.refresh()
-                push.refresh()
-                askNotifications()
+            rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                flow.answered(granted, shouldShowRequestPermissionRationale(LocalNetwork.PERMISSION)).forEach(perform)
             }
+        perform = { step ->
+            when (step) {
+                LocalNetworkStep.ASK -> {
+                    flow.launching(shouldShowRequestPermissionRationale(LocalNetwork.PERMISSION))
+                    localNetwork.launch(LocalNetwork.PERMISSION)
+                }
+
+                LocalNetworkStep.OPEN_SETTINGS -> {
+                    openAppSettings()
+                }
+
+                LocalNetworkStep.START_AND_READ -> {
+                    Push.start(this@MainActivity)
+                    hosts.refresh()
+                    push.refresh()
+                }
+
+                LocalNetworkStep.READ -> {
+                    hosts.refresh()
+                    push.refresh()
+                }
+
+                LocalNetworkStep.ASK_NOTIFICATIONS -> {
+                    askNotifications()
+                }
+
+                null -> {}
+            }
+        }
+        val blocked = { hosts.state is HostsState.NoLocalNetwork }
         LaunchedEffect(hosts) {
             hosts.refresh()
             Push.start(this@MainActivity)
             push.refresh()
-            if (Build.VERSION.SDK_INT >= LOCAL_NETWORK_SDK &&
-                checkSelfPermission(LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
-            ) {
-                localNetwork.launch(LOCAL_NETWORK)
-            } else {
-                askNotifications()
-            }
+            perform(flow.atStart(lan()))
+        }
+        LifecycleResumeEffect(hosts) {
+            perform(flow.resumed(lan(), blocked()))
+            onPauseOrDispose { }
         }
         Column(verticalArrangement = Arrangement.spacedBy(SECTION_GAP.dp)) {
-            HostsPanel(hosts.state, hosts::refresh)
+            HostsPanel(hosts.state, allowInSettings = flow.settingsOnly) { perform(flow.tapped(lan(), blocked())) }
             PushPanel(push)
         }
+    }
+
+    /** The app's own settings page, where a finally denied permission is still allowed. */
+    private fun openAppSettings() {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 
     private fun cameraAccess(hasCamera: Boolean): CameraAccess =
@@ -141,9 +190,5 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val SECTION_GAP = 24
-        const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
-
-        /** Android 17, the first release that enforces local network protection. */
-        const val LOCAL_NETWORK_SDK = 37
     }
 }

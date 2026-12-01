@@ -15,6 +15,8 @@ object PushCopy {
     const val REGISTERING = "→ Registering this phone for alerts"
     const val NO_DISTRIBUTOR = "· Alerts need a push distributor: install ntfy (UnifiedPush) on this phone"
     const val NOTHING_REGISTERED = "· The server has no route to this phone yet"
+    const val NO_LOCAL_NETWORK = "· Waiting for local network access (above) to read the alert route"
+    const val TEST_NO_LOCAL_NETWORK = "· The test alert was not sent: waiting for local network access (above)"
     const val FCM_NO_ACCOUNT =
         "· This phone registered for FCM, but the server has no fcm-service-account.json beside its config"
 
@@ -33,6 +35,7 @@ object PushCopy {
         val o =
             when (answer) {
                 is Sent.Failed -> return "✗ Could not read the alert route: ${answer.reason}"
+                Sent.NoLocalNetwork -> return NO_LOCAL_NETWORK
                 is Sent.Answered -> parse(answer.body) ?: return "✗ The server answered something this app cannot read"
             }
         val route = o.optString("route").takeUnless { o.isNull("route") || it.isEmpty() }
@@ -49,6 +52,10 @@ object PushCopy {
         when (answer) {
             is Sent.Failed -> {
                 "✗ The test alert was not sent: ${answer.reason}"
+            }
+
+            Sent.NoLocalNetwork -> {
+                TEST_NO_LOCAL_NETWORK
             }
 
             is Sent.Answered -> {
