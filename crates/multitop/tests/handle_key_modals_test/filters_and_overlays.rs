@@ -188,11 +188,9 @@ async fn the_palette_words_act_like_their_keys() {
 
     palette(&mut k, &mut app, "vault unlock");
     assert!(
-        app.show_upgrade_modal(),
-        "no vault to unlock: the confirmation it guards is shown"
+        !app.show_upgrade_modal(),
+        "no vault to unlock: the word names the vault, not the upgrade"
     );
-
-    k.press(&mut app, KeyCode::Esc);
 
     palette(&mut k, &mut app, "ops");
     assert!(
@@ -206,5 +204,33 @@ async fn the_palette_words_act_like_their_keys() {
     assert!(
         app.password_manager.is_some(),
         "add server opens the host manager"
+    );
+}
+
+/// With no vault, `vault unlock` says there is none and names how one is set
+/// up, as a status. It used to open the upgrade confirmation, which has
+/// nothing to do with a vault (MON.VAULTUNLOCKMODAL). The `u` key keeps its
+/// own fallback to that modal, because `u` means upgrade.
+#[tokio::test]
+async fn palette_vault_unlock_without_a_vault_says_how_to_set_one_up() {
+    let _g = isolate().await;
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app_with_config(&dir, &["alpha"]);
+    assert!(app.vault.is_none(), "the fixture has no vault");
+    let mut k = Keys::new(1);
+
+    palette(&mut k, &mut app, "vault unlock");
+
+    assert!(
+        !app.show_upgrade_modal(),
+        "vault unlock with no vault opened the upgrade modal"
+    );
+    assert!(
+        app.panels[0]
+            .notes
+            .iter()
+            .any(|n| n.contains("No vault to unlock") && n.contains("add server")),
+        "no no-vault status naming the setup action: {:?}",
+        app.panels[0].notes
     );
 }

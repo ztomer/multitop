@@ -62,6 +62,10 @@ pub(super) fn execute_palette_command(
             ));
         } else if app.show_vault_password_prompt() {
             // already prompting
+        } else if app.vault.is_none() {
+            // The word names the vault: with none, say so and how one is made,
+            // rather than the upgrade confirmation (`u` keeps that fallback).
+            app.note_no_vault("unlock");
         } else {
             app.set_show_upgrade_modal(true);
         }

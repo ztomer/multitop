@@ -30,13 +30,7 @@ impl App {
     /// Returns whether the prompt went up; with no vault, the panels say why.
     pub fn begin_biometric_bind(&mut self) -> bool {
         if self.vault.is_none() {
-            for p in &mut self.panels {
-                p.note(
-                    "No vault to bind biometric unlock to: one is created the first time \
-                     a password is saved."
-                        .to_string(),
-                );
-            }
+            self.note_no_vault("bind biometric unlock to");
             return false;
         }
         if !matches!(
@@ -118,6 +112,17 @@ impl App {
             self.mode = AppMode::ShowUpgradeModal;
         } else if matches!(self.mode, AppMode::ShowUpgradeModal) {
             self.mode = AppMode::Running;
+        }
+    }
+
+    /// Tell every panel there is no vault to `action`, and how one comes to be:
+    /// a status with its setup action, not a modal about something else.
+    pub fn note_no_vault(&mut self, action: &str) {
+        for p in &mut self.panels {
+            p.note(format!(
+                "No vault to {action}: one is created the first time a password is \
+                 saved (`add server` saves one)."
+            ));
         }
     }
 
