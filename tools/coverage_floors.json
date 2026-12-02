@@ -1,20 +1,12 @@
 {
   "crate_floors": {
     "multitop": {
-      "floor": 89.1,
+      "floor": 91.3,
       "measured": [
-        89.11,
-        89.11
+        91.34,
+        91.34
       ],
-      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree in the gate's environment (MON.COVEXCLUDESTALE, 2026-12-01: 11902/13357 twice, at load 9 and 17 on 16 cores); the floor is the lowest rounded down. It fell from 90.0 when tools/coverage_check.sh's excludes were anchored to the files their reasons name: unanchored `spawn\\.rs` and `ssh\\.rs` had also hidden tasks/spawn.rs and run/spawn.rs (no process of their own: they drive ssh/spawn.rs's) and config/ssh.rs (ssh_config parsing), 466 coverable lines (286 covered) no floor judged. Bare runs without .gatesrc read 20 lines higher (MULTITOP_MOCK_KEYCHAIN, MON.COVMEASURED); tools/coverage_check.sh sources it itself"
-    },
-    "vault": {
-      "floor": 90.7,
-      "measured": [
-        90.78,
-        90.78
-      ],
-      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree (MON.COVMEASURED, 2026-12-01): no spread since Argon2Params::for_available_kib tests every memory tier instead of whichever the host's free memory picked"
+      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up (89.11 -> 91.34, 12184/13339 at the COVUP.MONITOR tip). `measured` is two runs of one tree in the gate's environment; the floor is the lowest rounded down. MON.COVEXCLUDESTALE (2026-12-01) anchored tools/coverage_check.sh's excludes to the files their reasons name: unanchored `spawn\\.rs` and `ssh\\.rs` had also hidden tasks/spawn.rs, run/spawn.rs and config/ssh.rs, 466 coverable lines no floor judged. Bare runs without .gatesrc read 20 lines higher (MULTITOP_MOCK_KEYCHAIN, MON.COVMEASURED); tools/coverage_check.sh sources it itself"
     }
   }
 }
