@@ -6,9 +6,9 @@ reaches its teardown at all: 139 dead `/tmp/multitop-tmux-*.sock` files had
 piled up by then (MON.TMUXSOCKLEAK). Three measures, one for each way out:
 
 - `TmuxSession.kill` unlinks the socket after it ends the server;
-- each server runs a `watcher` window that unlinks the socket when tmux hangs
-  it up, and ends the server itself once the test process is gone, so a
-  SIGKILLed run leaves nothing either;
+- each server runs a `watcher` window that, once the test process is gone,
+  ends the server and unlinks its socket, so a SIGKILLed run leaves nothing
+  either;
 - every session start removes the dead sockets earlier runs left
   (`remove_dead_sockets`), for whatever got past both.
 """
@@ -32,15 +32,18 @@ def unlink_quietly(path):
 def watcher(owner_pid, sock):
     """A `sh -c` script for a tmux window of the server on `sock`.
 
-    While `owner_pid` lives it sleeps; once it is gone it ends the server. Either
-    way out -- that, or `kill-server` from the harness -- tmux hangs the window
-    up, and the trap unlinks the socket the server leaves behind.
+    While `owner_pid` lives it sleeps, and a `kill-server` from the harness
+    hangs it up with nothing more done: `TmuxSession.kill` unlinks the socket
+    itself, and the next case may already have a new server on that path, whose
+    socket an unlink here would take (MON.TMUXSOCKLEAK's first watcher did,
+    and every e2e case after the first skipped). Once the owner is gone, no new
+    server from it can come: the watcher ignores the hang-up its own
+    `kill-server` sends it and unlinks the socket after.
     """
     q = shlex.quote(sock)
     return (
-        f"trap 'rm -f {q}; exit 0' HUP TERM; "
         f"while kill -0 {owner_pid} 2>/dev/null; do sleep {WATCH_INTERVAL}; done; "
-        f"tmux -S {q} kill-server"
+        f"trap '' HUP TERM; tmux -S {q} kill-server; rm -f {q}"
     )
 
 
