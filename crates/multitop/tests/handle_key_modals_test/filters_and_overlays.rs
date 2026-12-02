@@ -234,3 +234,40 @@ async fn palette_vault_unlock_without_a_vault_says_how_to_set_one_up() {
         app.panels[0].notes
     );
 }
+
+/// A vault the palette word finds open says so, as a status (the opening
+/// state is the unit test in `run/palette.rs`: the keys never reach it). It
+/// fell through to the upgrade confirmation (MON.VAULTUNLOCKOPEN), as the
+/// no-vault case once did. The `u` key keeps its fallback to that modal.
+const OPEN_VAULT_MASTER: &str = "correct horse battery staple";
+
+#[tokio::test]
+async fn palette_vault_unlock_on_an_open_vault_says_so() {
+    let _g = isolate().await;
+    // Unlocked: a real vault, made under the mock store's cheap Argon2.
+    let dir = tempfile::tempdir().unwrap();
+    let vault =
+        multitop_vault::Vault::new(multitop::vault::config_for(dir.path().join("vault.bin")));
+    vault.initialize(OPEN_VAULT_MASTER).unwrap();
+    let unlocked = vault.unlock_with_password(OPEN_VAULT_MASTER).unwrap();
+    let mut app = app_with_config(&dir, &["alpha"]);
+    app.vault = Some(Arc::new(vault));
+    app.vault_state = VaultState::Unlocked {
+        vault: Box::new(unlocked),
+        awaiting_biometric: false,
+    };
+    let mut k = Keys::new(1);
+    palette(&mut k, &mut app, "vault unlock");
+    assert!(
+        !app.show_upgrade_modal(),
+        "vault unlock on an unlocked vault opened the upgrade modal"
+    );
+    assert!(
+        app.panels[0]
+            .notes
+            .iter()
+            .any(|n| n.contains("already unlocked")),
+        "no already-unlocked status: {:?}",
+        app.panels[0].notes
+    );
+}

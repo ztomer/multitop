@@ -2,7 +2,7 @@
 
 use tokio::sync::mpsc::Sender;
 
-use crate::app::{App, Command, Msg};
+use crate::app::{App, Command, Msg, VaultState};
 
 use super::commands::execute_cmds;
 use super::nav_keys::{clamp_selection_to_filter, yank_selected_host};
@@ -69,7 +69,14 @@ pub(super) fn execute_palette_command(
             // rather than the upgrade confirmation (`u` keeps that fallback).
             app.note_no_vault("unlock");
         } else {
-            app.set_show_upgrade_modal(true);
+            // The word names the vault: whatever state it is in is the
+            // answer, never the upgrade confirmation (`u` keeps that fallback).
+            let state = match app.vault_state {
+                VaultState::Unlocked { .. } => "already unlocked",
+                VaultState::Unlocking { .. } => "unlocking",
+                _ => "being set up",
+            };
+            app.note_vault(format!("Vault is {state}."));
         }
     } else if input == "vault biometric" {
         app.begin_biometric_bind();
@@ -88,4 +95,44 @@ pub(super) fn palette_view(input: &str, app: &mut App, dims: (u16, u16)) -> Opti
         "ops" => app.toggle_ops(dims),
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A vault that is unlocking is named as such, never answered with the
+    /// upgrade confirmation (MON.VAULTUNLOCKOPEN). A unit test because
+    /// `handle_key` swallows every key while an unlock is in flight, so no
+    /// key sequence reaches the palette in this state: the word is still
+    /// answered for whoever calls it with the state set.
+    #[tokio::test]
+    async fn vault_unlock_while_unlocking_notes_it_and_opens_no_modal() {
+        let _g = crate::password_store::lock_for_test_async().await;
+        crate::password_store::enable_mock_store();
+        crate::password_store::clear_mock_store();
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(vec![crate::config::Server {
+            host: "alpha".into(),
+            ..Default::default()
+        }]);
+        app.vault = Some(std::sync::Arc::new(multitop_vault::Vault::new(
+            crate::vault::config_for(dir.path().join("vault.bin")),
+        )));
+        app.set_vault_unlocking();
+        let (tx, _rx) = tokio::sync::mpsc::channel(4);
+        let mut tasks = Tasks::new(1);
+
+        execute_palette_command("vault unlock", &mut app, (80, 24), &tx, &mut tasks);
+
+        assert!(
+            !app.show_upgrade_modal(),
+            "vault unlock on an unlocking vault opened the upgrade modal"
+        );
+        assert!(
+            app.panels[0].notes.iter().any(|n| n.contains("unlocking")),
+            "no unlocking status: {:?}",
+            app.panels[0].notes
+        );
+    }
 }
