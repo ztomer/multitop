@@ -76,3 +76,71 @@ printf '%s' '{"crates": {"agent": [940, 1000], "multitop": [9560, 10000]}}' >"$M
     out = proc.stdout + proc.stderr
     _check(proc.returncode != 0, out)
     _check("crate agent: 94.0%" in out, out)
+
+
+# MON.STALELCOV: a failing run must not leave the lcov of an earlier run for the next reader.
+
+
+def _run_shim(tmp_path: Path, gate_body: str, summary_json: str) -> tuple[subprocess.CompletedProcess[str], Path, Path]:
+    """Run the shim over a stub gate; returns the run, the lcov path and the parts dir it reads."""
+    gates = tmp_path / "goh" / "gates"
+    gates.mkdir(parents=True)
+    (gates / "coverage_gate.sh").write_text("#!/usr/bin/env bash\n" + gate_body)
+    (gates / "coverage_gate.sh").chmod(0o755)
+    floors = tmp_path / "floors.json"
+    floors.write_text('{"crate_floors": {}}')
+    lcov = tmp_path / "out" / "lcov.info"
+    parts = tmp_path / "parts"
+    parts.mkdir()
+    (tmp_path / "summary-in.json").write_text(summary_json)
+    proc = subprocess.run(  # noqa: S603 -- the repo's own shim, a fixed argv
+        ["bash", str(SHIM)],  # noqa: S607 -- bash from PATH, as the gate runner starts it
+        cwd=ROOT,
+        env={
+            **os.environ,
+            "GOH_DIR": str(tmp_path / "goh"),
+            "MONITOR_COV_SUMMARY": str(tmp_path / "summary.json"),
+            "MONITOR_COV_FLOORS": str(floors),
+            "MONITOR_COV_LCOV": str(lcov),
+            "MONITOR_COV_PARTS": str(parts),
+            "STUB_SUMMARY": str(tmp_path / "summary-in.json"),
+        },
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+        timeout=60,
+        check=False,
+    )
+    return proc, lcov, parts
+
+
+def test_a_failing_run_leaves_no_lcov_from_an_earlier_run(tmp_path: Path) -> None:
+    lcov = tmp_path / "out" / "lcov.info"
+    lcov.parent.mkdir(parents=True)
+    lcov.write_text("SF:stale.rs\nend_of_record\n")
+    (lcov.parent / "lcov.info.commit").write_text("0" * 40 + "\n")
+    proc, lcov, _ = _run_shim(tmp_path, "exit 1\n", "{}")
+    _check(proc.returncode != 0, proc.stdout + proc.stderr)
+    _check(not lcov.exists(), "a failed run left the earlier run's lcov to be read as current")
+    _check(not (lcov.parent / "lcov.info.commit").exists(), "the stale stamp outlived its lcov")
+
+
+def test_a_passing_run_writes_the_lcov_stamped_with_the_commit_it_measured(tmp_path: Path) -> None:
+    body = (
+        'printf "%s" "$(cat "$STUB_SUMMARY")" >"$MONITOR_COV_SUMMARY"\n'
+        'printf "SF:a.rs\\nend_of_record\\n" >"$MONITOR_COV_PARTS/part-1.info"\n'
+    )
+    summary = '{"crates": {"agent": [990, 1000], "multitop": [9900, 10000]}}'
+    proc, lcov, _ = _run_shim(tmp_path, body, summary)
+    _check(proc.returncode == 0, proc.stdout + proc.stderr)
+    _check("SF:a.rs" in lcov.read_text(), "the run's parts were not written to the lcov")
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"],  # noqa: S607 -- git from PATH
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+        stdin=subprocess.DEVNULL,
+    ).stdout.strip()
+    stamp = (lcov.parent / "lcov.info.commit").read_text().strip()
+    _check(stamp == head, f"stamp {stamp!r} is not the measured commit {head!r}")

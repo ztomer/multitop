@@ -87,6 +87,14 @@ FLOORS_JSON="${MONITOR_COV_FLOORS:-tools/coverage_floors.json}"
 # MONITOR_COV_FLOORS stand in for the two paths in tests/test_coverage_per_crate.py.
 SUMMARY="${MONITOR_COV_SUMMARY:-target/llvm-cov/lcov-parts/summary.json}"
 rm -f "$SUMMARY"
+# target/lcov.info is the per-line record the NEXT reader (diff coverage, a lane's per-line diff)
+# takes as this run's. A run that exits red before the write at the foot left the previous run's
+# file in place, read as current (MON.STALELCOV, 2026-12-02). It goes first, so a red run leaves
+# none; a green run writes it and stamps it with the commit it measured (lcov.info.commit).
+# MONITOR_COV_LCOV and MONITOR_COV_PARTS stand in for the two paths in tests/test_coverage_per_crate.py.
+LCOV="${MONITOR_COV_LCOV:-target/lcov.info}"
+PARTS_DIR="${MONITOR_COV_PARTS:-target/llvm-cov/lcov-parts}"
+rm -f "$LCOV" "$LCOV.commit"
 "$GOH/gates/coverage_gate.sh" --lang rust --floor "$FLOOR" --floors-json "$FLOORS_JSON" \
     --ignore '(^|/)(crates/multitop/src/password_store\.rs|crates/multitop/src/ssh/spawn\.rs|crates/multitop/src/mcp/spawn\.rs|crates/multitop/src/main\.rs|crates/multitop/src/run/entry\.rs|crates/multitop/build\.rs|crates/multitop/src/tasks/kill\.rs|crates/multitop/src/tasks/exec_runner\.rs|crates/agent/src/sys\.rs|crates/vault/src/secure_enclave\.rs|crates/vault/src/keychain\.rs|crates/vault/src/fprintd\.rs|crates/vault/src/tpm2\.rs|crates/vault/src/api/enclave\.rs)$'
 
@@ -99,10 +107,12 @@ python3 tools/coverage_per_crate.py --floor "$FLOOR" --floors-json "$FLOORS_JSON
 # error). The central gate writes per-target exports under
 # target/llvm-cov/lcov-parts/; concatenate them so that contract keeps
 # holding without re-running anything.
-parts=(target/llvm-cov/lcov-parts/part-*.info)
+parts=("$PARTS_DIR"/part-*.info)
 if [ -e "${parts[0]}" ]; then
-    : >target/lcov.info
+    mkdir -p "$(dirname "$LCOV")"
+    : >"$LCOV"
     for p in "${parts[@]}"; do
-        cat "$p" >>target/lcov.info
+        cat "$p" >>"$LCOV"
     done
+    git rev-parse HEAD >"$LCOV.commit"
 fi
