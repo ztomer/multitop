@@ -80,8 +80,20 @@ GOH="${GOH_DIR:-$HOME/Projects/gates_of_heck}"
 # measured value (GOH.CRATEFLOOR) after goh v0.137.1 stopped forgiving spans (GOH.SPANFORGIVE,
 # owner ruling 2026-11-18). Queue item COVUP.MONITOR raised multitop, the last, back to 95
 # (95.09, 2026-12-02), so the file lowers none.
-"$GOH/gates/coverage_gate.sh" --lang rust --floor 95 --floors-json tools/coverage_floors.json \
+FLOOR=95
+FLOORS_JSON="${MONITOR_COV_FLOORS:-tools/coverage_floors.json}"
+# The per-crate counts goh's merge writes (lcov_merge --summary), removed first so a run that wrote
+# none is a red gate, never a judgment of the last run's tree. MONITOR_COV_SUMMARY and
+# MONITOR_COV_FLOORS stand in for the two paths in tests/test_coverage_per_crate.py.
+SUMMARY="${MONITOR_COV_SUMMARY:-target/llvm-cov/lcov-parts/summary.json}"
+rm -f "$SUMMARY"
+"$GOH/gates/coverage_gate.sh" --lang rust --floor "$FLOOR" --floors-json "$FLOORS_JSON" \
     --ignore '(^|/)(crates/multitop/src/password_store\.rs|crates/multitop/src/ssh/spawn\.rs|crates/multitop/src/mcp/spawn\.rs|crates/multitop/src/main\.rs|crates/multitop/src/run/entry\.rs|crates/multitop/build\.rs|crates/multitop/src/tasks/kill\.rs|crates/multitop/src/tasks/exec_runner\.rs|crates/agent/src/sys\.rs|crates/vault/src/secure_enclave\.rs|crates/vault/src/keychain\.rs|crates/vault/src/fprintd\.rs|crates/vault/src/tpm2\.rs|crates/vault/src/api/enclave\.rs)$'
+
+# goh judges the TOTAL against the floor, and a crate alone only when the floors file lowers it, so
+# a crate could slide under 95 inside a passing total unseen (MON.COVPERCRATE: agent read 94.99%
+# beside a 95.09% total at 20de3fa). Each crate is judged here against the same floor.
+python3 tools/coverage_per_crate.py --floor "$FLOOR" --floors-json "$FLOORS_JSON" --summary "$SUMMARY"
 
 # CI uploads target/lcov.info as a workflow artifact (if-no-files-found:
 # error). The central gate writes per-target exports under

@@ -9,6 +9,15 @@ document for anything before this point.
 
 ## Unreleased
 
+### Changed — the coverage gate judges every crate, not only the total (MON.COVPERCRATE)
+
+With `tools/coverage_floors.json` lowering no crate, `tools/coverage_check.sh`
+judged only the workspace total, so a crate under 95% inside a passing total
+went unseen (agent read 94.99% beside a 95.09% total at 20de3fa). The gate now
+prints each crate's percent against the floor (or the crate's own, when the
+floors file lowers it) and fails on any crate under it
+(`tools/coverage_per_crate.py`, over the per-crate counts goh's merge writes).
+
 ### Fixed — "every 1 days" and "1 days ago" in the ops tick (MON.CADENCEPLURAL)
 
 A day-long cadence and a reading a day old now count their noun ("every 1 day",

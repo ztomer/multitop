@@ -68,7 +68,7 @@ red, which is how ten deprecations once shipped green.
 | End-to-end suites | `python3 -m pytest tests/` | A defect only the running binary shows -- the exec channel against live hosts, and the app itself in a real terminal |
 | Line-count ratchet | `python3 tools/ratchet_check.py` | A production file growing past its recorded ceiling |
 | Fuzz targets compile | `cargo check --manifest-path fuzz/Cargo.toml --all-targets` | A fuzz target that stopped compiling because what it fuzzes changed shape |
-| Coverage | `bash tools/coverage_check.sh` | Line coverage below 95% |
+| Coverage | `bash tools/coverage_check.sh` | Line coverage below 95%, in the workspace or in any one crate |
 
 The three places gates are named -- `tools/commit_gates.sh`, `ci.yml` and `GOH_CI_STEPS` in
 `.gatesrc` (what the pre-push hook runs, through `tools/checkers.sh`, which
