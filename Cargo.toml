@@ -25,6 +25,12 @@ version = "0.69.9"
 edition = "2021"
 license = "MIT"
 
+# The Android gate's end-to-end multitop (tools/android_gate.sh): a dev build
+# with the `test-suite` guard, in its own directory so it never replaces
+# target/debug/multitop, the plain build a person runs.
+[profile.e2e]
+inherits = "dev"
+
 [profile.release]
 opt-level = 3
 lto = "fat"

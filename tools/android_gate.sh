@@ -16,6 +16,7 @@
 #
 #   tools/android_gate.sh               the gate
 #   tools/android_gate.sh --check-host  only the build-host policy (tests/test_android_gate.py)
+#   tools/android_gate.sh --e2e-binary  only the end-to-end test's guarded multitop, its path printed
 #
 # Build hosts (house platform policy): macOS on Apple silicon, Linux on x86_64
 # or aarch64. Anything else is refused, never built "best effort".
@@ -38,6 +39,36 @@ if [ "${1:-}" = --check-host ]; then
     exit 0
 fi
 
+# The end-to-end test (ServeEndToEndTest, ROADMAP A2.5) drives the REAL
+# `multitop --serve` over pinned TLS, so the gate builds it and names it. It is
+# a test build (MON.ANDROIDGATEGUARD): the `test-suite` feature makes a real
+# kill, journal or renice refuse, and the build's own `e2e` profile keeps it out
+# of target/debug/multitop, which a person runs by hand. The path and the
+# features come from cargo itself (the build dir is per machine, never
+# target/), and a build cargo reports without the feature is refused.
+# MONITOR_ANDROID_CARGO stands in for cargo, so the refusal is testable.
+e2e_binary() {
+    "${MONITOR_ANDROID_CARGO:-cargo}" build -p multitop --profile e2e --features test-suite \
+        --message-format=json-render-diagnostics </dev/null |
+        python3 -c '
+import json, sys
+exe = None
+for line in sys.stdin:
+    m = json.loads(line)
+    if m.get("reason") == "compiler-artifact" and m["target"]["name"] == "multitop" and m.get("executable"):
+        exe, features = m["executable"], m.get("features", [])
+        if "test-suite" not in features:
+            sys.exit(f"cargo built {exe} without the test-suite feature (features: {features}): its real kill, journal and renice would act")
+if exe:
+    print(exe)
+'
+}
+if [ "${1:-}" = --e2e-binary ]; then
+    # Only the end-to-end binary: build it and print its path (tests/test_android_gate.py).
+    e2e_binary
+    exit
+fi
+
 # The SDK. Never skipped: a missing SDK is a red gate that says how to fix it.
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 if [ -z "$sdk" ] && [ "$os" = Darwin ] && [ -d "$HOME/Library/Android/sdk" ]; then
@@ -54,21 +85,11 @@ fi
 command -v java >/dev/null 2>&1 || die "no JDK on PATH -- install one (macOS: brew install --cask temurin)"
 export ANDROID_HOME="$sdk"
 
-# The end-to-end test (ServeEndToEndTest, ROADMAP A2.5) drives the REAL
-# `multitop --serve` over pinned TLS, so the gate builds it and names it. The
-# path comes from cargo itself: the build dir is per machine, never target/.
 command -v cargo >/dev/null 2>&1 || die "no cargo on PATH -- the Android end-to-end test needs multitop built (rustup.rs)"
-MULTITOP_BIN="$(cargo build -p multitop --message-format=json-render-diagnostics </dev/null |
-    python3 -c '
-import json, sys
-for line in sys.stdin:
-    m = json.loads(line)
-    if m.get("reason") == "compiler-artifact" and m["target"]["name"] == "multitop" and m.get("executable"):
-        print(m["executable"])
-')" || die "cargo build -p multitop failed -- the Android end-to-end test drives it"
+MULTITOP_BIN="$(e2e_binary)" || die "building the guarded multitop failed -- the Android end-to-end test drives it"
 [ -x "$MULTITOP_BIN" ] || die "cargo built no multitop executable (got '$MULTITOP_BIN')"
 export MULTITOP_BIN
-ok "multitop built for the end-to-end test"
+ok "multitop built for the end-to-end test, with the test-suite guard"
 
 log="$(mktemp "${TMPDIR:-/tmp}/multitop-android.XXXXXX")"
 trap 'rm -f "$log"' EXIT

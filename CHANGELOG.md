@@ -9,6 +9,14 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — the Android gate's end-to-end multitop cannot kill a real process (MON.ANDROIDGATEGUARD)
+
+`tools/android_gate.sh` built the `multitop --serve` its end-to-end test drives
+with a plain `cargo build`, which has no guard against a real kill, journal or
+renice. It now builds it with the `test-suite` feature under its own `e2e`
+profile (target/e2e/, so target/debug/multitop stays the plain build), reads
+the features from cargo's own output, and refuses a build that lacks the guard.
+
 ### Fixed — the agent's monitor mode leaves when its stdin is /dev/null (MON.STDINNULLHANG)
 
 The agent read stdin for its client leaving only when stdin was a pipe or a
