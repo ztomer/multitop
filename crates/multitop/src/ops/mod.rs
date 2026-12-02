@@ -373,6 +373,10 @@ mod zfs_tests;
 mod machine_tests;
 
 #[cfg(test)]
+#[path = "vpn_tests.rs"]
+mod vpn_tests;
+
+#[cfg(test)]
 #[path = "deploy_tests.rs"]
 mod deploy_tests;
 

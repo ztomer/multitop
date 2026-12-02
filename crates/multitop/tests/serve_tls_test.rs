@@ -218,3 +218,15 @@ async fn a_silent_peer_does_not_hold_the_listener() {
     .unwrap();
     assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
 }
+
+/// An address something else holds is refused with the address named, rather
+/// than the server starting nowhere.
+#[tokio::test]
+async fn serve_refuses_an_address_already_in_use() {
+    let held = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = held.local_addr().unwrap();
+    let err = multitop::server::serve(addr, state(), None)
+        .await
+        .expect_err("the port is taken");
+    assert!(err.starts_with(&format!("bind {addr}: ")), "{err}");
+}

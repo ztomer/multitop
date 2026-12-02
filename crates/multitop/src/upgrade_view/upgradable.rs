@@ -157,4 +157,28 @@ mod tests {
             Some("1 pkg (1 held)")
         );
     }
+
+    /// A kernel package names the move from the running series to the new
+    /// one, and says so when it is held; a held kernel with no version to
+    /// read is still named.
+    #[test]
+    fn a_kernel_upgrade_names_its_series_and_whether_it_is_held() {
+        let moving = "Listing...\n\
+            linux-image-generic/jammy-updates 6.8.0-50.50 amd64 [upgradable from: 6.5.0-45.45]\n";
+        assert_eq!(
+            parse_upgradable_output(moving).as_deref(),
+            Some("1 pkg (kernel 6.5\u{2192}6.8)")
+        );
+        let held = "linux-image-generic/jammy-updates 6.8.0-50.50 amd64 [upgradable from: 6.5.0-45.45] [held]\n\
+            curl/jammy-updates 8.5.0-2 amd64 [upgradable from: 8.4.0-1]\n";
+        assert_eq!(
+            parse_upgradable_output(held).as_deref(),
+            Some("2 pkgs (kernel 6.5\u{2192}6.8 held)")
+        );
+        let held_only = "linux-modules-6.8.0-50/jammy 6.8.0-50.50 amd64 [held]\n";
+        assert_eq!(
+            parse_upgradable_output(held_only).as_deref(),
+            Some("1 pkg (kernel held)")
+        );
+    }
 }

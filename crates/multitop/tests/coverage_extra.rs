@@ -256,6 +256,21 @@ fn app_scroll_panel_up_down() {
     app.scroll_panel_up(0, 5);
     app.scroll_panel_down(0, 3);
     assert_eq!(app.panels[0].scroll_offset, 2);
+
+    app.scroll_to_top();
+    assert_eq!(app.panels[0].scroll_offset, App::SCROLL_TOP);
+    app.scroll_to_bottom();
+    assert_eq!(app.panels[0].scroll_offset, 0);
+
+    // A panel that is not there is not scrolled, and nothing panics.
+    app.scroll_panel_up(9, 5);
+    app.scroll_panel_down(9, 5);
+    app.selected_panel = 9;
+    app.scroll_up(5);
+    app.scroll_down(5);
+    app.scroll_to_top();
+    app.scroll_to_bottom();
+    assert_eq!(app.panels[0].scroll_offset, 0);
 }
 
 #[test]
@@ -294,4 +309,61 @@ fn app_accessors() {
     assert_eq!(app.running_upgrade_hosts(), [] as [std::string::String; 0]);
     assert!(app.host_update(0).started_at.is_none());
     assert!(app.vault_unlocked().is_none());
+}
+
+/// A rotation that arrives with no vault open changes nothing and says why.
+#[test]
+fn apply_rotate_with_no_vault_says_there_is_none() {
+    use multitop::app::App;
+    use multitop::password_actions::apply;
+    use multitop::passwords::{PasswordAction, PasswordManager};
+
+    let _guard = password_store::lock_for_test();
+    password_store::enable_mock_store();
+    password_store::clear_mock_store();
+
+    let mut app = App::new(vec![Server {
+        host: "h1".into(),
+        ..Server::default()
+    }]);
+    app.password_manager = Some(PasswordManager::new(0, false));
+    let (tx, _rx) = tokio::sync::mpsc::channel(16);
+    apply(
+        PasswordAction::RotateVaultPassword {
+            current: "old".into(),
+            new: "new".into(),
+        },
+        &mut app,
+        (80, 24),
+        &tx,
+        &mut multitop::run::Tasks::new(1),
+    );
+    let m = app.password_manager.as_ref().unwrap();
+    assert_eq!(m.notice.as_deref(), Some("There is no vault to rotate."));
+    assert!(!m.rotating);
+}
+
+/// The upgrade header says a password typed this session is set for this
+/// session, and a panel that is not there has no header.
+#[test]
+fn the_upgrade_header_names_a_session_password() {
+    use multitop::app::App;
+
+    let _guard = password_store::lock_for_test();
+    password_store::enable_mock_store();
+    password_store::clear_mock_store();
+
+    let mut app = App::new(vec![Server {
+        name: None,
+        host: "header-test".into(),
+        port: 22,
+        user: "admin".into(),
+        upgrade_cmd: Some("true".into()),
+        custom_command: None,
+        mcp: None,
+    }]);
+    assert_eq!(app.upgrade_pane_header(9), Vec::<String>::new());
+    app.panels[0].sudo_password = Some("typed".into());
+    let header = app.upgrade_pane_header(0).join("\n");
+    assert!(header.contains("set for this session"), "{header}");
 }

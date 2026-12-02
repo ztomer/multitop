@@ -304,3 +304,26 @@ async fn a_confirmed_upgrade_never_restarts_a_host_already_upgrading() {
     assert_eq!(app.panels[0].last_upgrade.len(), 1, "its log was cleared");
     assert_eq!(app.panels[1].upgrade_state, UpgradeState::STARTED);
 }
+
+/// The modal's other answers leave it for the view they name: `d`, `f` and
+/// `g` open that view, `s` goes back to the stats, and none leaves the
+/// question on the screen.
+#[tokio::test]
+async fn the_modal_s_view_keys_close_it_and_open_their_view() {
+    use multitop::app::Mode;
+    let _g = isolate().await;
+    let dir = tempfile::tempdir().unwrap();
+    for (key, mode) in [
+        ('d', Mode::Docker),
+        ('f', Mode::Fetch),
+        ('g', Mode::Graphs),
+        ('s', Mode::Monitor),
+    ] {
+        let mut app = app_with_config(&dir, &["alpha"]);
+        app.set_show_upgrade_modal(true);
+        let mut k = Keys::new(1);
+        k.press(&mut app, KeyCode::Char(key));
+        assert!(!app.show_upgrade_modal(), "{key} left the modal up");
+        assert_eq!(app.panels[0].mode, mode, "{key} opened the wrong view");
+    }
+}

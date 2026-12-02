@@ -191,4 +191,20 @@ async fn the_palette_words_act_like_their_keys() {
         app.show_upgrade_modal(),
         "no vault to unlock: the confirmation it guards is shown"
     );
+
+    k.press(&mut app, KeyCode::Esc);
+
+    palette(&mut k, &mut app, "ops");
+    assert!(
+        app.panels
+            .iter()
+            .all(|p| p.mode == multitop::panel::Mode::Ops),
+        "the ops view is up"
+    );
+
+    palette(&mut k, &mut app, "add server");
+    assert!(
+        app.password_manager.is_some(),
+        "add server opens the host manager"
+    );
 }

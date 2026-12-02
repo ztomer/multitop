@@ -16,7 +16,7 @@ use serde_json::json;
 
 use super::render::render;
 use super::status::{DockerHealth, DockerState, Verdict};
-use super::tests::{pal, plain, snapshot};
+use super::tests::{alerts_answer, containers_answer, cron_answer, pal, plain, snapshot};
 use super::*;
 
 /// The frame's clock: the same instant every Ops test renders at.
@@ -130,4 +130,34 @@ fn the_container_words_are_dockers_own() {
     assert_eq!(cs[1].health, DockerHealth::NoCheck);
     assert!(!cs[0].health.is_unchecked());
     assert!(cs[1].health.is_unchecked());
+}
+
+/// `/` in the Ops view searches what is shown: the containers, the cron
+/// labels, the health checks and the alert subjects, and a failure's reason
+/// beside the last answer it kept. Nothing asked yet has nothing to search.
+#[test]
+fn the_search_terms_are_what_the_view_shows() {
+    let s = snapshot();
+    let containers = parse_containers(&containers_answer()).unwrap();
+    let cron = parse_cron(&cron_answer()).unwrap();
+    let alerts = parse_alerts(&alerts_answer()).unwrap();
+    let ready = OpsState::Ready(Box::new(s.clone()));
+    let terms = ready.terms();
+    for want in containers
+        .iter()
+        .map(|c| c.name.as_str())
+        .chain(cron.iter().map(|j| j.label.as_str()))
+        .chain(alerts.iter().map(|a| a.subject.as_str()))
+    {
+        assert!(terms.contains(&want), "{want} not in {terms:?}");
+    }
+    let failed = OpsState::Failed {
+        why: "refused".into(),
+        last: Some(Box::new(s)),
+    };
+    let t = failed.terms();
+    assert_eq!(t.first(), Some(&"refused"));
+    assert!(t.len() > 1, "the kept answer is searchable too: {t:?}");
+    assert_eq!(OpsState::Asking.terms(), Vec::<&str>::new());
+    assert_eq!(OpsState::NotConfigured.terms(), Vec::<&str>::new());
 }

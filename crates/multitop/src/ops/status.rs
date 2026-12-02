@@ -465,4 +465,25 @@ mod tests {
         assert_eq!(Verdict::NotWhole.as_str(), "not whole");
         assert_ne!(Verdict::Whole, Verdict::NotWhole);
     }
+
+    /// Every word of the three open vocabularies reads back as itself, and a
+    /// word none of them has is kept verbatim rather than dropped.
+    #[test]
+    fn every_open_vocabulary_word_round_trips() {
+        for (state, word) in ZfsState::ALL {
+            assert_eq!(state.as_str(), word);
+            assert_eq!(ZfsState::parse(word), Some(state));
+        }
+        for (state, word) in DockerState::ALL {
+            assert_eq!(state.as_str(), word);
+            assert_eq!(DockerState::from_word(word), state);
+        }
+        for (health, word) in DockerHealth::ALL {
+            assert_eq!(health.as_str(), word);
+            assert_eq!(DockerHealth::from_word(word), health);
+        }
+        assert_eq!(DockerState::from_word("zombie").as_str(), "zombie");
+        assert_eq!(DockerHealth::from_word("sickly").as_str(), "sickly");
+        assert!(DockerHealth::from_word("").is_unchecked());
+    }
 }

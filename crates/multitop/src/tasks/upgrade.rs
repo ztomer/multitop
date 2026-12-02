@@ -190,7 +190,6 @@ async fn attempt_once(
     request: &ExecFrame,
     tx: &Sender<Msg>,
 ) -> Report {
-    let mut report = Report::default();
     let mut child = match ssh::spawn_exec(server, request).await {
         Ok(c) => c,
         Err(e) => {
@@ -201,12 +200,30 @@ async fn attempt_once(
                     line: error_line(crate::stream::spawn_failure(server, &e)),
                 })
                 .await;
-            return report;
+            return Report::default();
         }
     };
 
-    let stdout = child.stdout.take();
-    let stderr = child.stderr.take();
+    let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
+    let report = read_child(idx, gen, stdout, stderr, tx).await;
+    let _ = child.wait().await;
+    report
+}
+
+/// Read one run's two pipes to the end: the framed stream on stdout, then
+/// what `ssh` and the bootstrap said on stderr.
+async fn read_child<O, E>(
+    idx: usize,
+    gen: u64,
+    stdout: Option<O>,
+    stderr: Option<E>,
+    tx: &Sender<Msg>,
+) -> Report
+where
+    O: tokio::io::AsyncRead + Unpin,
+    E: tokio::io::AsyncRead + Unpin,
+{
+    let mut report = Report::default();
     if let Some(stdout) = stdout {
         read_frames(idx, gen, BufReader::new(stdout), tx, &mut report).await;
     }
@@ -242,7 +259,6 @@ async fn attempt_once(
                 .await;
         }
     }
-    let _ = child.wait().await;
     report
 }
 

@@ -432,3 +432,54 @@ fn a_host_is_filed_under_its_own_key() {
         "ztomer@192.168.0.33_22.json"
     );
 }
+
+/// The health section needs both answers; when one is missing, the section
+/// says why in the missing one's own terms (failed, not heard, not offered),
+/// and an answer that does not read is a failure, not an empty suite.
+#[test]
+fn the_health_section_reads_as_its_missing_half() {
+    use super::Part;
+    let pairs = [
+        (
+            Raw::Failed("refused".into()),
+            Raw::Value(json!({"checks": []})),
+        ),
+        (
+            Raw::Unknown("no answer".into()),
+            Raw::Value(json!({"checks": []})),
+        ),
+        (
+            Raw::Value(json!({"checks": []})),
+            Raw::Absent("not offered".into()),
+        ),
+        (
+            Raw::Value(json!("not an object")),
+            Raw::Value(json!({"checks": []})),
+        ),
+        (
+            Raw::Value(json!({"checks": []})),
+            Raw::Value(json!("not a list")),
+        ),
+    ];
+    let got: Vec<&str> = pairs
+        .into_iter()
+        .map(|(health, health_list)| {
+            let r = RawSnapshot {
+                health,
+                health_list,
+                ..raw(NOW)
+            };
+            match super::parse_snapshot(&r).health {
+                Part::Failed(_) => "failed",
+                Part::Unknown(_) => "unknown",
+                Part::Absent(_) => "absent",
+                Part::Ready(_) => "ready",
+            }
+        })
+        .collect();
+    assert_eq!(got, ["failed", "unknown", "absent", "failed", "failed"]);
+    assert!(matches!(
+        super::parse_snapshot(&raw(NOW)).health,
+        Part::Ready(_)
+    ));
+}

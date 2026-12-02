@@ -19,7 +19,7 @@ const NOW: i64 = 1_790_170_000;
 
 /// `net.egress` as the machine-scoped server answers it: one tunnel,
 /// declared by the solver stack.
-fn egress_answer() -> Value {
+pub(super) fn egress_answer() -> Value {
     json!({
         "country": "CH",
         "egress": "CH",
@@ -110,7 +110,7 @@ fn containers_answer() -> Value {
 }
 
 /// A snapshot with every section the machine answered.
-fn snapshot() -> Snapshot {
+pub(super) fn snapshot() -> Snapshot {
     Snapshot {
         server: ("mcp-host".into(), "1.99.6".into()),
         at: NOW - 12,
@@ -141,7 +141,7 @@ fn snapshot() -> Snapshot {
 }
 
 /// The frame of `snapshot`, as plain lines.
-fn frame(s: &Snapshot) -> Vec<String> {
+pub(super) fn frame(s: &Snapshot) -> Vec<String> {
     plain(&render(
         "storage (192.168.0.90)",
         &OpsState::Ready(Box::new(s.clone())),

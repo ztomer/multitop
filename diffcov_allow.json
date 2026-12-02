@@ -19,6 +19,11 @@
       "file": "crates/multitop/src/server.rs",
       "text": "session.finish(&errbuf, &live, &host_key).await",
       "reason": "reached when a collector's agent stream ends; the local agent the suite runs streams until its session is dropped, so the end never comes inside a test. Collector::finish's three outcomes are tested directly in server_tests"
+    },
+    {
+      "file": "crates/multitop/src/tasks/upgrade.rs",
+      "text": "return Report::default();",
+      "reason": "attempt_once when ssh::spawn_exec cannot start the child (no ssh binary, or no agent executable for a local host): the suite always has both, and pointing MULTITOP_AGENT_EXE elsewhere would race every other test in the binary; the line it sends is spawn_failure's, tested in stream_tests"
     }
   ]
 }

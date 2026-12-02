@@ -26,14 +26,14 @@ fn suite_answer() -> Value {
         {"instance": "media_server", "name": "native:check_image_drift_sweep", "schedule": "35 4 * * *", "in_suite": false},
     ]})
 }
-fn cron_answer() -> Value {
+pub(super) fn cron_answer() -> Value {
     json!({"jobs": [
         {"label": "backup", "schedule": "30 4 * * *", "last_start": NOW - 7200, "last_rc": 1, "last_ms": 9, "running_since": null, "alert_since": NOW - 7200},
         {"label": "healthcheck", "schedule": "*/30 * * * *", "last_start": NOW - 60, "last_rc": 0, "last_ms": 25392, "running_since": NOW - 30, "alert_since": null},
         {"label": "refresh_youtube_cookies", "schedule": "30 3 * * 0", "last_start": null, "last_rc": null, "last_ms": null, "running_since": null, "alert_since": null},
     ]})
 }
-fn containers_answer() -> Value {
+pub(super) fn containers_answer() -> Value {
     json!({"containers": [
         {"name": "gluetun", "id": "1", "image": "g", "state": "running", "status": "Up 1 hour (unhealthy)", "health": "unhealthy", "compose_project": "media_server", "compose_service": "vpn"},
         {"name": "calibre", "id": "2", "image": "c", "state": "running", "status": "Up 1 hour", "health": "none", "compose_project": "media_server", "compose_service": "calibre"},
@@ -41,7 +41,7 @@ fn containers_answer() -> Value {
         {"name": "wger-web", "id": "4", "image": "w", "state": "exited", "status": "Exited (137) 5 minutes ago", "health": "none", "compose_project": "media_server", "compose_service": "wger-web"},
     ]})
 }
-fn alerts_answer() -> Value {
+pub(super) fn alerts_answer() -> Value {
     json!({"events": [
         {"ts": format!("{}", NOW - 3600), "iso": "x", "subject": "[media_server] healthcheck FAILED (rc=1)", "body": "b"},
         {"ts": NOW - 60, "iso": "y", "subject": "[media_server] backup FAILED (rc=1)", "body": "b"},

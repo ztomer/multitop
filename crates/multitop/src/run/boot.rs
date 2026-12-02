@@ -244,3 +244,64 @@ mod tests {
         assert_eq!(app.background, Background::Reported(LIGHT));
     }
 }
+
+#[cfg(test)]
+mod restore_tests {
+    use super::restore_state;
+    use crate::app::App;
+    use crate::config::Server;
+    use crate::panel::Mode;
+    use crate::password_store::account;
+    use crate::state::{save_state, AppState};
+
+    /// What the last session left -- the query, a sort spelled `memory`, the
+    /// selected host and each host's view -- comes back on the hosts it names:
+    /// a task-backed view as Monitor, a view name it does not know ignored.
+    #[test]
+    fn the_last_sessions_state_comes_back_on_the_hosts_it_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        let server = |h: &str| Server {
+            host: h.to_string(),
+            ..Server::default()
+        };
+        let (a, b, c) = (server("a"), server("b"), server("c"));
+        let mut state = AppState {
+            filter_query: Some("db".into()),
+            sort: Some("memory".into()),
+            selected_host: Some(account(&b)),
+            saved_filters: vec!["web".into()],
+            ..AppState::default()
+        };
+        state.views.insert(account(&a), "graphs".into());
+        state.views.insert(account(&b), "docker".into());
+        state.views.insert(account(&c), "no-such-view".into());
+        state
+            .views
+            .insert("gone@nowhere:22".into(), "graphs".into());
+        save_state(&path, &state).unwrap();
+
+        let mut app = App::new(vec![a, b, c]);
+        app.panels[2].mode = Mode::Graphs;
+        restore_state(&mut app, &path);
+        assert_eq!(app.filter_query, "db");
+        assert_eq!(app.sort, multitop_agent::SortBy::Mem);
+        assert_eq!(app.selected_panel, 1);
+        assert_eq!(app.saved_filters, vec!["web"]);
+        let modes: Vec<_> = app.panels.iter().map(|p| p.mode).collect();
+        assert_eq!(modes, vec![Mode::Graphs, Mode::Monitor, Mode::Graphs]);
+
+        state.sort = Some("cpu".into());
+        save_state(&path, &state).unwrap();
+        restore_state(&mut app, &path);
+        assert_eq!(app.sort, multitop_agent::SortBy::Cpu);
+        state.sort = Some("bogus".into());
+        save_state(&path, &state).unwrap();
+        restore_state(&mut app, &path);
+        assert_eq!(
+            app.sort,
+            multitop_agent::SortBy::Cpu,
+            "an unknown sort keeps the last"
+        );
+    }
+}

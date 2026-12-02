@@ -118,3 +118,49 @@ fn read_existing(path: &Path, meta: &std::fs::Metadata) -> Result<Outcome, Strin
         .map(Outcome::Existing)
         .map_err(|e| format!("cannot read {}: {e}", path.display()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set_mode(p: &Path, mode: u32) {
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    /// Every way the file cannot be made or read is a sentence naming the
+    /// path, and none of them leaves a half-made file behind.
+    #[test]
+    fn a_file_that_cannot_be_made_or_read_says_where() {
+        let dir = tempfile::tempdir().unwrap();
+        let shut = dir.path().join("shut");
+        std::fs::create_dir(&shut).unwrap();
+        set_mode(&shut, 0o500);
+
+        let deep = shut.join("sub").join("token");
+        let err = read_or_create(&deep, || Ok(b"x".to_vec())).err().unwrap();
+        assert!(err.starts_with("cannot create "), "{err}");
+        assert!(err.contains("sub"), "names the directory: {err}");
+
+        let flat = shut.join("token");
+        let err = read_or_create(&flat, || Ok(b"x".to_vec())).err().unwrap();
+        assert!(err.starts_with("cannot create "), "{err}");
+
+        let err = write_private(&flat, b"x").unwrap_err();
+        assert!(err.starts_with("cannot write "), "{err}");
+        set_mode(&shut, 0o700);
+        let left: Vec<_> = std::fs::read_dir(&shut).unwrap().collect();
+        assert_eq!(left.len(), 0, "a failed write left {left:?}");
+
+        let locked = dir.path().join("locked");
+        std::fs::write(&locked, b"secret").unwrap();
+        set_mode(&locked, 0o000);
+        let err = read_or_create(&locked, || Ok(Vec::new())).err().unwrap();
+        assert!(err.starts_with("cannot read "), "{err}");
+        set_mode(&locked, 0o600);
+
+        let err = read_or_create(&dir.path().join("new"), || Err("no bytes".into()))
+            .err()
+            .unwrap();
+        assert_eq!(err, "no bytes", "make's own error is passed through");
+    }
+}

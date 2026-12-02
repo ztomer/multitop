@@ -180,4 +180,41 @@ mod tests {
             "{some}"
         );
     }
+
+    /// rmcp's failures map onto what they mean here: a server's error is its
+    /// code and words, a missed deadline names the call, a closed session is
+    /// a gap, anything else is a protocol fault naming the call.
+    #[test]
+    fn rmcps_failures_read_as_what_they_mean() {
+        use rmcp::model::{ErrorCode, ErrorData};
+        use rmcp::service::{ClientInitializeError, ServiceError};
+        let rpc = || ErrorData::new(ErrorCode(-32601), "no such tool", None);
+        assert_eq!(
+            Error::of_service(ServiceError::McpError(rpc()), "tools/call").to_string(),
+            Error::Rpc {
+                code: -32601,
+                message: "no such tool".into()
+            }
+            .to_string()
+        );
+        let late = Error::of_service(
+            ServiceError::Timeout {
+                timeout: Duration::from_secs(3),
+            },
+            "tools/call",
+        );
+        assert!(matches!(late, Error::Timeout { ref what, .. } if what == "tools/call"));
+        assert!(Error::of_service(ServiceError::TransportClosed, "x").is_unread());
+        let other = Error::of_service(ServiceError::Cancelled { reason: None }, "tools/list");
+        assert!(matches!(other, Error::Protocol(ref m) if m.starts_with("tools/list: ")));
+
+        assert!(matches!(
+            Error::of_opening(ClientInitializeError::JsonRpcError(rpc())),
+            Error::Rpc { code: -32601, .. }
+        ));
+        assert!(matches!(
+            Error::of_opening(ClientInitializeError::ConnectionClosed("eof".into())),
+            Error::Closed(ref why) if why == "eof"
+        ));
+    }
 }

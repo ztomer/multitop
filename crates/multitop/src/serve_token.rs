@@ -346,4 +346,20 @@ mod file_tests {
             assert!(tty.contains(&path.display().to_string()), "{tty}");
         }
     }
+
+    /// The token sits beside the config it serves, so two configs are two
+    /// servers with two tokens; a bare file name is beside it in the
+    /// working directory.
+    #[test]
+    fn the_default_token_sits_beside_its_config() {
+        assert_eq!(
+            default_path(Path::new("/etc/multitop/config.toml")),
+            Path::new("/etc/multitop/serve-token")
+        );
+        assert_eq!(
+            default_path(Path::new("config.toml")),
+            Path::new("serve-token")
+        );
+        assert_eq!(default_path(Path::new("/")), Path::new("./serve-token"));
+    }
 }

@@ -1,6 +1,6 @@
 use tokio::sync::mpsc;
 
-use super::{apply_frame, read_frames, STALL_AFTER};
+use super::{apply_frame, read_child, read_frames, STALL_AFTER};
 use crate::app::Msg;
 use crate::tasks::painted::Painter;
 use crate::tasks::verdict::Report;
@@ -145,5 +145,57 @@ async fn a_silent_agent_is_called_stalled_after_the_window() {
             STALL_AFTER.as_secs()
         )),
         "{lines:?}"
+    );
+}
+
+/// Read a run whose stdout and stderr carried `out` and `err`.
+async fn read_pipes(out: Vec<u8>, err: &str) -> (Report, Vec<String>) {
+    let (tx, rx) = mpsc::channel(64);
+    let report = read_child(
+        0,
+        1,
+        Some(std::io::Cursor::new(out)),
+        Some(std::io::Cursor::new(err.as_bytes().to_vec())),
+        &tx,
+    )
+    .await;
+    drop(tx);
+    (report, drain_lines(rx).await)
+}
+
+/// A host with no agent says so on stderr: the architecture is kept for the
+/// install, and the missing Exit is not reported as a failure.
+#[tokio::test]
+async fn a_host_asking_for_an_agent_is_read_off_stderr() {
+    let err = format!(
+        "\nShared connection to web-01 closed.\n{} aarch64\n",
+        crate::ssh::NEED_AGENT
+    );
+    let (report, lines) = read_pipes(Vec::new(), &err).await;
+    assert_eq!(report.need_agent.as_deref(), Some("aarch64"));
+    assert!(lines.is_empty(), "expected no lines: {lines:?}");
+}
+
+/// A stream that ended with no Exit is named by the last thing stderr said;
+/// one that ended with an Exit is not reported at all.
+#[tokio::test]
+async fn a_run_that_died_is_named_by_its_last_stderr_line() {
+    let (report, lines) = read_pipes(Vec::new(), "Permission denied (publickey).\n").await;
+    assert_eq!(
+        report.preamble.as_deref(),
+        Some("Permission denied (publickey).")
+    );
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("Permission denied"), "{lines:?}");
+
+    let exit = exec_packet(ExecFrame::Exit {
+        code: 0,
+        signalled: false,
+    });
+    let (report, lines) = read_pipes(exit, "some chatter\n").await;
+    assert_eq!(report.exit, Some((0, false)));
+    assert!(
+        lines.is_empty(),
+        "a clean exit says nothing more: {lines:?}"
     );
 }
