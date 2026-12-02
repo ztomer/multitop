@@ -241,14 +241,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 println!("cargo:warning={msg}");
             }
+            // The bytes embedded are the bytes checked above, copied into OUT_DIR:
+            // rustc reads them there, never at `path`. A path in the tree's
+            // target/ was read by rustc a step after this script, and whatever
+            // removed target/agent-build in between (a fresh lane's first commit
+            // hook, 2026-12-02) failed the build with a bare "couldn't read" that
+            // a retry cleared (MON.AGENTBUILDFRESH). OUT_DIR is cargo's own,
+            // written here, so the window is gone.
+            let embedded = format!("agent-{triple}");
+            std::fs::write(out_path.join(&embedded), &bytes)?;
             write!(
                 src,
-                "pub static AGENT_{ident}: Option<&[u8]> = Some(include_bytes!(r\"{path_str}\"));\n\
+                "pub static AGENT_{ident}: Option<&[u8]> = Some(include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{embedded}\")));\n\
                  pub static HASH_{ident}: &str = \"{:016x}\";\n\
                  pub static VERSION_{ident}: &str = \"{ws_version}\";\n",
                 fnv1a(&bytes)
             )?;
         } else {
+            // An agent an earlier run copied in is not embedded now: drop it,
+            // so OUT_DIR holds only what agents.rs names.
+            match std::fs::remove_file(out_path.join(format!("agent-{triple}"))) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                _ => {}
+            }
             // Release builds must have an agent; debug can run local-only.
             if profile == "release" {
                 println!(
