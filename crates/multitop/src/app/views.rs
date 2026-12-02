@@ -43,6 +43,7 @@ impl App {
             alert_targets: Vec::new(),
             saved_filters: Vec::new(),
             kill_confirm: None,
+            status_note: None,
         }
     }
 

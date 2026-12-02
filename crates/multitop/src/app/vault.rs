@@ -41,11 +41,9 @@ impl App {
                     ..
                 }
         ) {
-            for p in &mut self.panels {
-                p.note(
-                    "The vault is busy: try `vault biometric` again once it settles.".to_string(),
-                );
-            }
+            self.note_vault(
+                "The vault is busy: try `vault biometric` again once it settles.".to_string(),
+            );
             return false;
         }
         self.bump_vault_epoch();
@@ -118,11 +116,23 @@ impl App {
     /// Tell every panel there is no vault to `action`, and how one comes to be:
     /// a status with its setup action, not a modal about something else.
     pub fn note_no_vault(&mut self, action: &str) {
+        self.note_vault(format!(
+            "No vault to {action}: one is created the first time a password is \
+             saved (`add server` saves one)."
+        ));
+    }
+
+    /// Report a vault result to every panel, or, with no panel open to carry it,
+    /// hold it as the status note the empty view draws. A note appended to zero
+    /// panels reached no one: a user running a vault command from the palette
+    /// saw nothing (MON.VAULTNOTENOPANEL).
+    pub fn note_vault(&mut self, line: String) {
+        if self.panels.is_empty() {
+            self.status_note = Some(line);
+            return;
+        }
         for p in &mut self.panels {
-            p.note(format!(
-                "No vault to {action}: one is created the first time a password is \
-                 saved (`add server` saves one)."
-            ));
+            p.note(line.clone());
         }
     }
 
@@ -266,9 +276,7 @@ impl App {
             manager.notice = Some(outcome);
             return;
         }
-        for p in &mut self.panels {
-            p.note(outcome.clone());
-        }
+        self.note_vault(outcome);
     }
 
     #[must_use]
@@ -306,9 +314,7 @@ impl App {
                 "\u{26a0} {failed} password(s) could not be written to the new vault; \
                  they remain in the OS credential store."
             );
-            for p in &mut self.panels {
-                p.note(note.clone());
-            }
+            self.note_vault(note);
         }
     }
 

@@ -241,3 +241,45 @@ async fn the_bind_prompt_is_titled_for_the_bind() {
     let screen = drawn(&mut app);
     assert!(screen.contains("Enable Biometric Unlock"), "{screen}");
 }
+
+fn screen_of(app: &mut App) -> String {
+    let mut terminal =
+        ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 24)).expect("terminal");
+    terminal
+        .draw(|f| multitop::ui::draw(f, app))
+        .expect("the frame must draw");
+    terminal
+        .backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(ratatui::buffer::Cell::symbol)
+        .collect()
+}
+
+/// With no panel open the note had no one to go to, so a user running the
+/// command from the palette saw nothing (MON.VAULTNOTENOPANEL): it is shown
+/// on screen instead, and the next palette command takes it down.
+#[tokio::test]
+async fn a_vault_note_with_no_panel_open_is_shown_on_screen() {
+    let _g = isolate().await;
+    let mut app = App::new(Vec::new());
+    assert_eq!(app.panels.len(), 0, "the case is: no panel open");
+    let (tx, _rx) = mpsc::channel::<Msg>(16);
+    let mut tasks = Tasks::new(1);
+    press(&mut app, KeyCode::Char(':'), &tx, &mut tasks);
+    type_str(&mut app, "vault biometric", &tx, &mut tasks);
+    press(&mut app, KeyCode::Enter, &tx, &mut tasks);
+    let screen = screen_of(&mut app);
+    assert!(
+        screen.contains("No vault to bind biometric unlock to"),
+        "{screen}"
+    );
+    press(&mut app, KeyCode::Char(':'), &tx, &mut tasks);
+    type_str(&mut app, "filter", &tx, &mut tasks);
+    press(&mut app, KeyCode::Enter, &tx, &mut tasks);
+    assert!(
+        !screen_of(&mut app).contains("No vault"),
+        "the note outlived the command it answered"
+    );
+}

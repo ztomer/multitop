@@ -33,9 +33,7 @@ impl App {
         if let Some(manager) = self.password_manager.as_mut() {
             manager.notice = Some(note.to_string());
         }
-        for p in &mut self.panels {
-            p.note(note.to_string());
-        }
+        self.note_vault(note.to_string());
         true
     }
 
@@ -76,9 +74,7 @@ impl App {
         // The unlock behind a `vault biometric` prompt runs only after the bind
         // succeeded, so arriving here with the flag set is the bind's report.
         if std::mem::take(&mut self.vault_bind_biometric) {
-            for p in &mut self.panels {
-                p.note("Biometric unlock enabled for this vault.".to_string());
-            }
+            self.note_vault("Biometric unlock enabled for this vault.".to_string());
         }
         // Reload vault passwords into panels now that the vault is
         // open — otherwise the upgrade view still says "will prompt"

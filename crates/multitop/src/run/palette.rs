@@ -17,6 +17,8 @@ pub(super) fn execute_palette_command(
     tasks: &mut Tasks,
 ) {
     let input = input.trim().to_lowercase();
+    // A vault report held for want of a panel answered the last command, not this one.
+    app.status_note = None;
     if let Some(stripped) = input.strip_prefix("filter ") {
         app.filter_query = stripped.to_string();
         clamp_selection_to_filter(app);

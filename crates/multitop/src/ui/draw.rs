@@ -26,20 +26,27 @@ fn draw_no_matches(f: &mut Frame, app: &App, theme: &PaletteView) {
         },
     );
     let hosts = app.panels.len();
-    f.render_widget(
-        Paragraph::new(vec![
-            Line::from(""),
-            Line::from(Span::styled(
-                format!("  No host matches \"{}\".", app.filter_query),
+    let mut lines = vec![Line::from("")];
+    // A vault report with no panel open to carry it (MON.VAULTNOTENOPANEL).
+    if let Some(note) = &app.status_note {
+        // Wrapped by hand: the rows below it stay one row each, however narrow.
+        let width = usize::from(area.width.saturating_sub(4)).max(1);
+        for row in crate::layout::wrap_words(note, width) {
+            lines.push(Line::from(Span::styled(
+                format!("  {row}"),
                 Style::default().fg(crate::ui::ink(theme.page.warn)),
-            )),
-            Line::from(Span::styled(
-                format!("  {hosts} configured; Esc clears the filter."),
-                Style::default().fg(crate::ui::ink(theme.page.muted)),
-            )),
-        ]),
-        body,
-    );
+            )));
+        }
+    }
+    lines.push(Line::from(Span::styled(
+        format!("  No host matches \"{}\".", app.filter_query),
+        Style::default().fg(crate::ui::ink(theme.page.warn)),
+    )));
+    lines.push(Line::from(Span::styled(
+        format!("  {hosts} configured; Esc clears the filter."),
+        Style::default().fg(crate::ui::ink(theme.page.muted)),
+    )));
+    f.render_widget(Paragraph::new(lines), body);
     f.render_widget(
         Paragraph::new(keybar_content(
             app,

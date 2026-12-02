@@ -73,6 +73,10 @@ pub struct App {
     pub saved_filters: Vec<String>,
     /// `x/o/r` armed for `host:pid:name`.
     pub kill_confirm: Option<ExecConfirm>,
+    /// The last vault report raised with no panel open to carry it
+    /// (MON.VAULTNOTENOPANEL); the empty view draws it. Cleared by the next
+    /// palette command, so it never outlives the question it answered.
+    pub status_note: Option<String>,
 }
 
 pub const LOG_AMORTIZE: usize = 512;
