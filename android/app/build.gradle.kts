@@ -139,7 +139,7 @@ kover {
 // The newest stable release of each on 2026-10-19 (Google's maven-metadata
 // <release> names alphas; these are the newest without alpha/beta/rc).
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.activity:activity-compose:1.13.0")
@@ -166,7 +166,7 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.3")
     // The Compose UI tests run on the JVM under Robolectric, whose runner is
     // JUnit 4's; the vintage engine runs them on the same JUnit Platform.
-    testImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    testImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("junit:junit:4.13.2")
