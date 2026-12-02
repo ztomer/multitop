@@ -411,78 +411,40 @@ fn filter_keys(key: KeyEvent, app: &mut App) -> bool {
 /// `r`): each arms a confirmation or dispatches its own command, and the
 /// key is consumed either way.
 pub(super) fn process_keys(key: KeyEvent, app: &mut App) {
-    match key.code {
-        KeyCode::Char('x' | 'X') => {
-            // Top process on the selected host, per current sort, as `host:pid:name`
-            // guarded by the same Confirm pattern as Upgrade (`Confirm::Kill`).
-            if let Some(panel) = app.panels.get(app.selected_panel) {
-                if let Some(multitop_agent::proto::Payload::Monitor(snap)) = &panel.last_monitor {
-                    let mut procs = snap.procs.clone();
-                    match app.sort {
-                        SortBy::Cpu => procs.sort_by(|a, b| {
-                            b.cpu
-                                .partial_cmp(&a.cpu)
-                                .unwrap_or(std::cmp::Ordering::Equal)
-                        }),
-                        SortBy::Mem => procs.sort_by_key(|a| std::cmp::Reverse(a.mem)),
-                    }
-                    if let Some(top) = procs.first() {
-                        app.kill_confirm = Some(crate::app::ExecConfirm {
-                            panel: app.selected_panel,
-                            pid: top.pid,
-                            name: top.name.to_string(),
-                            kind: crate::app::ExecKind::Kill,
-                        });
-                    }
-                }
-            }
-        }
-        KeyCode::Char('o' | 'O') => {
-            if let Some(panel) = app.panels.get(app.selected_panel) {
-                if let Some(multitop_agent::proto::Payload::Monitor(snap)) = &panel.last_monitor {
-                    let mut procs = snap.procs.clone();
-                    match app.sort {
-                        SortBy::Cpu => procs.sort_by(|a, b| {
-                            b.cpu
-                                .partial_cmp(&a.cpu)
-                                .unwrap_or(std::cmp::Ordering::Equal)
-                        }),
-                        SortBy::Mem => procs.sort_by_key(|a| std::cmp::Reverse(a.mem)),
-                    }
-                    if let Some(top) = procs.first() {
-                        app.kill_confirm = Some(crate::app::ExecConfirm {
-                            panel: app.selected_panel,
-                            pid: top.pid,
-                            name: top.name.to_string(),
-                            kind: crate::app::ExecKind::Journal,
-                        });
-                    }
-                }
-            }
-        }
-        KeyCode::Char('r' | 'R') => {
-            if let Some(panel) = app.panels.get(app.selected_panel) {
-                if let Some(multitop_agent::proto::Payload::Monitor(snap)) = &panel.last_monitor {
-                    let mut procs = snap.procs.clone();
-                    match app.sort {
-                        SortBy::Cpu => procs.sort_by(|a, b| {
-                            b.cpu
-                                .partial_cmp(&a.cpu)
-                                .unwrap_or(std::cmp::Ordering::Equal)
-                        }),
-                        SortBy::Mem => procs.sort_by_key(|a| std::cmp::Reverse(a.mem)),
-                    }
-                    if let Some(top) = procs.first() {
-                        app.kill_confirm = Some(crate::app::ExecConfirm {
-                            panel: app.selected_panel,
-                            pid: top.pid,
-                            name: top.name.to_string(),
-                            kind: crate::app::ExecKind::Renice,
-                        });
-                    }
-                }
-            }
-        }
-        _ => {}
+    let kind = match key.code {
+        KeyCode::Char('x' | 'X') => crate::app::ExecKind::Kill,
+        KeyCode::Char('o' | 'O') => crate::app::ExecKind::Journal,
+        KeyCode::Char('r' | 'R') => crate::app::ExecKind::Renice,
+        _ => return,
+    };
+    arm_on_top_process(app, kind);
+}
+
+/// Arms `kind` on the selected host's top process, per the current sort, as
+/// `host:pid:name`, guarded by the same Confirm pattern as Upgrade
+/// (`Confirm::Kill`). The top is the first of the highest, which is what a
+/// stable descending sort put first when each key carried its own copy of it.
+fn arm_on_top_process(app: &mut App, kind: crate::app::ExecKind) {
+    let Some(panel) = app.panels.get(app.selected_panel) else {
+        return;
+    };
+    let Some(multitop_agent::proto::Payload::Monitor(snap)) = &panel.last_monitor else {
+        return;
+    };
+    let top = match app.sort {
+        SortBy::Cpu => snap.procs.iter().min_by(|a, b| {
+            b.cpu
+                .partial_cmp(&a.cpu)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        }),
+        SortBy::Mem => snap.procs.iter().min_by_key(|p| std::cmp::Reverse(p.mem)),
+    };
+    if let Some(top) = top {
+        app.kill_confirm = Some(crate::app::ExecConfirm {
+            panel: app.selected_panel,
+            pid: top.pid,
+            name: top.name.to_string(),
+            kind,
+        });
     }
 }

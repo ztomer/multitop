@@ -103,6 +103,7 @@ fn app_with_config(dir: &tempfile::TempDir, hosts: &[&str]) -> App {
 
 // ---------------------------------------------------------------- key releases
 mod palette_and_modals;
+mod process_confirm;
 mod quit_and_upgrade_confirm;
 mod sort_and_paging;
 mod vault_prompts;

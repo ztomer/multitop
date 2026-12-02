@@ -111,86 +111,41 @@ pub(super) fn kill_confirm_keys(
     tx: &Sender<Msg>,
     tasks: &mut Tasks,
 ) {
-    match key.code {
+    let kind = match key.code {
         // Same discipline as Upgrade: only the advertised key kills.
         // `Enter` is what an operator hits to dismiss, not to authorize
         // `kill -9` on a production pid.
-        KeyCode::Char('k' | 'K' | 'x' | 'X') => {
-            if let Some(ec) = app.kill_confirm.take() {
-                if ec.kind == crate::app::ExecKind::Kill && ec.panel < app.panels.len() {
-                    let gen = app.bump(ec.panel);
-                    let server = app.panels[ec.panel].server.clone();
-                    let pass = app.panels[ec.panel].sudo_password.clone();
-                    let handle = crate::tasks::spawn_kill(
-                        crate::tasks::ProcessAction {
-                            idx: ec.panel,
-                            gen,
-                            server,
-                            pid: ec.pid,
-                            name: ec.name,
-                            pass,
-                            dims,
-                        },
-                        tx.clone(),
-                    );
-                    tasks.set_aux(ec.panel, handle);
-                } else {
-                    // Wrong key for armed action — re-arm.
-                    app.kill_confirm = Some(ec);
-                }
-            }
-        }
-        KeyCode::Char('o' | 'O') => {
-            if let Some(ec) = app.kill_confirm.take() {
-                if ec.kind == crate::app::ExecKind::Journal && ec.panel < app.panels.len() {
-                    let gen = app.bump(ec.panel);
-                    let server = app.panels[ec.panel].server.clone();
-                    let pass = app.panels[ec.panel].sudo_password.clone();
-                    let handle = crate::tasks::spawn_journal(
-                        crate::tasks::ProcessAction {
-                            idx: ec.panel,
-                            gen,
-                            server,
-                            pid: ec.pid,
-                            name: ec.name,
-                            pass,
-                            dims,
-                        },
-                        tx.clone(),
-                    );
-                    tasks.set_aux(ec.panel, handle);
-                } else {
-                    app.kill_confirm = Some(ec);
-                }
-            }
-        }
-        KeyCode::Char('r' | 'R') => {
-            if let Some(ec) = app.kill_confirm.take() {
-                if ec.kind == crate::app::ExecKind::Renice && ec.panel < app.panels.len() {
-                    let gen = app.bump(ec.panel);
-                    let server = app.panels[ec.panel].server.clone();
-                    let pass = app.panels[ec.panel].sudo_password.clone();
-                    let handle = crate::tasks::spawn_renice(
-                        crate::tasks::ProcessAction {
-                            idx: ec.panel,
-                            gen,
-                            server,
-                            pid: ec.pid,
-                            name: ec.name,
-                            pass,
-                            dims,
-                        },
-                        tx.clone(),
-                    );
-                    tasks.set_aux(ec.panel, handle);
-                } else {
-                    app.kill_confirm = Some(ec);
-                }
-            }
-        }
+        KeyCode::Char('k' | 'K' | 'x' | 'X') => crate::app::ExecKind::Kill,
+        KeyCode::Char('o' | 'O') => crate::app::ExecKind::Journal,
+        KeyCode::Char('r' | 'R') => crate::app::ExecKind::Renice,
         KeyCode::Esc | KeyCode::Char('q' | 'Q' | 'n' | 'N') => {
             app.kill_confirm = None;
+            return;
         }
-        _ => {}
+        _ => return,
+    };
+    let Some(ec) = app.kill_confirm.take() else {
+        return;
+    };
+    if ec.kind != kind || ec.panel >= app.panels.len() {
+        // Wrong key for armed action — re-arm.
+        app.kill_confirm = Some(ec);
+        return;
     }
+    let gen = app.bump(ec.panel);
+    let action = crate::tasks::ProcessAction {
+        idx: ec.panel,
+        gen,
+        server: app.panels[ec.panel].server.clone(),
+        pid: ec.pid,
+        name: ec.name,
+        pass: app.panels[ec.panel].sudo_password.clone(),
+        dims,
+    };
+    let spawn = match kind {
+        crate::app::ExecKind::Kill => crate::tasks::spawn_kill,
+        crate::app::ExecKind::Journal => crate::tasks::spawn_journal,
+        crate::app::ExecKind::Renice => crate::tasks::spawn_renice,
+    };
+    tasks.set_aux(ec.panel, spawn(action, tx.clone()));
 }
