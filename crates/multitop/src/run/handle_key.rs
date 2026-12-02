@@ -301,21 +301,9 @@ fn vault_and_password_keys(
                         // here froze the entire UI -- no redraw, no keys, no
                         // messages -- until it finished. Hand it to a blocking
                         // thread and let the result come back as a message.
+                        let bind = app.vault_binding_biometric();
                         let epoch = app.set_vault_unlocking();
-                        let tx2 = tx.clone();
-                        tokio::task::spawn_blocking(move || {
-                            let msg = match vault.unlock_with_password(&password) {
-                                Ok(unlocked) => Msg::VaultUnlocked {
-                                    epoch,
-                                    unlocked: Box::new(unlocked),
-                                },
-                                Err(e) => Msg::VaultUnlockFailed {
-                                    epoch,
-                                    error: e.to_string(),
-                                },
-                            };
-                            let _ = tx2.blocking_send(msg);
-                        });
+                        spawn_password_unlock(vault, password, bind, epoch, tx.clone());
                     }
                 }
             }
@@ -447,4 +435,42 @@ fn arm_on_top_process(app: &mut App, kind: crate::app::ExecKind) {
             kind,
         });
     }
+}
+
+/// Open the vault with the master password on a blocking thread, binding
+/// biometric unlock first when the prompt was raised by `vault biometric`.
+/// A refused bind goes back to the prompt with its reason.
+fn spawn_password_unlock(
+    vault: std::sync::Arc<multitop_vault::Vault>,
+    password: String,
+    bind: bool,
+    epoch: u64,
+    tx: Sender<Msg>,
+) {
+    tokio::task::spawn_blocking(move || {
+        if bind {
+            if let Err(e) = vault.rebind_biometric(&password) {
+                let _ = tx.blocking_send(Msg::VaultUnlockFailed {
+                    epoch,
+                    error: format!("Biometric unlock not enabled: {e}"),
+                });
+                return;
+            }
+        }
+        let msg = match vault.unlock_with_password(&password) {
+            Ok(unlocked) => Msg::VaultUnlocked {
+                epoch,
+                unlocked: Box::new(unlocked),
+            },
+            Err(e) => Msg::VaultUnlockFailed {
+                epoch,
+                error: if bind {
+                    format!("Biometric unlock enabled, but the vault did not open: {e}")
+                } else {
+                    e.to_string()
+                },
+            },
+        };
+        let _ = tx.blocking_send(msg);
+    });
 }

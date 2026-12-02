@@ -73,6 +73,13 @@ impl App {
             vault: unlocked,
             awaiting_biometric: false,
         };
+        // The unlock behind a `vault biometric` prompt runs only after the bind
+        // succeeded, so arriving here with the flag set is the bind's report.
+        if std::mem::take(&mut self.vault_bind_biometric) {
+            for p in &mut self.panels {
+                p.note("Biometric unlock enabled for this vault.".to_string());
+            }
+        }
         // Reload vault passwords into panels now that the vault is
         // open — otherwise the upgrade view still says "will prompt"
         // for hosts whose passwords are already in the vault.

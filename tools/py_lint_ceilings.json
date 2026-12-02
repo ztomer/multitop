@@ -28,7 +28,7 @@
   "tools/check_magic_numbers.py": 1,
   "tools/check_msrv_claim.py": 2,
   "tools/check_no_hard_coded_colour.py": 2,
-  "tools/check_test_only_code.py": 5,
+  "tools/check_test_only_code.py": 4,
   "tools/gate_lock.py": 2,
   "tools/installed_freshness.py": 9,
   "tools/light_terminal_check.py": 24,

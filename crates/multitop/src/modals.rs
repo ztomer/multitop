@@ -159,6 +159,7 @@ pub fn draw_command_palette(f: &mut Frame, app: &App) {
         "theme",
         "add server",
         "vault unlock",
+        "vault biometric",
         "yank",
     ];
     let shown: Vec<&str> = all
@@ -386,6 +387,8 @@ pub fn draw_vault_password_prompt(f: &mut Frame, app: &App) {
     let block = ratatui::widgets::Block::default()
         .title(if creating {
             " Create Vault "
+        } else if app.vault_binding_biometric() {
+            " Enable Biometric Unlock "
         } else {
             " Vault Password "
         })

@@ -29,6 +29,7 @@ impl App {
             vault_state: VaultState::default(),
             vault_password_input: String::new(),
             vault_epoch: 0,
+            vault_bind_biometric: false,
             host_updates: std::collections::BTreeMap::new(),
             quit: QuitState::Running,
             panels_epoch: 0,

@@ -4,6 +4,7 @@
 //! fingerprint verification on Linux systems (Ubuntu 26.04+).
 
 use crate::VaultError;
+#[cfg(target_os = "linux")]
 use std::time::Duration;
 #[cfg(target_os = "linux")]
 use zbus::{Connection, Proxy};
@@ -154,52 +155,6 @@ impl FingerprintVerifier {
         })
     }
 
-    /// Create with custom device path and finger.
-    ///
-    /// # Errors
-    /// `FprintdError` if the device cannot be reached, and
-    /// `PlatformNotSupported` if `finger` is not enrolled on it.
-    pub async fn with_device(device_path: String, finger: String) -> Result<Self, VaultError> {
-        let connection = Connection::system()
-            .await
-            .map_err(|e| VaultError::FprintdError(format!("D-Bus connection failed: {e}")))?;
-
-        // Verify the finger is enrolled
-        let dev_proxy = Proxy::new(
-            &connection,
-            "net.reactivated.Fprint",
-            device_path.as_str(),
-            "net.reactivated.Fprint.Device",
-        )
-        .await
-        .map_err(|e| VaultError::FprintdError(format!("Device proxy failed: {e}")))?;
-
-        let fingers: Vec<String> = reply(
-            dev_proxy.call_method("GetEnrolledFingers", &()).await,
-            "GetEnrolledFingers",
-        )?;
-
-        if !fingers.contains(&finger) {
-            return Err(VaultError::PlatformNotSupported(format!(
-                "Finger '{finger}' not enrolled on device"
-            )));
-        }
-
-        Ok(Self {
-            device_path,
-            finger,
-            timeout: FPRINTD_CALL_TIMEOUT,
-            connection,
-        })
-    }
-
-    /// Set verification timeout.
-    #[must_use]
-    pub const fn with_timeout(mut self, timeout: Duration) -> Self {
-        self.timeout = timeout;
-        self
-    }
-
     /// Verify a fingerprint, giving up after `self.timeout`.
     ///
     /// # Errors
@@ -313,19 +268,6 @@ impl FingerprintVerifier {
         )))
     }
 
-    /// Create a verifier for a specific device and finger.
-    ///
-    /// # Errors
-    /// Always returns `VaultError::PlatformNotSupported` on non-Linux platforms.
-    pub fn with_device(
-        _device_path: String,
-        _finger: String,
-    ) -> impl std::future::Future<Output = Result<Self, VaultError>> {
-        std::future::ready(Err(VaultError::PlatformNotSupported(
-            "fprintd only on Linux".into(),
-        )))
-    }
-
     /// Verify a fingerprint.
     ///
     /// # Errors
@@ -336,11 +278,6 @@ impl FingerprintVerifier {
         std::future::ready(Err(VaultError::PlatformNotSupported(
             "fprintd only on Linux".into(),
         )))
-    }
-
-    #[must_use]
-    pub const fn with_timeout(self, _timeout: Duration) -> Self {
-        self
     }
 
     pub fn is_available() -> impl std::future::Future<Output = bool> {

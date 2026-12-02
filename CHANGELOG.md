@@ -9,6 +9,18 @@ document for anything before this point.
 
 ## Unreleased
 
+### Added — `vault biometric` binds Touch ID or the TPM to an existing vault (MON.NOCALLERFNS)
+
+`Vault::rebind_biometric` was the only way a vault made without a biometric
+wrapper could gain one, and nothing called it. The `vault biometric` palette
+command now reaches it: the master password prompt goes up titled "Enable
+Biometric Unlock", Enter binds and then opens the vault, and a refusal comes
+back to the prompt with its reason. `tools/check_test_only_code.py` now flags a
+public function nothing calls at all, not only one called only by tests; the
+other six it found were deleted (`disable_mock_store`, both `with_device` and
+both `with_timeout` on `FingerprintVerifier`) or wired (`current_theme_name`,
+which the two theme-save sites now call, as its doc said they did).
+
 ### Changed — the coverage gate judges every crate, not only the total (MON.COVPERCRATE)
 
 With `tools/coverage_floors.json` lowering no crate, `tools/coverage_check.sh`

@@ -85,7 +85,7 @@ pub(super) fn focus_and_navigation_keys(
         KeyCode::Char('t' | 'T') => {
             app.cycle_theme();
             if let Some(ref path) = app.config_path {
-                crate::config::save_theme(path, app.current_theme().name);
+                crate::config::save_theme(path, app.current_theme_name());
             }
             app.rerender_all(dims);
             return true;

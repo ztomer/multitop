@@ -47,7 +47,7 @@ pub(super) fn execute_palette_command(
     } else if input == "theme" || input.starts_with("theme ") {
         app.cycle_theme();
         if let Some(ref path) = app.config_path {
-            crate::config::save_theme(path, app.current_theme().name);
+            crate::config::save_theme(path, app.current_theme_name());
         }
         app.rerender_all(dims);
     } else if input == "add server" || input == "add" {
@@ -65,6 +65,8 @@ pub(super) fn execute_palette_command(
         } else {
             app.set_show_upgrade_modal(true);
         }
+    } else if input == "vault biometric" {
+        app.begin_biometric_bind();
     } else if input == "yank" || input.starts_with("yank ") || input == "y" || input == "copy" {
         yank_selected_host(app);
     }

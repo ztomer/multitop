@@ -55,6 +55,9 @@ pub struct App {
     pub vault_state: VaultState,
     pub vault_password_input: String,
     pub vault_epoch: u64,
+    /// The master password prompt is up to bind biometric unlock to the vault
+    /// (`vault biometric`), not only to open it.
+    pub vault_bind_biometric: bool,
     pub host_updates: std::collections::BTreeMap<String, crate::state::HostUpdate>,
     pub quit: QuitState,
     pub panels_epoch: u64,

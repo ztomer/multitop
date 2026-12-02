@@ -18,6 +18,54 @@ impl App {
         true
     }
 
+    /// Ask for the master password to bind biometric unlock to the vault.
+    ///
+    /// `Vault::rebind_biometric` is the only way a vault made without a Touch ID
+    /// or TPM wrapper gains one; unlock deliberately never adds one, because
+    /// enabling it is the user's decision. This is that decision: the
+    /// `vault biometric` palette command. An open vault is closed behind the
+    /// prompt, since the bind needs the master password either way, and opens
+    /// again when the bind succeeds.
+    ///
+    /// Returns whether the prompt went up; with no vault, the panels say why.
+    pub fn begin_biometric_bind(&mut self) -> bool {
+        if self.vault.is_none() {
+            for p in &mut self.panels {
+                p.note(
+                    "No vault to bind biometric unlock to: one is created the first time \
+                     a password is saved."
+                        .to_string(),
+                );
+            }
+            return false;
+        }
+        if !matches!(
+            self.vault_state,
+            VaultState::Locked
+                | VaultState::Unlocked {
+                    awaiting_biometric: false,
+                    ..
+                }
+        ) {
+            for p in &mut self.panels {
+                p.note(
+                    "The vault is busy: try `vault biometric` again once it settles.".to_string(),
+                );
+            }
+            return false;
+        }
+        self.bump_vault_epoch();
+        self.prompt_for_master_password();
+        self.vault_bind_biometric = true;
+        true
+    }
+
+    /// Whether the master password prompt is binding biometric unlock.
+    #[must_use]
+    pub const fn vault_binding_biometric(&self) -> bool {
+        self.vault_bind_biometric
+    }
+
     /// Put the master password prompt up, wherever the unlock came from.
     ///
     /// One definition, because there are two ways in -- the user pressing `u`
@@ -25,6 +73,9 @@ impl App {
     /// back refused -- and they must land in the same state. They were two
     /// copies of the same three lines.
     pub(crate) fn prompt_for_master_password(&mut self) {
+        // Every ordinary way in is an unlock, not a bind: a flag left from an
+        // earlier bind would report "Biometric unlock enabled" for it.
+        self.vault_bind_biometric = false;
         self.vault_password_input.clear();
         self.vault_state = VaultState::PasswordPrompt { error: None };
     }
@@ -80,7 +131,10 @@ impl App {
         match (show, &self.vault_state) {
             (true, VaultState::PasswordPrompt { .. }) => {}
             (true, _) => self.vault_state = VaultState::PasswordPrompt { error: None },
-            (false, VaultState::PasswordPrompt { .. }) => self.vault_state = VaultState::Locked,
+            (false, VaultState::PasswordPrompt { .. }) => {
+                self.vault_state = VaultState::Locked;
+                self.vault_bind_biometric = false;
+            }
             (false, _) => {}
         }
     }
@@ -126,6 +180,7 @@ impl App {
         if self.vault_verifying() {
             self.bump_vault_epoch();
             self.vault_state = VaultState::Locked;
+            self.vault_bind_biometric = false;
         }
     }
 

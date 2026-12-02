@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Flag public functions whose only callers are tests.
+"""Flag public functions no production path calls: test-only, or called by nothing.
 
 This review found the same defect five times: a function that is written,
 tested, and reachable from nothing. `Vault::initialize`, `migrate_if_needed`,
@@ -187,6 +187,28 @@ def count_production_uses_one(name: str, sources: list[tuple[Path, str]]) -> int
     return total
 
 
+def flag(
+    decls: dict[str, list[tuple[Path, int, str]]],
+    prod_uses: Counter[str],
+    test_uses: Counter[str],
+) -> list[tuple[Path, int, str, str]]:
+    """Every un-noted declaration no production path calls, with why it is flagged."""
+    flagged = []
+    for name, sites in sorted(decls.items()):
+        if prod_uses[name] > 0:
+            continue
+        # Called by nothing at all is flagged too. It was skipped as "dead, but
+        # not falsely assured", and seven such functions sat in the tree until
+        # MON.NOCALLERFNS: a public function nothing calls is either a capability
+        # no path reaches (wire it) or code that only costs reading (delete it).
+        why = "reachable only from tests" if test_uses[name] else "called by nothing at all"
+        for path, line, note in sites:
+            if note:
+                continue
+            flagged.append((path, line, name, why))
+    return flagged
+
+
 def run_check() -> int:
     all_src = rust_files("crates/*/src/**/*.rs", "crates/*/src/*.rs")
     # A src file named `*_tests.rs` is a test module in its entirety: the repo
@@ -220,17 +242,10 @@ def run_check() -> int:
         for p in src
     ]
 
-    prod_uses, test_uses = use_counts(production), use_counts(test_sources)
-    flagged = []
-    for name, sites in sorted(decls.items()):
-        if prod_uses[name] > 0:
-            continue
-        if test_uses[name] == 0:
-            continue  # Called by nothing at all: dead, but not *falsely assured*.
-        for path, line, note in sites:
-            if note:
-                continue
-            flagged.append((path.relative_to(REPO), line, name))
+    flagged = [
+        (path.relative_to(REPO), line, name, why)
+        for path, line, name, why in flag(decls, use_counts(production), use_counts(test_sources))
+    ]
 
     # A ratchet, not a wall. This check arrived with 19 pre-existing cases, and a
     # gate that fails on day one is a gate somebody disables on day two. The
@@ -246,7 +261,7 @@ def run_check() -> int:
 
     if scope_is_empty("test-only-code", len(decls), "public fns"):
         return 1
-    current = {f"{path}:{name}" for path, _, name in flagged}
+    current = {f"{path}:{name}" for path, _, name, _ in flagged}
     new = sorted(current - baseline)
     fixed = sorted(baseline - current)
 
@@ -258,10 +273,10 @@ def run_check() -> int:
         return 0
 
     if new:
-        print("test-only-code: NEW functions reachable only from tests\n")
-        for path, line, name in flagged:
+        print("test-only-code: NEW functions no production path calls\n")
+        for path, line, name, why in flagged:
             if f"{path}:{name}" in set(new):
-                print(f"  {path}:{line}: {name}")
+                print(f"  {path}:{line}: {name} ({why})")
         print(
             "\nEach is exercised by tests and by no production path, so its tests"
             "\nattest to code that never runs -- and if a duplicate of its logic is"
@@ -283,14 +298,15 @@ def run_check() -> int:
 def self_test() -> int:
     """Prove the checker detects what it claims to, and stays quiet otherwise."""
     cases = [
-        ("pub fn live(x: u8) {}\nfn caller() { live(1); }\n", 0, "called in production"),
-        ("pub fn ghost(x: u8) {}\n#[cfg(test)]\nmod t { fn a() { ghost(1); } }\n", 1, "test-only"),
-        ("pub fn noted(x: u8) {}\n#[cfg(test)]\nmod t { fn a() { noted(1); } }\n", 0, "noted"),
-        ("pub fn orphan(x: u8) {}\n", 0, "called by nothing at all"),
+        ("pub fn live(x: u8) {}\nfn caller() { live(1); }\n", [], "called in production"),
+        ("pub fn ghost(x: u8) {}\n#[cfg(test)]\nmod t { fn a() { ghost(1); } }\n", ["ghost"], "test-only"),
+        ("pub fn noted(x: u8) {}\n#[cfg(test)]\nmod t { fn a() { noted(1); } }\n", [], "noted"),
+        ("pub fn orphan(x: u8) {}\n", ["orphan"], "called by nothing at all"),
+        ("pub fn kept(x: u8) {}\n", [], "called by nothing, noted"),
     ]
     failures = 0
     for source, want, label in cases:
-        if label == "noted":
+        if "noted" in label:
             source = (
                 "// reachability: called by the C FFI shim\n"
                 "// through a symbol the tool cannot resolve,\n"
@@ -298,21 +314,16 @@ def self_test() -> int:
                 "#[must_use]\n"
             ) + source
         text = strip_test_regions(source)
-        decls = {}
+        decls: dict[str, list[tuple[Path, int, str]]] = {}
         lines = source.splitlines()
         for idx, line in enumerate(text.splitlines()):
             m = PUB_FN_RE.match(line)
             if m and m.group(1) not in IMPLICIT:
-                decls[m.group(1)] = find_note(lines, idx)
-        got = 0
-        prod = [(Path("x.rs"), text)]
+                decls.setdefault(m.group(1), []).append((Path("x.rs"), idx + 1, find_note(lines, idx)))
         only_tests = "\n".join(o if o != p else "" for o, p in zip(source.splitlines(), text.splitlines()))
-        for name, note in decls.items():
-            if count_production_uses(name, prod) > 0 or note:
-                continue
-            if count_production_uses(name, [(Path("x.rs"), only_tests)]) == 0:
-                continue
-            got += 1
+        prod_uses = use_counts([(Path("x.rs"), text)])
+        test_uses = use_counts([(Path("x.rs"), only_tests)])
+        got = [name for _path, _line, name, _why in flag(decls, prod_uses, test_uses)]
         if got != want:
             print(f"  self-test FAILED [{label}]: expected {want} flagged, got {got}")
             failures += 1

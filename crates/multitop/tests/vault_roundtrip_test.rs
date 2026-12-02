@@ -382,3 +382,118 @@ async fn an_open_vault_never_prints_what_it_holds() {
     // It still says enough to be useful.
     assert!(rendered.contains("alpha"), "{rendered}");
 }
+
+// ------------------------------------------------------- biometric binding
+
+/// `Vault::rebind_biometric` is the only way a password-only vault gains a
+/// Touch ID or TPM wrapper; before MON.NOCALLERFNS nothing called it. The
+/// palette command reaches it: the master password prompt goes up, and Enter
+/// runs the bind before the unlock. The mock store keeps the OS keychain off,
+/// so the bind refuses here -- which is what proves it ran, since the plain
+/// unlock of the same password succeeds.
+#[tokio::test]
+async fn the_biometric_palette_command_binds_with_the_master_password() {
+    let _g = isolate().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (config_path, vault) = make_vault(&dir).expect("a vault on disk");
+
+    let mut app = App::new(vec![test_server("alpha")]);
+    app.config_path = Some(config_path);
+    app.vault = Some(vault);
+
+    let (tx, mut rx) = mpsc::channel::<Msg>(16);
+    let mut tasks = Tasks::new(1);
+    press(&mut app, KeyCode::Char(':'), &tx, &mut tasks);
+    type_str(&mut app, "vault biometric", &tx, &mut tasks);
+    press(&mut app, KeyCode::Enter, &tx, &mut tasks);
+    assert!(
+        app.show_vault_password_prompt() && app.vault_binding_biometric(),
+        "the command did not ask for the master password to bind with"
+    );
+
+    type_str(&mut app, MASTER, &tx, &mut tasks);
+    press(&mut app, KeyCode::Enter, &tx, &mut tasks);
+    let msg = tokio::time::timeout(std::time::Duration::from_secs(60), rx.recv())
+        .await
+        .expect("the bind must report back")
+        .expect("a message must arrive");
+    let Msg::VaultUnlockFailed { ref error, .. } = msg else {
+        panic!("the bind did not run: expected its refusal, got {msg:?}");
+    };
+    assert!(
+        error.contains("Biometric unlock not enabled"),
+        "the refusal does not say what failed: {error}"
+    );
+    assert!(app.apply(msg));
+    assert!(
+        app.show_vault_password_prompt() && app.vault_binding_biometric(),
+        "a refused bind must leave the prompt up to retry or Esc"
+    );
+
+    press(&mut app, KeyCode::Esc, &tx, &mut tasks);
+    assert!(
+        !app.vault_binding_biometric(),
+        "Esc left the bind armed for the next ordinary unlock"
+    );
+}
+
+/// The unlock that follows a successful bind says the bind happened.
+#[tokio::test]
+async fn an_unlock_after_a_bind_says_biometric_unlock_is_on() {
+    let _g = isolate().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (config_path, vault) = make_vault(&dir).expect("a vault on disk");
+    let unlocked = vault.unlock_with_password(MASTER).expect("unlock");
+
+    let mut app = App::new(vec![test_server("alpha")]);
+    app.config_path = Some(config_path);
+    app.vault = Some(vault);
+    assert!(app.begin_biometric_bind(), "a locked vault can be bound");
+    let epoch = app.set_vault_unlocking();
+    assert!(app.apply(Msg::VaultUnlocked {
+        epoch,
+        unlocked: Box::new(unlocked),
+    }));
+    assert!(!app.vault_binding_biometric());
+    assert!(
+        app.panels[0]
+            .notes
+            .iter()
+            .any(|n| n.contains("Biometric unlock enabled")),
+        "the bind was not reported: {:?}",
+        app.panels[0].notes
+    );
+}
+
+/// With no vault there is nothing to bind: the command says so rather than
+/// doing nothing.
+#[tokio::test]
+async fn the_biometric_command_without_a_vault_says_why() {
+    let _g = isolate().await;
+    let mut app = App::new(vec![test_server("alpha")]);
+    assert!(!app.begin_biometric_bind());
+    assert!(
+        app.panels[0].notes.iter().any(|n| n.contains("No vault")),
+        "{:?}",
+        app.panels[0].notes
+    );
+}
+
+/// A bind left armed must not make the next ordinary unlock claim it bound.
+#[tokio::test]
+async fn an_ordinary_unlock_after_a_bind_is_not_reported_as_a_bind() {
+    let _g = isolate().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (config_path, vault) = make_vault(&dir).expect("a vault on disk");
+
+    let mut app = App::new(vec![test_server("alpha")]);
+    app.config_path = Some(config_path);
+    app.vault = Some(vault);
+    assert!(app.begin_biometric_bind());
+    app.vault_state = VaultState::Locked;
+    assert!(app.begin_password_unlock());
+    assert!(
+        !app.vault_binding_biometric(),
+        "an ordinary unlock prompt inherited the bind"
+    );
+}

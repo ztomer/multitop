@@ -40,14 +40,6 @@ pub fn enable_mock_store() {
     }
 }
 
-/// Disable in-memory mock store explicitly.
-pub fn disable_mock_store() {
-    let mut store = MOCK_STORE
-        .write()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    *store = None;
-}
-
 /// Clear in-memory mock store contents.
 // reachability: test-only helper; lives here because it needs this
 // module's private state, and is called from tests only by design.
