@@ -20,15 +20,30 @@ use serde_json::{json, Value};
 const WAIT: Duration = Duration::from_secs(30);
 const NEWEST: &str = "2026-07-28";
 
-/// The server, killed and reaped however the test ends.
+/// The server, ended and reaped however the test ends.
 struct Server {
     child: Child,
     stdin: Option<ChildStdin>,
     lines: Receiver<String>,
 }
 
+/// How long a server is given to leave on its own once its stdin closes.
+const LEAVE: Duration = Duration::from_secs(5);
+
 impl Drop for Server {
+    /// End of input first, the way a client hangs up, so the server leaves
+    /// through its own exit -- which is also what writes its coverage profile:
+    /// a server ended by SIGKILL wrote none, and every handler these tests drive read
+    /// as never run. SIGKILL only for a server that has not left by `LEAVE`.
     fn drop(&mut self) {
+        drop(self.stdin.take());
+        let deadline = std::time::Instant::now() + LEAVE;
+        while std::time::Instant::now() < deadline {
+            if matches!(self.child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
