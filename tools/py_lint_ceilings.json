@@ -16,7 +16,7 @@
   "tests/test_release_tap_bump.py": 7,
   "tests/test_tmux_e2e.py": 3,
   "tests/test_tmux_harness.py": 9,
-  "tests/tmux_harness.py": 18,
+  "tests/tmux_harness.py": 16,
   "tools/_doc_paths_probe.py": 6,
   "tools/android_deprecations.py": 3,
   "tools/bench_check.py": 8,

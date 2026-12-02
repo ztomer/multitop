@@ -47,6 +47,8 @@ import subprocess
 import tempfile
 import time
 
+from tmux_sockets import remove_dead_sockets, unlink_quietly, watcher
+
 #: How long any `wait_for` will keep asking before giving up.
 DEFAULT_TIMEOUT = 20.0
 #: How often it asks. Short enough to keep a test quick, long enough not to
@@ -83,7 +85,6 @@ class TmuxSession:
     # ---------------------------------------------------------------- lifecycle
 
     def start(self):
-        self._tmux("kill-server", check=False)
         # The pane outlives the app on purpose.
         #
         # multitop writes a bad-config error to stderr and exits; tmux then
@@ -94,26 +95,7 @@ class TmuxSession:
         # reason a `\n` interpolated into a TOML *comment* was ever findable.
         launch = f"{self.launch_prefix}{self.binary} -c {self.config_path}; "
         launch += f"printf '\\n{self.EXIT_MARKER} rc=%s\\n' \"$?\"; sleep 300"
-        subprocess.run(
-            [
-                "tmux",
-                "-S",
-                self.sock,
-                "new-session",
-                "-d",
-                "-x",
-                str(self.size[0]),
-                "-y",
-                str(self.size[1]),
-                "sh",
-                "-c",
-                launch,
-            ],
-            check=True,
-            capture_output=True,
-            timeout=30,
-            stdin=subprocess.DEVNULL,
-        )
+        self._serve(launch)
         # The pane's own command, so a dump can be found by pid rather than by
         # taking the newest file in a shared temp directory -- two of these
         # running at once would otherwise read each other's.
@@ -149,8 +131,19 @@ class TmuxSession:
         except Exception as exc:  # the server may already be gone
             return f"(no pane: {exc})"
 
+    def _serve(self, command):
+        """Start this session's tmux server running `command`, beside a watcher
+        window that ends the server and unlinks its socket once this process is
+        gone, however it ended (MON.TMUXSOCKLEAK; tmux_sockets.py says why)."""
+        remove_dead_sockets(os.path.join(os.path.dirname(self.sock), "multitop-tmux-*.sock"))
+        self._tmux("kill-server", check=False)
+        size = (str(self.size[0]), str(self.size[1]))
+        self._tmux("new-session", "-d", "-x", size[0], "-y", size[1], "sh", "-c", command)
+        self._tmux("new-window", "-d", "sh", "-c", watcher(os.getpid(), self.sock))
+
     def kill(self):
         self._tmux("kill-server", check=False)
+        unlink_quietly(self.sock)
         for path in glob.glob(self._dump_glob()):
             try:
                 os.remove(path)
