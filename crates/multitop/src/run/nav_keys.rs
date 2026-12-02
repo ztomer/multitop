@@ -110,8 +110,8 @@ pub(super) fn focus_and_navigation_keys(
             app.persist_state();
             return true;
         }
-        KeyCode::Char('x' | 'X' | 'o' | 'O' | 'r' | 'R') => {
-            process_keys(key, app);
+        KeyCode::Char(c @ ('x' | 'X' | 'o' | 'O' | 'r' | 'R')) => {
+            process_keys(c, app);
             return true;
         }
         KeyCode::Char('l' | 'L') => {

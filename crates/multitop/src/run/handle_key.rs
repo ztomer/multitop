@@ -410,12 +410,11 @@ fn filter_keys(key: KeyEvent, app: &mut App) -> bool {
 /// The per-process actions on the selected host's top process (`x`, `o`,
 /// `r`): each arms a confirmation or dispatches its own command, and the
 /// key is consumed either way.
-pub(super) fn process_keys(key: KeyEvent, app: &mut App) {
-    let kind = match key.code {
-        KeyCode::Char('x' | 'X') => crate::app::ExecKind::Kill,
-        KeyCode::Char('o' | 'O') => crate::app::ExecKind::Journal,
-        KeyCode::Char('r' | 'R') => crate::app::ExecKind::Renice,
-        _ => return,
+pub(super) fn process_keys(key: char, app: &mut App) {
+    let kind = match key {
+        'x' | 'X' => crate::app::ExecKind::Kill,
+        'o' | 'O' => crate::app::ExecKind::Journal,
+        _ => crate::app::ExecKind::Renice,
     };
     arm_on_top_process(app, kind);
 }
@@ -425,10 +424,11 @@ pub(super) fn process_keys(key: KeyEvent, app: &mut App) {
 /// (`Confirm::Kill`). The top is the first of the highest, which is what a
 /// stable descending sort put first when each key carried its own copy of it.
 fn arm_on_top_process(app: &mut App, kind: crate::app::ExecKind) {
-    let Some(panel) = app.panels.get(app.selected_panel) else {
-        return;
-    };
-    let Some(multitop_agent::proto::Payload::Monitor(snap)) = &panel.last_monitor else {
+    let Some(multitop_agent::proto::Payload::Monitor(snap)) = app
+        .panels
+        .get(app.selected_panel)
+        .and_then(|p| p.last_monitor.as_ref())
+    else {
         return;
     };
     let top = match app.sort {

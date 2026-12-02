@@ -72,6 +72,20 @@ pub fn spawn_journal(action: ProcessAction, tx: Sender<Msg>) -> JoinHandle<()> {
     })
 }
 
+/// Start the confirmed per-process action `kind`, in this panel.
+#[must_use]
+pub fn spawn_action(
+    kind: crate::app::ExecKind,
+    action: ProcessAction,
+    tx: Sender<Msg>,
+) -> JoinHandle<()> {
+    match kind {
+        crate::app::ExecKind::Kill => spawn_kill(action, tx),
+        crate::app::ExecKind::Journal => spawn_journal(action, tx),
+        crate::app::ExecKind::Renice => spawn_renice(action, tx),
+    }
+}
+
 /// Renice the process, in this panel.
 #[must_use]
 pub fn spawn_renice(action: ProcessAction, tx: Sender<Msg>) -> JoinHandle<()> {

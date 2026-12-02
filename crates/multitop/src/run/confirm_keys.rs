@@ -124,14 +124,14 @@ pub(super) fn kill_confirm_keys(
         }
         _ => return,
     };
-    let Some(ec) = app.kill_confirm.take() else {
-        return;
-    };
-    if ec.kind != kind || ec.panel >= app.panels.len() {
+    let ec = match app.kill_confirm.take() {
+        Some(ec) if ec.kind == kind && ec.panel < app.panels.len() => ec,
         // Wrong key for armed action — re-arm.
-        app.kill_confirm = Some(ec);
-        return;
-    }
+        other => {
+            app.kill_confirm = other;
+            return;
+        }
+    };
     let gen = app.bump(ec.panel);
     let action = crate::tasks::ProcessAction {
         idx: ec.panel,
@@ -142,10 +142,8 @@ pub(super) fn kill_confirm_keys(
         pass: app.panels[ec.panel].sudo_password.clone(),
         dims,
     };
-    let spawn = match kind {
-        crate::app::ExecKind::Kill => crate::tasks::spawn_kill,
-        crate::app::ExecKind::Journal => crate::tasks::spawn_journal,
-        crate::app::ExecKind::Renice => crate::tasks::spawn_renice,
-    };
-    tasks.set_aux(ec.panel, spawn(action, tx.clone()));
+    tasks.set_aux(
+        ec.panel,
+        crate::tasks::spawn_action(kind, action, tx.clone()),
+    );
 }
