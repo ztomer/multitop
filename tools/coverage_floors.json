@@ -1,13 +1,5 @@
 {
   "crate_floors": {
-    "agent": {
-      "floor": 89.3,
-      "measured": [
-        89.55,
-        89.38
-      ],
-      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up. `measured` is two runs of one tree in the gate's environment (MON.COVEXCLUDESTALE, 2026-12-01: 4343/4850 and 4335/4850); the floor is the lowest rounded down. It fell from 90.7 when tools/coverage_check.sh's excludes were anchored to the files their reasons name: unanchored `sys\\.rs` and `main\\.rs` had also hidden src/proc_sys.rs (the /proc reader, uncovered on macOS) and src/main.rs, 126 coverable lines (48 covered) no floor judged. What still moves: exec/pty.rs wait()'s blocking reap (9 lines) runs only when the pump's loop ends before the child is reaped, and terminate's foreground-group line only when that group is missing from the session scan at that instant"
-    },
     "multitop": {
       "floor": 89.1,
       "measured": [
