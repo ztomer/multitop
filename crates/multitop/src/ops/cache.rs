@@ -30,8 +30,6 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::Snapshot;
-
 /// One answer, as the server gave it.
 ///
 /// NOT `PartialEq`: `serde_json::Value` is not `Eq` (a number can be a
@@ -349,10 +347,4 @@ pub const DUE_SLACK_S: i64 = 90;
 pub fn due(raw: Option<&RawSnapshot>, now: i64, every: Duration) -> bool {
     let threshold = crate::tasks::ops_poll::interval_s(every) - DUE_SLACK_S;
     raw.is_none_or(|r| now.saturating_sub(r.at) >= threshold)
-}
-
-/// The answer as the view draws it: the raw answers, parsed.
-#[must_use]
-pub fn to_snapshot(raw: &RawSnapshot) -> Snapshot {
-    super::parse_snapshot(raw)
 }
