@@ -13,6 +13,10 @@
 
 use crate::panel::{Mode, Panel};
 
+#[cfg(test)]
+#[path = "filter_tests.rs"]
+mod tests;
+
 impl Panel {
     /// Does this panel match a filter query?
     ///
@@ -107,10 +111,14 @@ impl Panel {
                 }
             }
         }
-        // `/.../` regex — `(?i)` already via lowercasing, so just try.
-        if q.starts_with('/') && q.ends_with('/') && q.len() > 2 {
-            let pat = &q[1..q.len() - 1];
-            if let Ok(re) = regex::Regex::new(pat) {
+        // `/.../` regex, case-blind like every other query. Built from the
+        // query as typed, not the lowercased `q`: the text it searches is not
+        // lowercased, so `/PowerEdge/` found nothing, and lowercasing a
+        // pattern rewrites its escapes (`\D` "not a digit" became `\d`).
+        let raw = query.trim();
+        if raw.starts_with('/') && raw.ends_with('/') && raw.len() > 2 {
+            let pat = &raw[1..raw.len() - 1];
+            if let Ok(re) = regex::RegexBuilder::new(pat).case_insensitive(true).build() {
                 let haystack = |text: &str| re.is_match(text);
                 if haystack(&self.server.host) || haystack(&self.server.user) {
                     return true;
