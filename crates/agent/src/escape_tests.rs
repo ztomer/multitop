@@ -119,3 +119,14 @@ fn sgr_round_trips_through_write_to() {
         assert_eq!(out, form);
     }
 }
+
+#[test]
+fn flat_reads_colon_and_semicolon_parameters_alike() {
+    let mut seen = Vec::new();
+    scan(b"\x1b[38;2;1;2;3m\x1b[38:2:1:2:3m", |t| {
+        if let Token::Csi(c) = t {
+            seen.push(c.flat().collect::<Vec<u16>>());
+        }
+    });
+    assert_eq!(seen, [vec![38, 2, 1, 2, 3], vec![38, 2, 1, 2, 3]]);
+}

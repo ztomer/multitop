@@ -117,6 +117,9 @@ mod tests {
         assert_eq!(whole_u64(1e30), u64::MAX);
         assert_eq!(whole_usize(2.5), 2);
         assert_eq!(whole_usize(-0.5), 0);
+        assert_eq!(whole_usize(-2.0), 0);
+        assert_eq!(whole_usize(f64::NAN), 0);
+        assert_eq!(whole_usize(1e30), usize::MAX);
     }
 
     #[test]
