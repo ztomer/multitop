@@ -10,3 +10,5 @@
 signal-hook  # 0.3 -> 0.4 waits for crossterm: its newest release (0.29.0) still depends on 0.3, and moving ours first puts two majors in the graph
 
 zbus  # 5 -> 6 major; transitive via zbus_names/zvariant, defer pending upstream migration
+
+mach2  # 0.7 -> 0.8 major, released 2026-12 mid-package (COVUP.MONITOR); a direct dep of crates/agent, it moves in monitor's next upgrade window, in its own commit
