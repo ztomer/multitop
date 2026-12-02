@@ -118,3 +118,66 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+#[cfg(test)]
+mod tests {
+    use super::Error;
+    use std::time::Duration;
+
+    /// Each failure reads as what happened, in the operator's words, and only
+    /// a closed pipe or a missed deadline is a gap in the reading.
+    #[test]
+    fn each_failure_says_what_happened() {
+        let cases = [
+            (
+                Error::Closed("eof".into()),
+                "mcp_host closed the session: eof",
+                true,
+            ),
+            (
+                Error::Timeout {
+                    what: "tools/call".into(),
+                    after: Duration::from_millis(250),
+                },
+                "tools/call: no answer in 250ms",
+                true,
+            ),
+            (
+                Error::Timeout {
+                    what: "tools/call".into(),
+                    after: Duration::from_secs(5),
+                },
+                "tools/call: no answer in 5s",
+                true,
+            ),
+            (
+                Error::Rpc {
+                    code: -32601,
+                    message: "no such method".into(),
+                },
+                "no such method (-32601)",
+                false,
+            ),
+            (Error::Tool("disk full".into()), "disk full", false),
+            (
+                Error::Protocol("bad json".into()),
+                "unreadable answer: bad json",
+                false,
+            ),
+        ];
+        for (e, said, unread) in cases {
+            assert_eq!(e.to_string(), said);
+            assert_eq!(e.is_unread(), unread, "{said}");
+        }
+        let none = Error::Unsupported(Vec::new()).to_string();
+        assert!(
+            none.starts_with("mcp_host offers protocol none - "),
+            "{none}"
+        );
+        let some = Error::Unsupported(vec!["a".into(), "b".into()]).to_string();
+        assert!(
+            some.starts_with("mcp_host offers protocol a, b - "),
+            "{some}"
+        );
+    }
+}

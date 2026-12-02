@@ -141,3 +141,29 @@ fn each_save_publishes_a_new_file_rather_than_truncating_in_place() {
 
     let _ = std::fs::remove_dir_all(cfg.parent().unwrap());
 }
+
+/// Views, the sort, the selected host and the saved filters come back as they
+/// were saved: at most three saved filters, and a blank query is not kept.
+#[test]
+fn views_and_saved_filters_round_trip_and_only_three_are_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.toml");
+    let mut views = BTreeMap::new();
+    views.insert("web".to_string(), "graphs".to_string());
+    views.insert("db".to_string(), "monitor".to_string());
+    let state = AppState {
+        selected_host: Some("web".into()),
+        filter_query: Some("  ".into()),
+        sort: Some("mem".into()),
+        views: views.clone(),
+        saved_filters: vec!["a".into(), "b".into(), "c".into(), "d".into()],
+        ..populated()
+    };
+    save_state(&path, &state).unwrap();
+    let back = load_state(&path).state;
+    assert_eq!(back.views, views);
+    assert_eq!(back.saved_filters, vec!["a", "b", "c"]);
+    assert_eq!(back.filter_query, None, "a blank query is not written");
+    assert_eq!(back.sort.as_deref(), Some("mem"));
+    assert_eq!(back.selected_host.as_deref(), Some("web"));
+}

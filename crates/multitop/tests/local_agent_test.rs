@@ -153,3 +153,91 @@ async fn connect_local_server_succeeds_and_streams_snapshots() {
         panic!("expected Monitor payload from local server");
     }
 }
+
+/// Every message a one-shot view task sent, once it has finished.
+async fn drain(mut rx: tokio::sync::mpsc::Receiver<multitop::app::Msg>) -> Vec<multitop::app::Msg> {
+    let mut got = Vec::new();
+    let read = tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        while let Some(msg) = rx.recv().await {
+            got.push(msg);
+        }
+    })
+    .await;
+    assert!(
+        read.is_ok(),
+        "the one-shot task never finished: {} messages",
+        got.len()
+    );
+    got
+}
+
+/// The fetch view against this machine: the agent's Hello is consumed, not
+/// delivered, and the fetch answer reaches the panel as a packet stamped with
+/// the panel, generation and epoch it was asked for.
+#[tokio::test]
+async fn the_fetch_view_delivers_this_machines_answer() {
+    let (tx, rx) = tokio::sync::mpsc::channel(64);
+    let task = multitop::tasks::spawn_fetch(
+        2,
+        7,
+        3,
+        common::local_server("localhost"),
+        (80, 24),
+        SortBy::Cpu,
+        tx,
+    );
+    let got = drain(rx).await;
+    task.await.expect("the fetch task ends cleanly");
+    let packets: Vec<_> = got
+        .iter()
+        .filter_map(|m| match m {
+            multitop::app::Msg::Packet {
+                panel,
+                gen,
+                epoch,
+                payload,
+                ..
+            } => Some((*panel, *gen, *epoch, payload)),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        packets
+            .iter()
+            .any(|(p, g, e, payload)| (*p, *g, *e) == (2, 7, 3)
+                && matches!(payload, Payload::Fetch(_))),
+        "no fetch answer among {} messages",
+        got.len()
+    );
+    assert!(
+        !packets
+            .iter()
+            .any(|(.., payload)| matches!(payload, Payload::Hello(_))),
+        "the Hello is the handshake, not a packet for the panel"
+    );
+}
+
+/// `--serve`'s collector against this machine: its snapshot lands in the
+/// shared state under the configured host, with a history, and no error.
+#[tokio::test]
+async fn the_serve_collector_fills_the_shared_state_from_a_local_agent() {
+    let live: multitop::server::SharedState = std::sync::Arc::default();
+    multitop::server::spawn_collectors(vec![common::local_server("localhost")], &live, SortBy::Cpu);
+    let landed = tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        loop {
+            if live.read().await.snapshots.contains_key("localhost") {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    })
+    .await;
+    assert!(
+        landed.is_ok(),
+        "no snapshot: {:?}",
+        live.read().await.errors
+    );
+    let w = live.read().await;
+    assert!(w.histories.contains_key("localhost"));
+    assert!(!w.errors.contains_key("localhost"), "{:?}", w.errors);
+}

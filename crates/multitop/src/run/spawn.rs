@@ -338,3 +338,98 @@ mod replace_agent_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod handshake_tests {
+    use super::{handshake_verdict, replacement_line, Handshake};
+    use crate::config::Server;
+    use multitop_agent::proto::{Hello, Payload};
+    use multitop_agent::render::Snapshot;
+
+    const HERE: &str = env!("CARGO_PKG_VERSION");
+
+    fn hello(version: &str) -> Payload {
+        Payload::Hello(Hello::new(version.to_string()))
+    }
+
+    fn monitor(version: &str) -> Payload {
+        Payload::Monitor(Snapshot {
+            agent_version: version.to_string(),
+            ..Default::default()
+        })
+    }
+
+    /// A verdict as (its name, End's mismatch flag, End's line), for comparing.
+    fn read(h: &Handshake) -> (&'static str, Option<bool>, String) {
+        match h {
+            Handshake::Proceed => ("proceed", None, String::new()),
+            Handshake::Skip => ("skip", None, String::new()),
+            Handshake::End { line, mismatch } => ("end", Some(*mismatch), line.clone()),
+        }
+    }
+
+    /// Run `payloads` through one session's handshake.
+    fn session(payloads: &[Payload]) -> Vec<(&'static str, Option<bool>, String)> {
+        let (mut hello_seen, mut checked) = (false, false);
+        payloads
+            .iter()
+            .map(|p| read(&handshake_verdict(p, "web", &mut hello_seen, &mut checked)))
+            .collect()
+    }
+
+    /// A current Hello is skipped, the packets after it delivered; a second
+    /// Hello is a protocol violation, and not a reason to replace the agent.
+    #[test]
+    fn a_current_hello_passes_once_and_a_second_one_ends_the_session() {
+        let v = session(&[hello(HERE), monitor("0.0.1"), hello(HERE)]);
+        assert_eq!(v[0].0, "skip");
+        assert_eq!(v[1].0, "proceed", "the Hello already decided the version");
+        assert_eq!(v[2].0, "end");
+        assert_eq!(v[2].1, Some(false));
+        assert!(v[2].2.contains("duplicate Hello"), "{}", v[2].2);
+    }
+
+    /// An invalid Hello and an older agent's Hello both end the session with
+    /// the agent to be replaced, each saying why.
+    #[test]
+    fn an_invalid_or_older_hello_ends_the_session_for_replacement() {
+        let mut invalid = Hello::new(HERE.to_string());
+        invalid.proto_version = 0;
+        let v = session(&[Payload::Hello(invalid)]);
+        assert_eq!((v[0].0, v[0].1), ("end", Some(true)));
+        assert!(v[0].2.contains("invalid Hello from web"), "{}", v[0].2);
+        let v = session(&[hello("0.0.1")]);
+        assert_eq!((v[0].0, v[0].1), ("end", Some(true)));
+        assert!(v[0].2.contains("agent version mismatch"), "{}", v[0].2);
+    }
+
+    /// With no Hello, the first snapshot's version decides: another version
+    /// ends the session for replacement, this build's or none proceeds, and
+    /// only the first is checked.
+    #[test]
+    fn without_a_hello_the_first_snapshot_decides() {
+        let v = session(&[monitor("0.0.1")]);
+        assert_eq!((v[0].0, v[0].1), ("end", Some(true)));
+        assert!(v[0].2.contains("remote 0.0.1 vs local"), "{}", v[0].2);
+        let v = session(&[monitor(HERE), monitor("0.0.1")]);
+        assert_eq!((v[0].0, v[1].0), ("proceed", "proceed"));
+        let v = session(&[monitor("")]);
+        assert_eq!(v[0].0, "proceed");
+    }
+
+    /// A local panel's mismatch is never "replaced": the line says why it
+    /// cannot be, whichever of the two reasons applies to this build.
+    #[tokio::test]
+    async fn a_local_mismatch_says_why_it_is_not_replaced() {
+        let local = Server {
+            host: "localhost".to_string(),
+            port: 0,
+            ..Server::default()
+        };
+        let line = replacement_line(&local).await;
+        assert!(
+            line.contains("embedded agent stale") || line.contains("cannot be replaced over SSH"),
+            "{line}"
+        );
+    }
+}

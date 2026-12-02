@@ -329,6 +329,93 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
+/// One collector session's reading of the agent's packets: whether a Hello
+/// came, whether the agent must be replaced, and whether a snapshot landed.
+#[derive(Default)]
+struct Collector {
+    hello_seen: bool,
+    mismatched: bool,
+    delivered: bool,
+}
+
+impl Collector {
+    /// Take one packet into `live`. Returns whether the session should stop
+    /// reading: a second Hello, or an agent this build must replace.
+    async fn take(&mut self, payload: Payload, live: &SharedState, host_key: &str) -> bool {
+        let local_version = env!("CARGO_PKG_VERSION");
+        if let Payload::Hello(hello) = &payload {
+            if self.hello_seen {
+                return true;
+            }
+            self.hello_seen = true;
+            if !hello.is_valid() || hello.needs_replacement(local_version) {
+                self.mismatched = true;
+                return true;
+            }
+            return false;
+        }
+        let Payload::Monitor(snap) = payload else {
+            return false;
+        };
+        // Old agents without Hello: the snapshot's version is the only signal.
+        // With a Hello, the Hello already decided.
+        if !self.hello_seen && !snap.agent_version.is_empty() && snap.agent_version != local_version
+        {
+            let dummy_hello = multitop_agent::proto::Hello {
+                agent_version: snap.agent_version.clone(),
+                proto_version: multitop_agent::proto::PROTO_VERSION,
+                min_proto_version: multitop_agent::proto::PROTO_MIN_VERSION,
+            };
+            if dummy_hello.needs_replacement(local_version) {
+                self.mismatched = true;
+                return true;
+            }
+        }
+        let mut w = live.write().await;
+        w.snapshots.insert(host_key.to_string(), snap.clone());
+        // Also insert under snap.host for substring matching
+        w.snapshots.insert(snap.host.clone(), snap.clone());
+        w.histories
+            .entry(host_key.to_string())
+            .or_default()
+            .record(&snap);
+        let hist_cloned = w.histories.get(host_key).cloned().unwrap_or_default();
+        w.histories.insert(snap.host.clone(), hist_cloned);
+        w.errors.remove(host_key);
+        self.delivered = true;
+        false
+    }
+
+    /// Close the session: name the error a session that delivered nothing
+    /// leaves behind, and say how it went for the reconnect wait.
+    async fn finish(
+        self,
+        errbuf: &[String],
+        live: &SharedState,
+        host_key: &str,
+    ) -> crate::run::SessionOutcome {
+        if self.mismatched {
+            live.write().await.errors.insert(
+                host_key.to_string(),
+                "agent version mismatch \u{2014} rebuild with ./build.sh".into(),
+            );
+            crate::run::SessionOutcome::NoData
+        } else if self.delivered {
+            crate::run::SessionOutcome::Delivered
+        } else {
+            let detail = errbuf
+                .last()
+                .cloned()
+                .unwrap_or_else(|| "Connection closed".into());
+            live.write()
+                .await
+                .errors
+                .insert(host_key.to_string(), detail);
+            crate::run::SessionOutcome::NoData
+        }
+    }
+}
+
 /// Spawn one monitor task per server that updates `live` exactly like the TUI's
 /// `spawn_monitor` but without any `ratatui` rendering. Reuses `ssh::spawn_agent`
 /// + `stream::connect` + `Payload::Hello` validation + `History::record`.
@@ -346,75 +433,13 @@ pub fn spawn_collectors(servers: Vec<Server>, live: &SharedState, sort: multitop
                 let outcome = match connect(&server, Mode::Monitor, sort, notify).await {
                     Ok(mut stream) => {
                         let mut errbuf = Vec::new();
-                        let mut delivered = false;
-                        let mut hello_seen = false;
-                        let local_version = env!("CARGO_PKG_VERSION");
-                        let mut mismatched = false;
+                        let mut session = Collector::default();
                         while let Ok(Some(payload)) = next_packet(&mut stream, &mut errbuf).await {
-                            if let Payload::Hello(hello) = &payload {
-                                if hello_seen {
-                                    break;
-                                }
-                                hello_seen = true;
-                                if !hello.is_valid() || hello.needs_replacement(local_version) {
-                                    mismatched = true;
-                                    break;
-                                }
-                                continue;
-                            }
-                            if let Payload::Monitor(snap) = payload {
-                                // Validate snapshot version fallback (old agents without Hello)
-                                if !hello_seen
-                                    && !snap.agent_version.is_empty()
-                                    && snap.agent_version != local_version
-                                {
-                                    // Only treat as mismatch if Hello was missing; otherwise Hello already decided.
-                                    // Old agents: snap version is the only signal.
-                                    let dummy_hello = multitop_agent::proto::Hello {
-                                        agent_version: snap.agent_version.clone(),
-                                        proto_version: multitop_agent::proto::PROTO_VERSION,
-                                        min_proto_version: multitop_agent::proto::PROTO_MIN_VERSION,
-                                    };
-                                    if dummy_hello.needs_replacement(local_version) {
-                                        mismatched = true;
-                                        break;
-                                    }
-                                }
-                                {
-                                    let mut w = live.write().await;
-                                    w.snapshots.insert(host_key.clone(), snap.clone());
-                                    // Also insert under snap.host for substring matching
-                                    w.snapshots.insert(snap.host.clone(), snap.clone());
-                                    {
-                                        let hist = w.histories.entry(host_key.clone()).or_default();
-                                        hist.record(&snap);
-                                    }
-                                    let hist_cloned =
-                                        w.histories.get(&host_key).cloned().unwrap_or_default();
-                                    w.histories.insert(snap.host.clone(), hist_cloned);
-                                    w.errors.remove(&host_key);
-                                }
-                                delivered = true;
+                            if session.take(payload, &live, &host_key).await {
+                                break;
                             }
                         }
-                        if mismatched {
-                            let mut w = live.write().await;
-                            w.errors.insert(
-                                host_key.clone(),
-                                "agent version mismatch — rebuild with ./build.sh".into(),
-                            );
-                            crate::run::SessionOutcome::NoData
-                        } else if delivered {
-                            crate::run::SessionOutcome::Delivered
-                        } else {
-                            let mut w = live.write().await;
-                            let detail = errbuf
-                                .last()
-                                .cloned()
-                                .unwrap_or_else(|| "Connection closed".into());
-                            w.errors.insert(host_key.clone(), detail);
-                            crate::run::SessionOutcome::NoData
-                        }
+                        session.finish(&errbuf, &live, &host_key).await
                     }
                     Err(e) => {
                         let mut w = live.write().await;

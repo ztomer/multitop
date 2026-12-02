@@ -1,12 +1,11 @@
 {
   "crate_floors": {
     "multitop": {
-      "floor": 91.3,
+      "floor": 93.1,
       "measured": [
-        91.34,
-        91.34
+        93.25
       ],
-      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up (89.11 -> 91.34, 12184/13339 at the COVUP.MONITOR tip). `measured` is two runs of one tree in the gate's environment; the floor is the lowest rounded down. MON.COVEXCLUDESTALE (2026-12-01) anchored tools/coverage_check.sh's excludes to the files their reasons name: unanchored `spawn\\.rs` and `ssh\\.rs` had also hidden tasks/spawn.rs, run/spawn.rs and config/ssh.rs, 466 coverable lines no floor judged. Bare runs without .gatesrc read 20 lines higher (MULTITOP_MOCK_KEYCHAIN, MON.COVMEASURED); tools/coverage_check.sh sources it itself"
+      "reason": "honest count (GOH.SPANFORGIVE, owner 2026-11-18 ratchet), was 95; COVUP.MONITOR tests it back up (89.11 -> 91.34 -> 93.25, 12523/13430 at the second COVUP.MONITOR lane's first commit). `measured` is the runs of one tree in the gate's environment; the floor is the lowest rounded down, less a run's spread (about 0.1). MON.COVEXCLUDESTALE (2026-12-01) anchored tools/coverage_check.sh's excludes to the files their reasons name: unanchored `spawn\\.rs` and `ssh\\.rs` had also hidden tasks/spawn.rs, run/spawn.rs and config/ssh.rs, 466 coverable lines no floor judged. Bare runs without .gatesrc read 20 lines higher (MULTITOP_MOCK_KEYCHAIN, MON.COVMEASURED); tools/coverage_check.sh sources it itself"
     }
   }
 }

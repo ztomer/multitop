@@ -231,3 +231,18 @@ fn the_frame_pass_exits_by_whether_it_could_draw() {
         ExitCode::FAILURE
     );
 }
+
+/// `--ops-poll` exits by whether every host was read: none configured is a
+/// pass with nothing to miss, and a host with no `mcp_host` command is a host
+/// the pass could not reach (refused before any ssh is opened).
+#[test]
+fn the_poll_pass_fails_a_host_it_cannot_reach() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let config_path = dir.path().join("config.toml");
+    assert_eq!(ops_poll_pass(&[], &config_path), ExitCode::SUCCESS);
+    let no_mcp = config::Server {
+        mcp: None,
+        ..server()
+    };
+    assert_eq!(ops_poll_pass(&[no_mcp], &config_path), ExitCode::FAILURE);
+}

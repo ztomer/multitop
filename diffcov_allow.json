@@ -9,6 +9,16 @@
       "file": "crates/multitop/src/tasks/process_runner.rs",
       "text": "}",
       "reason": "the closing brace of RealProcessRunner::start, reached only after its real arm, which every test build refuses by design (MON.TESTREALKILL); see the spawn_action entry"
+    },
+    {
+      "file": "crates/multitop/src/server.rs",
+      "text": "break;",
+      "reason": "spawn_collectors' read loop stopping on Collector::take's verdict (COVUP.MONITOR): a live local agent is this build's and speaks one Hello, so the stop is never asked for in the suite; take's stop verdicts (second Hello, older agent) are tested directly in server_tests"
+    },
+    {
+      "file": "crates/multitop/src/server.rs",
+      "text": "session.finish(&errbuf, &live, &host_key).await",
+      "reason": "reached when a collector's agent stream ends; the local agent the suite runs streams until its session is dropped, so the end never comes inside a test. Collector::finish's three outcomes are tested directly in server_tests"
     }
   ]
 }

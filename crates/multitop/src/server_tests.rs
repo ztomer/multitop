@@ -289,3 +289,106 @@ async fn a_refusal_echoes_nothing_the_caller_sent() {
         }
     }
 }
+
+// ---------------------------------------------------------------- collector
+
+fn live() -> SharedState {
+    Arc::new(RwLock::new(LiveState::default()))
+}
+
+fn snap(host: &str, version: &str) -> Payload {
+    Payload::Monitor(Snapshot {
+        host: host.to_string(),
+        agent_version: version.to_string(),
+        ..Default::default()
+    })
+}
+
+fn hello(version: &str) -> Payload {
+    Payload::Hello(multitop_agent::proto::Hello::new(version.to_string()))
+}
+
+const HERE: &str = env!("CARGO_PKG_VERSION");
+
+/// A current agent's snapshot lands under the configured host and the name the
+/// agent reports, with a history for each, and clears the host's old error.
+#[tokio::test]
+async fn a_current_agents_snapshot_lands_under_both_names() {
+    let live = live();
+    live.write()
+        .await
+        .errors
+        .insert("web".into(), "old error".into());
+    let mut c = Collector::default();
+    assert!(!c.take(hello(HERE), &live, "web").await);
+    assert!(
+        !c.take(
+            Payload::Docker {
+                host: "web".into(),
+                rows: Vec::new()
+            },
+            &live,
+            "web"
+        )
+        .await,
+        "a payload the collector does not keep is skipped"
+    );
+    assert!(!c.take(snap("web-01.lan", HERE), &live, "web").await);
+    assert_eq!(
+        c.finish(&[], &live, "web").await,
+        crate::run::SessionOutcome::Delivered
+    );
+    let w = live.read().await;
+    assert!(w.snapshots.contains_key("web") && w.snapshots.contains_key("web-01.lan"));
+    assert!(w.histories.contains_key("web") && w.histories.contains_key("web-01.lan"));
+    assert!(w.errors.is_empty(), "{:?}", w.errors);
+}
+
+/// A second Hello ends the session; nothing delivered, the last thing the
+/// stream said is the host's error.
+#[tokio::test]
+async fn a_second_hello_ends_the_session_and_the_last_word_is_the_error() {
+    let live = live();
+    let mut c = Collector::default();
+    assert!(!c.take(hello(HERE), &live, "web").await);
+    assert!(c.take(hello(HERE), &live, "web").await);
+    assert_eq!(
+        c.finish(&["first".into(), "ssh: refused".into()], &live, "web")
+            .await,
+        crate::run::SessionOutcome::NoData
+    );
+    assert_eq!(live.read().await.errors["web"], "ssh: refused");
+    let c = Collector::default();
+    c.finish(&[], &live, "db").await;
+    assert_eq!(live.read().await.errors["db"], "Connection closed");
+}
+
+/// An older agent is refused by its Hello, or by its snapshot when it sends
+/// no Hello; a newer one without a Hello is never downgraded.
+#[tokio::test]
+async fn an_older_agent_is_a_mismatch_with_or_without_a_hello() {
+    for first in [hello("0.0.1"), snap("web", "0.0.1")] {
+        let live = live();
+        let mut c = Collector::default();
+        assert!(c.take(first, &live, "web").await, "an old agent stops");
+        assert_eq!(
+            c.finish(&[], &live, "web").await,
+            crate::run::SessionOutcome::NoData
+        );
+        let w = live.read().await;
+        assert!(w.errors["web"].contains("agent version mismatch"));
+        assert!(
+            w.snapshots.is_empty(),
+            "expected no snapshot: {:?}",
+            w.snapshots.keys()
+        );
+    }
+    let live = live();
+    let mut c = Collector::default();
+    assert!(!c.take(snap("web", "999.0.0"), &live, "web").await);
+    assert!(!c.take(snap("web", ""), &live, "web").await);
+    assert_eq!(
+        c.finish(&[], &live, "web").await,
+        crate::run::SessionOutcome::Delivered
+    );
+}
