@@ -101,13 +101,13 @@ pub(super) fn palette_view(input: &str, app: &mut App, dims: (u16, u16)) -> Opti
 mod tests {
     use super::*;
 
-    /// A vault that is unlocking is named as such, never answered with the
-    /// upgrade confirmation (MON.VAULTUNLOCKOPEN). A unit test because
-    /// `handle_key` swallows every key while an unlock is in flight, so no
-    /// key sequence reaches the palette in this state: the word is still
-    /// answered for whoever calls it with the state set.
-    #[tokio::test]
-    async fn vault_unlock_while_unlocking_notes_it_and_opens_no_modal() {
+    /// Run `vault unlock` on an app holding a vault in `state`, and return
+    /// whether the upgrade modal opened and the notes the panel got. A unit
+    /// test because `handle_key` swallows every key while an unlock is in
+    /// flight or a vault is being created, so no key sequence reaches the
+    /// palette in those states: the word is still answered for whoever
+    /// calls it with the state set.
+    async fn unlock_word_in(state: VaultState) -> (bool, Vec<String>) {
         let _g = crate::password_store::lock_for_test_async().await;
         crate::password_store::enable_mock_store();
         crate::password_store::clear_mock_store();
@@ -119,20 +119,49 @@ mod tests {
         app.vault = Some(std::sync::Arc::new(multitop_vault::Vault::new(
             crate::vault::config_for(dir.path().join("vault.bin")),
         )));
-        app.set_vault_unlocking();
+        app.vault_state = state;
         let (tx, _rx) = tokio::sync::mpsc::channel(4);
         let mut tasks = Tasks::new(1);
 
         execute_palette_command("vault unlock", &mut app, (80, 24), &tx, &mut tasks);
 
+        (app.show_upgrade_modal(), app.panels[0].notes.clone())
+    }
+
+    /// A vault that is unlocking is named as such, never answered with the
+    /// upgrade confirmation (MON.VAULTUNLOCKOPEN).
+    #[tokio::test]
+    async fn vault_unlock_while_unlocking_notes_it_and_opens_no_modal() {
+        let (modal, notes) = unlock_word_in(VaultState::Unlocking {
+            awaiting_biometric: false,
+        })
+        .await;
         assert!(
-            !app.show_upgrade_modal(),
+            !modal,
             "vault unlock on an unlocking vault opened the upgrade modal"
         );
         assert!(
-            app.panels[0].notes.iter().any(|n| n.contains("unlocking")),
-            "no unlocking status: {:?}",
-            app.panels[0].notes
+            notes.iter().any(|n| n == "Vault is unlocking."),
+            "no unlocking status: {notes:?}"
+        );
+    }
+
+    /// A vault whose master password is being chosen is named as being set
+    /// up, never answered with the upgrade confirmation.
+    #[tokio::test]
+    async fn vault_unlock_while_being_set_up_notes_it_and_opens_no_modal() {
+        let (modal, notes) = unlock_word_in(VaultState::Creating {
+            error: None,
+            in_flight: false,
+        })
+        .await;
+        assert!(
+            !modal,
+            "vault unlock on a vault being set up opened the upgrade modal"
+        );
+        assert!(
+            notes.iter().any(|n| n == "Vault is being set up."),
+            "no being-set-up status: {notes:?}"
         );
     }
 }
