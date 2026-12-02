@@ -414,3 +414,23 @@ fn sha256_matches_the_digest_stored_anchors_were_written_with() {
          different account and rollback detection is off rather than broken"
     );
 }
+
+// macOS's available-memory reading, over a fake sysctl.
+#[test]
+fn available_memory_is_free_pages_else_half_of_ram() {
+    use super::params::available_kib_from;
+    let all = |name: &str| match name {
+        "vm.page_free_count" => Some(1000),
+        "hw.pagesize" => Some(16384),
+        "hw.memsize" => Some(64 << 30),
+        _ => None,
+    };
+    assert_eq!(available_kib_from(all), Some(16_000));
+    let no_free = |name: &str| (name != "vm.page_free_count").then(|| all(name)).flatten();
+    assert_eq!(
+        available_kib_from(no_free),
+        Some(32 << 20),
+        "half of 64 GiB, in KiB"
+    );
+    assert_eq!(available_kib_from(|_| None), None);
+}

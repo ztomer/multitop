@@ -119,22 +119,39 @@ mod tests {
 
     use super::*;
 
+    // The failure paths, driven by ranges the kernel refuses. Page 1 is never
+    // mapped in a user process (macOS reserves the first 4 GiB as
+    // __PAGEZERO, Linux refuses below vm.mmap_min_addr), and a range that
+    // wraps the address space is invalid on both.
+    const UNMAPPED: usize = 4096;
+
+    #[test]
+    fn locking_an_unmapped_range_is_best_effort() {
+        let err = mlock_memory(std::ptr::without_provenance(UNMAPPED), 4096);
+        assert!(err.is_ok(), "ENOMEM is best effort, not an error: {err:?}");
+    }
+
+    #[test]
+    fn locking_a_wrapping_range_is_an_error() {
+        let err = mlock_memory(std::ptr::without_provenance(usize::MAX - 4095), 8192)
+            .expect_err("a range wrapping the address space is invalid");
+        assert_eq!(err.raw_os_error(), Some(libc::EINVAL), "{err}");
+    }
+
+    #[test]
+    fn unlocking_a_wrapping_range_is_an_error() {
+        let err = munlock_memory(std::ptr::without_provenance(usize::MAX - 4095), 8192)
+            .expect_err("munlock has no best-effort path");
+        assert_eq!(err.raw_os_error(), Some(libc::EINVAL), "{err}");
+    }
+
+    // A small, mapped range. ENOMEM and EPERM -- an unprivileged process over
+    // its RLIMIT_MEMLOCK -- are the best-effort outcomes `mlock_memory` turns
+    // into Ok, so any Err here is a real failure.
     #[test]
     fn test_mlock_memory_valid() {
         let data = [1u8; 1024];
-        let result = mlock_memory(data.as_ptr(), data.len());
-        // On macOS, mlock may fail with EPERM for non-privileged processes
-        // but we test that the function doesn't panic
-        match result {
-            Ok(()) => (),
-            Err(e) => {
-                // EPERM or ENOMEM are expected on macOS without root
-                assert!(
-                    e.raw_os_error() == Some(libc::EPERM) || e.raw_os_error() == Some(libc::ENOMEM),
-                    "unexpected error: {e}"
-                );
-            }
-        }
+        mlock_memory(data.as_ptr(), data.len()).expect("a mapped range locks or degrades to Ok");
     }
 
     #[test]
@@ -142,40 +159,24 @@ mod tests {
         let data = [1u8; 1024];
         // First try to lock
         let _ = mlock_memory(data.as_ptr(), data.len());
-        // Then unlock
+        // Then unlock: EINVAL or EPERM are allowed if the lock did not take.
         let result = munlock_memory(data.as_ptr(), data.len());
-        // Should not panic regardless of platform
-        match result {
-            Ok(()) => (),
-            Err(e) => {
-                // May fail if mlock didn't succeed
-                assert!(
-                    e.raw_os_error() == Some(libc::EINVAL) || e.raw_os_error() == Some(libc::EPERM),
-                    "unexpected error: {e}"
-                );
-            }
-        }
+        assert!(
+            matches!(
+                result.as_ref().map_err(std::io::Error::raw_os_error),
+                Ok(()) | Err(Some(libc::EINVAL | libc::EPERM))
+            ),
+            "unexpected munlock result: {result:?}"
+        );
     }
 
     #[test]
     fn test_locked_memory_new() {
         let data = [2u8; 2048];
-        let locked = LockedMemory::new(&data);
-        // Should not panic
-        match locked {
-            Ok(m) => {
-                assert_eq!(m.len(), 2048);
-                multitop_testassert::assert_not_empty!(m);
-                assert_eq!(m.as_ptr() as usize, m.data.as_ptr() as usize);
-            }
-            Err(e) => {
-                // Expected on macOS without root
-                assert!(
-                    e.raw_os_error() == Some(libc::EPERM) || e.raw_os_error() == Some(libc::ENOMEM),
-                    "unexpected error: {e}"
-                );
-            }
-        }
+        let m = LockedMemory::new(&data).expect("ENOMEM/EPERM degrade to Ok inside mlock_memory");
+        assert_eq!(m.len(), 2048);
+        multitop_testassert::assert_not_empty!(m);
+        assert_eq!(m.as_ptr() as usize, m.data.as_ptr() as usize);
     }
 
     #[test]

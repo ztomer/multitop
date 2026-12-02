@@ -393,3 +393,50 @@ async fn test_vault_concurrent_access() {
     let unlocked = vault.unlock_with_password("password").unwrap();
     assert_eq!(unlocked.hosts().len(), 5);
 }
+
+// `decrypt_and_load` past a correct key: what decrypts must still parse as
+// vault contents and carry the header's canary, or the vault is refused.
+fn reencrypted(plaintext: &[u8]) -> (Vault, crate::crypto::VaultKey, crate::VaultFile, TempDir) {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("test_vault.bin");
+    let vault = Vault::new(fast_vault_config(path.clone()));
+    vault.initialize("pw-canary").unwrap();
+    let mut file = crate::read_vault_file(&path).unwrap();
+    let wrapper = file
+        .header
+        .get_wrapper(crate::crypto::WrapperType::Argon2id)
+        .unwrap();
+    let unwrap = || {
+        crate::crypto::unwrap_argon2id(
+            &wrapper.data,
+            "pw-canary",
+            &file.header.salt,
+            &file.header.argon2_params,
+        )
+        .unwrap()
+    };
+    let (key, sealing_key) = (unwrap(), unwrap());
+    let (ciphertext, nonce) = crate::crypto::encrypt_vault(&sealing_key, plaintext).unwrap();
+    file.header.nonce = nonce;
+    file.ciphertext = ciphertext;
+    (vault, key, file, dir)
+}
+
+#[test]
+fn contents_that_do_not_parse_are_a_serialization_error() {
+    let (vault, key, file, _dir) = reencrypted(b"not json");
+    let err = vault.decrypt_and_load(key, &file).err().unwrap();
+    assert!(matches!(err, VaultError::Serialization(_)), "{err:?}");
+}
+
+#[test]
+fn contents_with_another_canary_are_refused_as_corrupted() {
+    let mut contents = crate::VaultContents::default();
+    contents.set_canary("not-the-header-canary".into());
+    let (vault, key, file, _dir) = reencrypted(&serde_json::to_vec(&contents).unwrap());
+    let err = vault.decrypt_and_load(key, &file).err().unwrap();
+    assert!(
+        matches!(&err, VaultError::Corrupted(m) if m.contains("canary")),
+        "{err:?}"
+    );
+}

@@ -20,10 +20,26 @@ fn account(vault_path: &Path) -> String {
 /// for a single-user tool. It does mean rollback protection degrades silently
 /// if the keychain is persistently unwritable.
 pub fn store_counter(vault_path: &Path, counter: u32, created_ts: u64, use_keychain: bool) {
-    if !use_keychain {
-        return;
+    store_counter_if(
+        &KeychainAnchor::ROLLBACK,
+        use_keychain,
+        vault_path,
+        counter,
+        created_ts,
+    );
+}
+
+/// `store_counter` over `store`: written only when the keychain is allowed.
+fn store_counter_if(
+    store: &dyn AnchorStore,
+    use_keychain: bool,
+    vault_path: &Path,
+    counter: u32,
+    created_ts: u64,
+) {
+    if use_keychain {
+        store_counter_in(store, vault_path, counter, created_ts);
     }
-    store_counter_in(&KeychainAnchor::ROLLBACK, vault_path, counter, created_ts);
 }
 
 /// What reading the anchor produced.
@@ -112,12 +128,29 @@ pub fn check_counter(
     created_ts: u64,
     use_keychain: bool,
 ) -> Result<(), crate::VaultError> {
+    check_counter_if(
+        &KeychainAnchor::ROLLBACK,
+        use_keychain,
+        vault_path,
+        counter,
+        created_ts,
+    )
+}
+
+/// `check_counter` over `store`: consulted only when the keychain is allowed.
+fn check_counter_if(
+    store: &dyn AnchorStore,
+    use_keychain: bool,
+    vault_path: &Path,
+    counter: u32,
+    created_ts: u64,
+) -> Result<(), crate::VaultError> {
     // The caller decides, and the same value drives `store_counter`, so the
     // read and the write cannot disagree.
     if !use_keychain {
         return Ok(());
     }
-    check_counter_in(&KeychainAnchor::ROLLBACK, vault_path, counter, created_ts)
+    check_counter_in(store, vault_path, counter, created_ts)
 }
 
 /// Verify the counter against an arbitrary anchor store.
@@ -337,5 +370,23 @@ mod tests {
         let msg = err.to_string();
         assert!(msg.contains("10"));
         assert!(msg.contains('5'));
+    }
+
+    #[test]
+    fn the_keychain_policy_gates_both_the_write_and_the_check() {
+        let (_dir, path) = vault_file();
+        let store = MemoryAnchor::new();
+
+        store_counter_if(&store, false, &path, 5, 100);
+        assert_eq!(store.read(&account(&path)), AnchorRead::Absent);
+        store_counter_if(&store, true, &path, 5, 100);
+        assert_eq!(
+            store.read(&account(&path)),
+            AnchorRead::Value("5:100".into())
+        );
+
+        // A regressed vault passes only where the anchor may not be read.
+        assert!(check_counter_if(&store, false, &path, 4, 100).is_ok());
+        assert!(check_counter_if(&store, true, &path, 4, 100).is_err());
     }
 }

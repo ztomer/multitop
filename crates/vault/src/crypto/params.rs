@@ -186,35 +186,27 @@ fn get_available_memory_kib() -> Option<u64> {
     }
     #[cfg(target_os = "macos")]
     {
-        use std::process::Command;
-        // Use vm_page_free_count to get actual available pages instead of total RAM
-        let free_pages = Command::new("sysctl")
-            .args(["-n", "vm.page_free_count"])
-            .output()
-            .ok()
-            .and_then(|o| String::from_utf8(o.stdout).ok())
-            .and_then(|s| s.trim().parse::<u64>().ok());
-
-        let page_size = Command::new("sysctl")
-            .args(["-n", "hw.pagesize"])
-            .output()
-            .ok()
-            .and_then(|o| String::from_utf8(o.stdout).ok())
-            .and_then(|s| s.trim().parse::<u64>().ok());
-
-        if let (Some(pages), Some(psize)) = (free_pages, page_size) {
-            Some(pages * psize / 1024)
-        } else {
-            // Fallback: use half of total RAM as conservative estimate
-            let total = Command::new("sysctl")
-                .args(["-n", "hw.memsize"])
+        available_kib_from(|name| {
+            std::process::Command::new("sysctl")
+                .args(["-n", name])
                 .output()
                 .ok()
                 .and_then(|o| String::from_utf8(o.stdout).ok())
-                .and_then(|s| s.trim().parse::<u64>().ok())?;
-            Some(total / 1024 / 2)
-        }
+                .and_then(|s| s.trim().parse::<u64>().ok())
+        })
     }
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     None
+}
+
+/// macOS's available memory in KiB from its sysctls: the free pages times the
+/// page size (`vm.page_free_count`, not total RAM), else half of
+/// `hw.memsize` as a conservative estimate.
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn available_kib_from(sysctl: impl Fn(&str) -> Option<u64>) -> Option<u64> {
+    if let (Some(pages), Some(psize)) = (sysctl("vm.page_free_count"), sysctl("hw.pagesize")) {
+        Some(pages * psize / 1024)
+    } else {
+        Some(sysctl("hw.memsize")? / 1024 / 2)
+    }
 }
