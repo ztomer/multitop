@@ -275,3 +275,54 @@ fn host_info_ignores_empty_ip() {
 fn hostname_is_non_empty() {
     multitop_testassert::assert_not_empty!(hostname());
 }
+
+#[test]
+fn pid_stat_rejects_close_paren_before_open() {
+    // `rfind(')')` lands before `find('(')`: no name can be cut from that.
+    assert!(parse_pid_stat("12 x) (y S 0 0").is_none());
+}
+
+#[test]
+fn pid_of_reads_only_process_directories() {
+    assert_eq!(pid_of(b"1"), Some(1));
+    assert_eq!(pid_of(b"4294967295"), Some(u32::MAX));
+    assert_eq!(pid_of(b"4294967296"), None, "past u32 is no pid");
+    assert_eq!(pid_of(b"self"), None);
+    assert_eq!(pid_of(b""), None);
+    assert_eq!(pid_of(b"12ab"), None, "a digit first is not enough");
+    assert_eq!(pid_of(b"1\xff"), None, "not UTF-8");
+}
+
+#[test]
+fn proc_paths_spell_every_pid() {
+    let mut out = [0u8; multitop_agent::consts::PROC_PATH_BUF];
+    assert_eq!(fmt_proc_stat_path(0, &mut out), "/proc/0/stat");
+    assert_eq!(fmt_proc_stat_path(7, &mut out), "/proc/7/stat");
+    assert_eq!(fmt_proc_stat_path(1234, &mut out), "/proc/1234/stat");
+    assert_eq!(fmt_proc_comm_path(1234, &mut out), "/proc/1234/comm");
+    assert_eq!(
+        fmt_proc_comm_path(u32::MAX, &mut out),
+        "/proc/4294967295/comm"
+    );
+    assert_eq!(fmt_proc_path(10, b"/status", &mut out), "/proc/10/status");
+}
+
+#[test]
+fn proc_path_too_long_for_the_buffer_is_empty_not_cut() {
+    let mut out = [0u8; multitop_agent::consts::PROC_PATH_BUF];
+    let room = multitop_agent::consts::PROC_PATH_BUF - "/proc/1".len();
+    let fits = vec![b'x'; room];
+    assert_eq!(
+        fmt_proc_path(1, &fits, &mut out).len(),
+        multitop_agent::consts::PROC_PATH_BUF
+    );
+    let over = vec![b'x'; room + 1];
+    assert_eq!(fmt_proc_path(1, &over, &mut out), "");
+}
+
+#[test]
+fn read_comm_of_a_missing_process_is_unknown() {
+    // No process holds pid u32::MAX (Linux caps pids at 2^22); on macOS there
+    // is no /proc at all. Either way the read comes back empty.
+    assert_eq!(read_comm(u32::MAX), "unknown");
+}

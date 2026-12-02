@@ -30,7 +30,8 @@ pub struct RawProcStat {
 }
 
 /// A `/proc` entry's pid, when the entry is a process directory.
-fn pid_of(name: &[u8]) -> Option<u32> {
+#[must_use]
+pub fn pid_of(name: &[u8]) -> Option<u32> {
     if !name.first().is_some_and(u8::is_ascii_digit) {
         return None;
     }
@@ -70,52 +71,47 @@ pub fn parse_pid_stat(data: &str) -> Option<RawProcStat> {
     })
 }
 
-/// Format `/proc/<pid>/stat` into a stack byte buffer with ZERO heap allocation.
-pub fn fmt_proc_stat_path(pid: u32, out: &mut [u8; crate::consts::PROC_PATH_BUF]) -> &str {
+/// Format `/proc/<pid><suffix>` into a stack byte buffer with ZERO heap allocation.
+///
+/// `suffix` carries its own leading slash (`b"/stat"`). A path that would not
+/// fit `out` comes back empty rather than cut short, so a caller reads nothing
+/// instead of some other file.
+pub fn fmt_proc_path<'a>(
+    pid: u32,
+    suffix: &[u8],
+    out: &'a mut [u8; crate::consts::PROC_PATH_BUF],
+) -> &'a str {
     let mut b = [0u8; crate::consts::PID_DIGITS_BUF];
     let mut i = b.len();
     let mut n = pid;
-    if n == 0 {
+    loop {
         i -= 1;
-        b[i] = b'0';
-    } else {
-        while n > 0 {
-            i -= 1;
-            b[i] = b'0' + (n % 10) as u8;
-            n /= 10;
+        b[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
         }
     }
+    let digits = &b[i..];
     let prefix = b"/proc/";
-    let suffix = b"/stat";
-    let len = prefix.len() + (b.len() - i) + suffix.len();
+    let len = prefix.len() + digits.len() + suffix.len();
+    if len > out.len() {
+        return "";
+    }
     out[..prefix.len()].copy_from_slice(prefix);
-    out[prefix.len()..prefix.len() + (b.len() - i)].copy_from_slice(&b[i..]);
-    out[prefix.len() + (b.len() - i)..len].copy_from_slice(suffix);
+    out[prefix.len()..prefix.len() + digits.len()].copy_from_slice(digits);
+    out[prefix.len() + digits.len()..len].copy_from_slice(suffix);
     std::str::from_utf8(&out[..len]).unwrap_or("")
+}
+
+/// Format `/proc/<pid>/stat` into a stack byte buffer with ZERO heap allocation.
+pub fn fmt_proc_stat_path(pid: u32, out: &mut [u8; crate::consts::PROC_PATH_BUF]) -> &str {
+    fmt_proc_path(pid, b"/stat", out)
 }
 
 /// Format `/proc/<pid>/comm` into a stack byte buffer with ZERO heap allocation.
 pub fn fmt_proc_comm_path(pid: u32, out: &mut [u8; crate::consts::PROC_PATH_BUF]) -> &str {
-    let mut b = [0u8; crate::consts::PID_DIGITS_BUF];
-    let mut i = b.len();
-    let mut n = pid;
-    if n == 0 {
-        i -= 1;
-        b[i] = b'0';
-    } else {
-        while n > 0 {
-            i -= 1;
-            b[i] = b'0' + (n % 10) as u8;
-            n /= 10;
-        }
-    }
-    let prefix = b"/proc/";
-    let suffix = b"/comm";
-    let len = prefix.len() + (b.len() - i) + suffix.len();
-    out[..prefix.len()].copy_from_slice(prefix);
-    out[prefix.len()..prefix.len() + (b.len() - i)].copy_from_slice(&b[i..]);
-    out[prefix.len() + (b.len() - i)..len].copy_from_slice(suffix);
-    std::str::from_utf8(&out[..len]).unwrap_or("")
+    fmt_proc_path(pid, b"/comm", out)
 }
 
 /// The name `/proc/<pid>/comm` gives, or `unknown` -- inline, no heap.

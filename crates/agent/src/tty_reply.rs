@@ -24,6 +24,17 @@ use std::time::{Duration, Instant};
 /// Stdin must be a terminal in raw mode, or the reply waits for a newline the
 /// terminal never sends.
 pub fn read_reply(timeout: Duration, done: impl Fn(&[u8]) -> bool) -> Option<Vec<u8>> {
+    read_reply_from(libc::STDIN_FILENO, timeout, done)
+}
+
+/// [`read_reply`] on any readable descriptor: stdin in the binary, a pipe in
+/// the tests, which is how the bounded wait, the one-byte reads and each `None`
+/// are exercised without a terminal.
+pub fn read_reply_from(
+    fd: libc::c_int,
+    timeout: Duration,
+    done: impl Fn(&[u8]) -> bool,
+) -> Option<Vec<u8>> {
     let deadline = Instant::now() + timeout;
     let mut collected = Vec::new();
     loop {
@@ -36,13 +47,13 @@ pub fn read_reply(timeout: Duration, done: impl Fn(&[u8]) -> bool) -> Option<Vec
         let ms = i32::try_from(remaining.as_millis())
             .unwrap_or(i32::MAX)
             .max(1);
-        let mut fd = libc::pollfd {
-            fd: libc::STDIN_FILENO,
+        let mut pfd = libc::pollfd {
+            fd,
             events: libc::POLLIN,
             revents: 0,
         };
         // SAFETY: one live `pollfd`, and the count passed is one.
-        let rc = unsafe { libc::poll(&raw mut fd, 1, ms) };
+        let rc = unsafe { libc::poll(&raw mut pfd, 1, ms) };
         if rc < 0 {
             if io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
                 continue;
@@ -54,7 +65,7 @@ pub fn read_reply(timeout: Duration, done: impl Fn(&[u8]) -> bool) -> Option<Vec
         }
         let mut byte = 0u8;
         // SAFETY: `byte` is a live local, valid for the one byte asked for.
-        let n = unsafe { libc::read(libc::STDIN_FILENO, (&raw mut byte).cast(), 1) };
+        let n = unsafe { libc::read(fd, (&raw mut byte).cast(), 1) };
         if n <= 0 {
             return None;
         }

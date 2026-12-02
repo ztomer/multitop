@@ -223,9 +223,14 @@ pub struct Live {
 impl Live {
     #[must_use]
     pub fn new() -> Self {
-        Self {
-            home: std::env::var_os("HOME").map(PathBuf::from),
-        }
+        Self::with_home(std::env::var_os("HOME").map(PathBuf::from))
+    }
+
+    /// The real machine, its launch agents read under `home` rather than
+    /// `$HOME`: how a test hands it a folder of plists it wrote itself.
+    #[must_use]
+    pub fn with_home(home: Option<PathBuf>) -> Self {
+        Self { home }
     }
 }
 
