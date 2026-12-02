@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "file": "crates/multitop/src/tasks/process_runner.rs",
+      "text": "spawn_action(kind, action, tx)",
+      "reason": "RealProcessRunner::start's real arm (MON.TESTREALKILL): every test build (cfg(test) or the test-suite feature the self dev-dependency turns on) panics on the assert above it by design, so no test may reach the line that sends a real kill, journal or renice; no_real_process_action_test pins the refusal"
+    },
+    {
+      "file": "crates/multitop/src/tasks/process_runner.rs",
+      "text": "}",
+      "reason": "the closing brace of RealProcessRunner::start, reached only after its real arm, which every test build refuses by design (MON.TESTREALKILL); see the spawn_action entry"
+    }
+  ]
+}
