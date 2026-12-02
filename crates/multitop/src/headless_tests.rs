@@ -135,3 +135,99 @@ fn a_host_with_no_answer_has_no_frame() {
         .expect_err("a host with no answer has no frame");
     assert!(why.contains("beelink"), "the refusal names the host: {why}");
 }
+
+// ---------------------------------------------------------------- --serve
+
+#[test]
+fn a_serve_address_is_a_port_or_a_socket_address() {
+    let lo = |p: u16| std::net::SocketAddr::from(([127, 0, 0, 1], p));
+    assert_eq!(serve_socket_addr(":8080"), Ok(lo(8080)));
+    assert_eq!(serve_socket_addr("8081"), Ok(lo(8081)));
+    assert_eq!(serve_socket_addr("127.0.0.1:8082"), Ok(lo(8082)));
+    assert_eq!(
+        serve_socket_addr("0.0.0.0:9000"),
+        Ok(std::net::SocketAddr::from(([0, 0, 0, 0], 9000)))
+    );
+    let err = serve_socket_addr("not-an-address").unwrap_err();
+    assert!(
+        err.contains("Invalid --serve address 'not-an-address'"),
+        "{err}"
+    );
+}
+
+#[test]
+fn serve_refuses_an_address_it_cannot_parse() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let config = dir.path().join("config.toml");
+    let code = serve_headless("nowhere:port", None, &config, vec![server()], None);
+    assert_eq!(code, ExitCode::FAILURE);
+    assert!(
+        !dir.path().join("serve.token").exists(),
+        "refused before any file"
+    );
+}
+
+#[test]
+fn serve_refuses_a_token_it_cannot_keep() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let config = dir.path().join("config.toml");
+    // The token's directory is a file: the token cannot be written.
+    let blocker = dir.path().join("blocker");
+    std::fs::write(&blocker, b"").expect("a file");
+    let code = serve_headless(
+        "127.0.0.1:0",
+        Some(blocker.join("serve.token")),
+        &config,
+        vec![server()],
+        None,
+    );
+    assert_eq!(code, ExitCode::FAILURE);
+}
+
+#[test]
+fn serve_refuses_a_broken_push_distributor() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let config = dir.path().join("config.toml");
+    let distributor = crate::push::distributor::default_path(&config);
+    std::fs::write(&distributor, b"this is [not toml").expect("a file");
+    std::fs::set_permissions(
+        &distributor,
+        std::os::unix::fs::PermissionsExt::from_mode(0o600),
+    )
+    .expect("owner-only");
+    let code = serve_headless(
+        "127.0.0.1:0",
+        Some(dir.path().join("serve.token")),
+        &config,
+        vec![server()],
+        None,
+    );
+    assert_eq!(code, ExitCode::FAILURE);
+    assert!(
+        push_hub(&dir.path().join("serve.token"), &config).is_err(),
+        "the hub is what refused"
+    );
+}
+
+#[test]
+fn the_push_hub_starts_with_nothing_installed() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let config = dir.path().join("config.toml");
+    assert!(push_hub(&dir.path().join("serve.token"), &config).is_ok());
+}
+
+// ---------------------------------------------------------------- --ops-frame
+
+#[test]
+fn the_frame_pass_exits_by_whether_it_could_draw() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (config_path, _cache) = cached(dir.path());
+    assert_eq!(
+        ops_frame_pass(&[server()], &config_path, "beelink"),
+        ExitCode::SUCCESS
+    );
+    assert_eq!(
+        ops_frame_pass(&[server()], &config_path, "no-such-host"),
+        ExitCode::FAILURE
+    );
+}
