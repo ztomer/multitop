@@ -166,3 +166,9 @@ GOH_DEAD_PORT_MIN_FILES=303             # read 337 (2026-11-16, GOH.FLOORREQ)
 GOH_LOCALE_PREFIX_MIN_FILES=18          # read 21
 GOH_MOVING_TAGS_MIN_REFS=1              # read 2
 GOH_WORKFLOW_PINS_MIN_REFS=29
+
+# The offscreen capture (goh GOH.CAPTUREDECLARED, MON.CAPTUREDECL): every screen drawn by
+# multitop::ui::draw into ratatui's TestBackend from fixture state, painted to PNGs over a dark and
+# a light terminal -- never a screen grab. The key bar sits on the frame's last row, inside the
+# default content box's bottom tenth, so GOH_CAPTURE_CONTENT stays unset.
+GOH_CAPTURE='tools/capture_ui.sh'

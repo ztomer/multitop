@@ -9,6 +9,16 @@ document for anything before this point.
 
 ## Unreleased
 
+### Added — an offscreen capture of every screen, declared to goh (MON.CAPTUREDECL)
+
+`tools/capture_ui.sh` is the repo's `GOH_CAPTURE`: `render_views` draws every
+screen through `multitop::ui::draw` into ratatui's TestBackend from fixture
+state and, with `MULTITOP_VIEWS_CELLS` set, writes each frame's styled cells;
+`tools/capture_png.py` paints the 120x35 frames as PNGs over a dark and a light
+terminal. No screen grab, no Screen Recording grant, no real host. goh's
+pre-push capture step runs it and judges every PNG non-blank; the filter's
+empty state is the one frame left out, by design and by name.
+
 ### Added — `vault biometric` binds Touch ID or the TPM to an existing vault (MON.NOCALLERFNS)
 
 `Vault::rebind_biometric` was the only way a vault made without a biometric

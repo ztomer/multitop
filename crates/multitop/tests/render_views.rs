@@ -5,6 +5,10 @@
 //! # then read target/views/<cols>x<rows>/<screen>.txt
 //! ```
 //!
+//! With `MULTITOP_VIEWS_CELLS=DIR` it also writes each frame's styled cells to
+//! `DIR/<cols>x<rows>/<screen>.json`: what `tools/capture_png.py` paints into
+//! the PNGs goh's capture step judges (`tools/capture_ui.sh`, MON.CAPTUREDECL).
+//!
 //! # Why this exists
 //!
 //! Reviewing anything visual meant launching the real app against real hosts
@@ -165,6 +169,10 @@ fn hosts(n: usize) -> Vec<Server> {
 
 #[path = "render_views/ops.rs"]
 mod ops_screen;
+
+#[path = "render_views/cells.rs"]
+mod cells;
+use cells::cells;
 
 /// One screen: a name and the state that produces it.
 struct Screen {
@@ -451,10 +459,19 @@ fn every_screen_renders_at_every_size() {
     // product is worse than none, which this harness has already been told once.
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
+    // Only when asked: the capture wants the styled cells, a plain test run
+    // writes nothing more than the text frames.
+    let cells_root = std::env::var_os("MULTITOP_VIEWS_CELLS").map(PathBuf::from);
 
     for &(cols, rows) in SIZES {
         let dir = root.join(format!("{cols}x{rows}"));
         std::fs::create_dir_all(&dir).unwrap();
+        let cells_dir = cells_root
+            .as_ref()
+            .map(|r| r.join(format!("{cols}x{rows}")));
+        if let Some(d) = &cells_dir {
+            std::fs::create_dir_all(d).unwrap();
+        }
         for screen in SCREENS {
             let mut app = (screen.build)((cols, rows));
             let mut term = Terminal::new(TestBackend::new(cols, rows)).unwrap();
@@ -463,6 +480,9 @@ fn every_screen_renders_at_every_size() {
             term.draw(|f| multitop::ui::draw(f, &mut app))
                 .unwrap_or_else(|e| panic!("{} at {cols}x{rows}: {e}", screen.name));
             std::fs::write(dir.join(format!("{}.txt", screen.name)), frame(&term)).unwrap();
+            if let Some(d) = &cells_dir {
+                std::fs::write(d.join(format!("{}.json", screen.name)), cells(&term)).unwrap();
+            }
         }
     }
 
