@@ -303,3 +303,10 @@ fn short_rates_are_seconds_and_long_cadences_hours() {
     assert_eq!(cadence_words(30), "every 30 s");
     assert_eq!(cadence_words(4 * 3_600), "every 4 h");
 }
+
+/// A cadence of days counts its noun: one day is a day, never "1 days".
+#[test]
+fn a_cadence_of_days_counts_its_noun() {
+    assert_eq!(cadence_words(86_400), "every 1 day");
+    assert_eq!(cadence_words(2 * 86_400), "every 2 days");
+}

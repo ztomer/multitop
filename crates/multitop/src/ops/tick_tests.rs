@@ -284,6 +284,11 @@ fn the_age_of_the_reading_is_in_words() {
         tick.line(AT + 3 * 86_400).contains("3 days ago"),
         "three days old"
     );
+    let a_day = tick.line(AT + 86_400);
+    assert!(
+        a_day.contains("1 day ago") && !a_day.contains("1 days"),
+        "a day old counts its noun: {a_day}"
+    );
 }
 
 /// **THE TICK NAMES A HOST THAT PUBLISHED ITS CADENCE.** A host that merely

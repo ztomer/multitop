@@ -160,6 +160,7 @@ pub fn cadence_words(secs: i64) -> String {
     } else if secs < SECS_A_DAY {
         format!("every {} h", secs / SECS_AN_HOUR)
     } else {
-        format!("every {} days", secs / SECS_A_DAY)
+        let days = usize::try_from(secs / SECS_A_DAY).unwrap_or(usize::MAX);
+        format!("every {}", super::render::count(days, "day"))
     }
 }

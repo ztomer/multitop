@@ -9,6 +9,11 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — "every 1 days" and "1 days ago" in the ops tick (MON.CADENCEPLURAL)
+
+A day-long cadence and a reading a day old now count their noun ("every 1 day",
+"1 day ago") through the ops renderer's counted-noun helper.
+
 ### Fixed — the Android gate's end-to-end multitop cannot kill a real process (MON.ANDROIDGATEGUARD)
 
 `tools/android_gate.sh` built the `multitop --serve` its end-to-end test drives

@@ -277,7 +277,8 @@ pub fn tick_for(servers: &[crate::config::Server], cache: &Cache) -> Tick {
     tick_of(&rates)
 }
 
-/// How long ago, in the operator's words: "12 s ago", "7 min ago", "2 h ago".
+/// How long ago, in the operator's words: "12 s ago", "7 min ago", "2 h ago",
+/// "1 day ago".
 fn ago(secs: i64) -> String {
     if secs < rate::SECS_A_MINUTE {
         format!("{secs} s ago")
@@ -286,6 +287,7 @@ fn ago(secs: i64) -> String {
     } else if secs < rate::SECS_A_DAY {
         format!("{} h ago", secs / rate::SECS_AN_HOUR)
     } else {
-        format!("{} days ago", secs / rate::SECS_A_DAY)
+        let days = usize::try_from(secs / rate::SECS_A_DAY).unwrap_or(usize::MAX);
+        format!("{} ago", super::render::count(days, "day"))
     }
 }

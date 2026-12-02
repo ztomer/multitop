@@ -64,7 +64,7 @@ fn clip(text: &str, width: usize) -> String {
 }
 
 /// `n` and `noun`, plural unless there is exactly one.
-fn count(n: usize, noun: &str) -> String {
+pub(super) fn count(n: usize, noun: &str) -> String {
     if n == 1 {
         format!("1 {noun}")
     } else {
