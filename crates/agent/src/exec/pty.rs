@@ -452,3 +452,20 @@ pub fn try_wait(pid: libc::pid_t) -> Option<Outcome> {
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::named;
+    use std::io;
+
+    #[test]
+    fn a_failure_with_no_errno_says_so_and_names_the_call() {
+        let bare = named("openpty", &io::Error::from_raw_os_error(-6));
+        assert_eq!(
+            bare.to_string(),
+            "openpty failed and set no error code (rc -6)"
+        );
+        let real = named("fork", &io::Error::from_raw_os_error(libc::EAGAIN));
+        assert!(real.to_string().starts_with("fork: "), "{real}");
+    }
+}
