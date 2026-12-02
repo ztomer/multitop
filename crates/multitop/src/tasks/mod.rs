@@ -12,7 +12,7 @@ mod verdict;
 
 pub use kill::{spawn_custom, spawn_tail, ProcessAction};
 pub use painted::*;
-pub use process_runner::{forbid_real_process_actions, ProcessRunner, RealProcessRunner};
+pub use process_runner::{ProcessRunner, RealProcessRunner};
 pub use spawn::{spawn_docker, spawn_fetch, spawn_ops};
 pub use upgrade::{spawn_upgradable_check, spawn_upgrade};
 

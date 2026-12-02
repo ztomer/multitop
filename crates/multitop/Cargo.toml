@@ -78,7 +78,18 @@ harness = false
 name = "remote_ssh_bench"
 harness = false
 
+[features]
+# On in every build cargo makes for this package's tests -- unit, integration,
+# and the `multitop` binary they launch -- through the self dev-dependency
+# below, and in no other: resolver 2 never unifies a dev-dependency's features
+# into `cargo build`/`cargo install`. Under it a real kill, journal or renice
+# panics instead of signalling (MON.TESTREALKILL), so no test entry point has
+# to remember a latch.
+test-suite = []
+
 [dev-dependencies]
+# Itself, with `test-suite` on: see that feature.
+multitop = { path = ".", features = ["test-suite"] }
 tempfile = "3.27.0"
 # The agent's loop test needs a clock it can move: `tokio::time::pause`, so
 # the test can prove the agent waits its tick without waiting for it. A

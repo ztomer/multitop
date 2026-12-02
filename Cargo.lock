@@ -1517,6 +1517,7 @@ dependencies = [
  "hyper-util",
  "keyring",
  "libc",
+ "multitop",
  "multitop-agent",
  "multitop-testassert",
  "multitop-vault",

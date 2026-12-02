@@ -10,12 +10,12 @@
 //! a test's is a fake that records what it was asked to do.
 //!
 //! A seam a test can forget is not enough, so the real runner also refuses
-//! outright once the process has said it is a test suite
-//! ([`forbid_real_process_actions`], latched by the suite's local-server
-//! helper, and always on in this crate's own unit tests). A test that reaches
+//! outright in any build made for the tests: `cfg(test)` for the unit tests,
+//! and the `test-suite` feature, which the package's self dev-dependency turns
+//! on for every integration test and the binary they launch, whatever host
+//! they name. A latch set by a shared helper held only for the tests that
+//! called it, and a test with a remote server never did. A test that reaches
 //! the real runner fails on the spot rather than signalling a process.
-
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::sync::mpsc::Sender;
 use tokio::task::JoinHandle;
@@ -38,8 +38,8 @@ pub struct RealProcessRunner;
 impl ProcessRunner for RealProcessRunner {
     /// # Panics
     ///
-    /// In a process that called [`forbid_real_process_actions`], or in this
-    /// crate's unit tests: a test never signals or journals a real process.
+    /// In any build made for the tests (`cfg(test)` or the `test-suite`
+    /// feature): a test never signals or journals a real process.
     fn start(&self, kind: ExecKind, action: ProcessAction, tx: Sender<Msg>) -> JoinHandle<()> {
         assert!(
             !real_actions_forbidden(),
@@ -52,17 +52,6 @@ impl ProcessRunner for RealProcessRunner {
     }
 }
 
-static REAL_ACTIONS_FORBIDDEN: AtomicBool = AtomicBool::new(false);
-
-/// Make every later [`RealProcessRunner::start`] in this process panic.
-///
-/// For a test suite, and only for one: there is no way back, because a suite
-/// that turned the guard off for one test would have turned it off for every
-/// test running beside it.
-pub fn forbid_real_process_actions() {
-    REAL_ACTIONS_FORBIDDEN.store(true, Ordering::SeqCst);
-}
-
 fn real_actions_forbidden() -> bool {
-    cfg!(test) || REAL_ACTIONS_FORBIDDEN.load(Ordering::SeqCst)
+    cfg!(any(test, feature = "test-suite"))
 }
