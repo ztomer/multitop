@@ -5,7 +5,7 @@
 //! `tty_reply` on a pipe: the bounded wait, the byte-at-a-time read that leaves
 //! what follows the reply unread, and every way it gives up.
 
-use multitop_agent::tty_reply::read_reply_from;
+use multitop_agent::tty_reply::{read_reply, read_reply_from};
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
 use std::time::{Duration, Instant};
@@ -89,4 +89,11 @@ fn a_descriptor_that_cannot_be_read_is_none() {
         read_reply_from(tx.as_raw_fd(), Duration::from_millis(200), ends_in_bel),
         None
     );
+}
+
+#[test]
+fn read_reply_with_no_time_left_gives_up_before_touching_stdin() {
+    // The binary's entry point: stdin here is the test runner's, which no
+    // test may read, and a zero bound returns before the first poll.
+    assert_eq!(read_reply(Duration::ZERO, ends_in_bel), None);
 }
