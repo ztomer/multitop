@@ -75,3 +75,29 @@ fn long_markerless_output_is_not_buffered() {
         .collect();
     assert_eq!(text, line);
 }
+
+/// A run that ends mid-line: what the sieve still holds at `finish` is
+/// output, unless it is a whole marker that only lacked its newline.
+#[test]
+fn finish_flushes_what_it_held_as_output_or_as_the_marker_it_is() {
+    use multitop_agent::exec::DONE_SENTINEL;
+
+    let mut s = Sieve::new();
+    assert_eq!(s.finish(), Vec::<Piece>::new(), "nothing held, nothing out");
+
+    let mut s = Sieve::new();
+    // A prefix of a marker is held back, in case the next read completes it.
+    assert_eq!(s.feed(b"__multitop_do"), Vec::<Piece>::new());
+    assert_eq!(s.finish(), vec![Piece::Out(b"__multitop_do".to_vec())]);
+
+    let mut s = Sieve::new();
+    assert_eq!(s.feed(DONE_SENTINEL.as_bytes()), Vec::<Piece>::new());
+    assert_eq!(marks(&s.finish()), vec![MarkerKind::Done]);
+}
+
+#[test]
+fn blank_text_cannot_become_a_marker_and_goes_out_at_once() {
+    let mut s = Sieve::new();
+    assert_eq!(s.feed(b"   "), vec![Piece::Out(b"   ".to_vec())]);
+    assert_eq!(s.finish(), Vec::<Piece>::new());
+}

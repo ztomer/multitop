@@ -73,3 +73,56 @@ fn a_positional_window_past_u16_is_held_at_its_largest() {
     let out = exec(&["host", "70000", "30"], Some(("stty size", 0, 0)));
     assert!(out.contains(&format!("30 {}", u16::MAX)), "{out:?}");
 }
+
+/// Everything the agent printed for raw stdin bytes, with `home` as `$HOME`.
+fn exec_raw(input: &[u8], home: Option<&std::path::Path>) -> String {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_multitop-agent"));
+    cmd.arg("exec")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    if let Some(home) = home {
+        cmd.env("HOME", home);
+    }
+    let mut agent = cmd.spawn().unwrap();
+    agent.stdin.take().unwrap().write_all(input).unwrap();
+    let out = agent.wait_with_output().unwrap();
+    assert!(out.status.success());
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+fn request(command: &str, use_lock: bool) -> Vec<u8> {
+    encode_packet(&Payload::Exec(ExecFrame::Request {
+        command: command.to_string(),
+        password: None,
+        use_lock,
+        cols: 80,
+        rows: 24,
+    }))
+}
+
+#[test]
+fn a_packet_that_is_not_a_request_is_no_request() {
+    let hello = encode_packet(&Payload::Hello(multitop_agent::proto::Hello::new(
+        "0.43.0".into(),
+    )));
+    let out = exec_raw(&hello, None);
+    assert!(out.contains("no readable exec request on stdin"), "{out:?}");
+}
+
+#[test]
+fn a_command_with_a_nul_byte_is_refused_not_cut() {
+    let out = exec_raw(&request("echo a\0b", false), None);
+    assert!(out.contains("contains a NUL byte"), "{out:?}");
+}
+
+#[test]
+fn a_lock_that_cannot_be_made_is_a_failure_not_contention() {
+    // $HOME is a file: no lock directory can be made under it.
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home-is-a-file");
+    std::fs::write(&home, "").unwrap();
+    let out = exec_raw(&request("echo ran", true), Some(&home));
+    assert!(out.contains("could not take the upgrade lock"), "{out:?}");
+    assert!(!out.contains("ran\r\n"), "the command never ran: {out:?}");
+}

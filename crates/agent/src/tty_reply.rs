@@ -42,11 +42,11 @@ pub fn read_reply_from(
         if remaining.is_zero() {
             return None;
         }
-        // At least 1 ms, so a sub-millisecond remainder still waits rather
-        // than spinning on a zero timeout.
-        let ms = i32::try_from(remaining.as_millis())
-            .unwrap_or(i32::MAX)
-            .max(1);
+        // Whole milliseconds rounded UP: truncated, a 49.9 ms remainder
+        // polled 49 ms and the read gave up before its bound (seen as a red
+        // `silence_times_out_within_its_bound` under coverage load), and a
+        // sub-millisecond one polled 0 and spun.
+        let ms = i32::try_from(remaining.as_micros().div_ceil(1000)).unwrap_or(i32::MAX);
         let mut pfd = libc::pollfd {
             fd,
             events: libc::POLLIN,
