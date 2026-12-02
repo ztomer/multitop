@@ -172,3 +172,7 @@ const fn signal_behind(code: i32) -> Option<i32> {
         None
     }
 }
+
+#[cfg(test)]
+#[path = "verdict_tests.rs"]
+mod tests;

@@ -103,21 +103,9 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
             crate::layout::BannerStyle::parse(s)
         });
 
-    let alert_cpu = value
-        .get("alert_cpu")
-        .and_then(toml::Value::as_integer)
-        .and_then(|v| u8::try_from(v).ok())
-        .filter(|&v| v <= MAX_ALERT_PCT);
-    let alert_mem = value
-        .get("alert_mem")
-        .and_then(toml::Value::as_integer)
-        .and_then(|v| u8::try_from(v).ok())
-        .filter(|&v| v <= MAX_ALERT_PCT);
-    let alert_disk = value
-        .get("alert_disk")
-        .and_then(toml::Value::as_integer)
-        .and_then(|v| u8::try_from(v).ok())
-        .filter(|&v| v <= MAX_ALERT_PCT);
+    let alert_cpu = alert_pct(&value, "alert_cpu");
+    let alert_mem = alert_pct(&value, "alert_mem");
+    let alert_disk = alert_pct(&value, "alert_disk");
 
     let alert_targets = alert_targets(&value);
 
@@ -265,6 +253,16 @@ fn endpoint(
     Ok((host, user, port))
 }
 
+/// An alert threshold in percent; absent when missing, negative or over
+/// `MAX_ALERT_PCT`.
+fn alert_pct(value: &toml::Value, key: &str) -> Option<u8> {
+    value
+        .get(key)
+        .and_then(toml::Value::as_integer)
+        .and_then(|v| u8::try_from(v).ok())
+        .filter(|&v| v <= MAX_ALERT_PCT)
+}
+
 /// One alert target from its table: a webhook, a desktop flag, or nothing
 /// when it names neither.
 fn alert_target(tbl: &toml::Table) -> Option<crate::config::AlertTarget> {
@@ -340,5 +338,77 @@ desktop = true
         assert_eq!(cfg.alerts.len(), 1);
         assert!(cfg.alerts[0].webhook.is_none());
         assert!(cfg.alerts[0].desktop);
+    }
+
+    #[test]
+    fn alert_thresholds_outside_0_to_100_are_dropped() {
+        let cfg = parse(
+            r#"
+alert_cpu = 70
+alert_mem = 101
+alert_disk = -1
+
+[[servers]]
+host = "prod-01"
+"#,
+        )
+        .unwrap();
+        assert_eq!(
+            (cfg.alert_cpu, cfg.alert_mem, cfg.alert_disk),
+            (Some(70), None, None)
+        );
+    }
+
+    #[test]
+    fn panels_are_servers_that_run_a_command() {
+        let cfg = parse(
+            r#"
+[[servers]]
+host = "prod-01"
+
+[[panels]]
+host = "gpu-01"
+user = "ops"
+port = 2222
+command = "nvidia-smi"
+
+[[panels]]
+host = ""
+command = "skipped: no host"
+
+[[panels]]
+host = "gpu-02"
+command = "   "
+"#,
+        )
+        .unwrap();
+        let hosts: Vec<_> = cfg.servers.iter().map(|s| s.host.as_str()).collect();
+        assert_eq!(hosts, ["prod-01", "gpu-01", "gpu-02"]);
+        let gpu = &cfg.servers[1];
+        assert_eq!((gpu.user.as_str(), gpu.port), ("ops", 2222));
+        assert_eq!(gpu.custom_command.as_deref(), Some("nvidia-smi"));
+        assert_eq!(
+            cfg.servers[2].custom_command, None,
+            "a blank command is none"
+        );
+    }
+
+    #[test]
+    fn a_malformed_panel_is_refused() {
+        let base = "[[servers]]\nhost = \"prod-01\"\n";
+        let not_table = parse(&format!("panels = [1]\n{base}")).unwrap_err();
+        assert!(
+            not_table
+                .0
+                .contains("Panel entry at index 0 is not a table"),
+            "{not_table:?}"
+        );
+        let bad_port = parse(&format!("{base}[[panels]]\nhost = \"gpu\"\nport = 0\n")).unwrap_err();
+        assert!(
+            bad_port
+                .0
+                .contains("Panel entry at index 0 has an invalid 'port'"),
+            "{bad_port:?}"
+        );
     }
 }

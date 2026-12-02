@@ -185,3 +185,48 @@ fn current_results_are_shown() {
     // that ate a one-line body.
     assert!(text(&a.panels[0]).contains("container list"));
 }
+
+// ------------------------------------------------ `/ unhealthy` over the app
+
+fn with_cpu(a: &mut App, panel: usize, cpu: f64) {
+    a.panels[panel].last_monitor = Some(multitop_agent::proto::Payload::Monitor(
+        multitop_agent::render::Snapshot {
+            cpu_pct: cpu,
+            ..Default::default()
+        },
+    ));
+}
+
+#[test]
+fn unhealthy_keeps_the_panels_over_the_apps_own_thresholds() {
+    let _k = isolate_keychain();
+    let mut a = app(3);
+    with_cpu(&mut a, 0, 95.0);
+    with_cpu(&mut a, 1, 50.0);
+    a.filter_query = " Unhealthy ".into();
+    assert_eq!(a.filtered_indices(), vec![0], "default cpu alert is 80");
+
+    a.alert_cpu = Some(40);
+    assert_eq!(
+        a.filtered_indices(),
+        vec![0, 1],
+        "the configured 40 is used"
+    );
+
+    // A locked vault is a breach on every host the app has a snapshot for.
+    a.alert_cpu = None;
+    let dir = tempfile::tempdir().unwrap();
+    a.vault = Some(std::sync::Arc::new(multitop_vault::Vault::new(
+        multitop_vault::VaultConfig {
+            vault_path: dir.path().join("vault.bin"),
+            argon2_params: None,
+            use_os_keychain: false,
+        },
+    )));
+    a.vault_state = VaultState::Locked;
+    assert_eq!(a.filtered_indices(), vec![0, 1]);
+
+    // A zoomed panel is the whole answer, whatever the filter says.
+    a.focused_panel = Some(2);
+    assert_eq!(a.filtered_indices(), vec![2]);
+}
