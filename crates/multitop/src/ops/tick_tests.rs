@@ -316,3 +316,21 @@ fn the_tick_names_a_host_that_published_its_cadence() {
     ];
     assert_eq!(tick_of(&rates).host, "192.168.0.33");
 }
+
+/// A host never read says so in its own note, and a tick set by such a host
+/// names it and says it has never been read.
+#[test]
+fn a_tick_set_by_a_host_never_read_names_it() {
+    let rate = rate_of("192.168.0.99", None);
+    assert!(
+        rate.note().ends_with("and this host has never been read"),
+        "{}",
+        rate.note()
+    );
+    let tick = tick_of(&[rate]);
+    let line = tick.line(AT);
+    assert!(
+        line.ends_with("and this host has never been read"),
+        "{line}"
+    );
+}

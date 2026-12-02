@@ -327,3 +327,27 @@ fn header_name_color(alert_color: Option<AlertTint>, theme: &PaletteView) -> (St
         ),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{header_name_color, AlertTint};
+    use multitop_agent::palette_view::PaletteView;
+
+    /// A breached alert names the host in the palette's own high colour, a
+    /// warning in its mid colour, and no alert in the primary one: three
+    /// different openings, each from the theme, never a literal.
+    #[test]
+    fn the_host_name_takes_the_alerts_role_from_the_palette() {
+        let pal = PaletteView::for_theme(&multitop_agent::color::KARE);
+        let breach = header_name_color(Some(AlertTint::Breach), &pal).0;
+        let warning = header_name_color(Some(AlertTint::Warning), &pal).0;
+        let calm = header_name_color(None, &pal).0;
+        assert!(breach.starts_with(pal.meter_high()), "{breach:?}");
+        assert!(warning.starts_with(pal.meter_mid()), "{warning:?}");
+        assert!(calm.starts_with(pal.primary()), "{calm:?}");
+        assert!(
+            breach != warning && warning != calm,
+            "{breach:?} {warning:?} {calm:?}"
+        );
+    }
+}

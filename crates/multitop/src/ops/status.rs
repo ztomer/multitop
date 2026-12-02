@@ -485,5 +485,7 @@ mod tests {
         assert_eq!(DockerState::from_word("zombie").as_str(), "zombie");
         assert_eq!(DockerHealth::from_word("sickly").as_str(), "sickly");
         assert!(DockerHealth::from_word("").is_unchecked());
+        let words = DockerHealth::words();
+        assert_eq!(words.len(), DockerHealth::ALL.len(), "{words:?}");
     }
 }

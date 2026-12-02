@@ -295,3 +295,11 @@ fn the_frame_warns_when_the_client_cannot_keep_up() {
         "a client that cannot keep up does not say so: {said}"
     );
 }
+
+/// Under a minute a rate is said in seconds; a cadence of hours in hours.
+#[test]
+fn short_rates_are_seconds_and_long_cadences_hours() {
+    assert_eq!(rate_words(30), "every 30 s");
+    assert_eq!(cadence_words(30), "every 30 s");
+    assert_eq!(cadence_words(4 * 3_600), "every 4 h");
+}

@@ -78,7 +78,8 @@ GOH="${GOH_DIR:-$HOME/Projects/gates_of_heck}"
 
 # The uniform floor stays 95; tools/coverage_floors.json lowers ONE crate at a time to its honest
 # measured value (GOH.CRATEFLOOR) after goh v0.137.1 stopped forgiving spans (GOH.SPANFORGIVE,
-# owner ruling 2026-11-18). Queue item COVUP.MONITOR raises each back to 95.
+# owner ruling 2026-11-18). Queue item COVUP.MONITOR raised multitop, the last, back to 95
+# (95.09, 2026-12-02), so the file lowers none.
 "$GOH/gates/coverage_gate.sh" --lang rust --floor 95 --floors-json tools/coverage_floors.json \
     --ignore '(^|/)(crates/multitop/src/password_store\.rs|crates/multitop/src/ssh/spawn\.rs|crates/multitop/src/mcp/spawn\.rs|crates/multitop/src/main\.rs|crates/multitop/src/run/entry\.rs|crates/multitop/build\.rs|crates/multitop/src/tasks/kill\.rs|crates/multitop/src/tasks/exec_runner\.rs|crates/agent/src/sys\.rs|crates/vault/src/secure_enclave\.rs|crates/vault/src/keychain\.rs|crates/vault/src/fprintd\.rs|crates/vault/src/tpm2\.rs|crates/vault/src/api/enclave\.rs)$'
 
