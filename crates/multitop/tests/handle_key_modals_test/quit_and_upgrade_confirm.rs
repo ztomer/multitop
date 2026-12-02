@@ -228,10 +228,23 @@ async fn k_confirms_kill_and_starts_aux_task() {
     k.press(&mut app, KeyCode::Char('x'));
     assert_eq!(app.active_confirm(), Some(Confirm::Kill));
 
-    // 'k' confirms the armed kill
+    assert!(
+        k.started().is_empty(),
+        "arming is not confirming, yet the runner started: {:?}",
+        k.started()
+    );
+
+    // 'k' confirms the armed kill, and the kill goes to the runner `Tasks`
+    // holds -- a recorder here, never a real `kill -9` (MON.TESTREALKILL).
     k.press(&mut app, KeyCode::Char('k'));
     assert_eq!(app.active_confirm(), None);
     assert!(app.kill_confirm.is_none());
+    assert_eq!(
+        k.started(),
+        vec![(ExecKind::Kill, 9999, "stuck-proc".to_string())],
+        "the confirmed kill was not handed to the runner"
+    );
+    assert!(k.tasks.aux[0].is_some(), "the kill holds no aux slot");
 }
 
 // ------------------------------------------------ the quit as one state machine

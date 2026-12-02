@@ -5,12 +5,14 @@ mod kill;
 pub mod ops_agent;
 pub mod ops_poll;
 mod painted;
+mod process_runner;
 mod spawn;
 mod upgrade;
 mod verdict;
 
-pub use kill::{spawn_action, spawn_custom, spawn_tail, ProcessAction};
+pub use kill::{spawn_custom, spawn_tail, ProcessAction};
 pub use painted::*;
+pub use process_runner::{forbid_real_process_actions, ProcessRunner, RealProcessRunner};
 pub use spawn::{spawn_docker, spawn_fetch, spawn_ops};
 pub use upgrade::{spawn_upgradable_check, spawn_upgrade};
 

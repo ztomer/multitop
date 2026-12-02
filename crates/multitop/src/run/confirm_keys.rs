@@ -142,8 +142,5 @@ pub(super) fn kill_confirm_keys(
         pass: app.panels[ec.panel].sudo_password.clone(),
         dims,
     };
-    tasks.set_aux(
-        ec.panel,
-        crate::tasks::spawn_action(kind, action, tx.clone()),
-    );
+    tasks.start_process_action(kind, action, tx);
 }

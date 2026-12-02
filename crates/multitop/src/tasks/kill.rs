@@ -38,7 +38,7 @@ pub struct ProcessAction {
 /// kill, a journal follow and a renice are actions whose outcome nobody reads a
 /// boolean for, and the note carries what did happen.
 #[must_use]
-pub fn spawn_kill(action: ProcessAction, tx: Sender<Msg>) -> JoinHandle<()> {
+fn spawn_kill(action: ProcessAction, tx: Sender<Msg>) -> JoinHandle<()> {
     let ProcessAction { idx, gen, .. } = &action;
     let (idx, gen) = (*idx, *gen);
     tokio::spawn(async move {
@@ -56,7 +56,7 @@ pub fn spawn_kill(action: ProcessAction, tx: Sender<Msg>) -> JoinHandle<()> {
 
 /// Follow one unit's journal, in this panel.
 #[must_use]
-pub fn spawn_journal(action: ProcessAction, tx: Sender<Msg>) -> JoinHandle<()> {
+fn spawn_journal(action: ProcessAction, tx: Sender<Msg>) -> JoinHandle<()> {
     let ProcessAction { idx, gen, .. } = &action;
     let (idx, gen) = (*idx, *gen);
     tokio::spawn(async move {
@@ -73,8 +73,10 @@ pub fn spawn_journal(action: ProcessAction, tx: Sender<Msg>) -> JoinHandle<()> {
 }
 
 /// Start the confirmed per-process action `kind`, in this panel.
+///
+/// Reached only through [`super::RealProcessRunner`], which refuses in a test.
 #[must_use]
-pub fn spawn_action(
+pub(super) fn spawn_action(
     kind: crate::app::ExecKind,
     action: ProcessAction,
     tx: Sender<Msg>,
@@ -88,7 +90,7 @@ pub fn spawn_action(
 
 /// Renice the process, in this panel.
 #[must_use]
-pub fn spawn_renice(action: ProcessAction, tx: Sender<Msg>) -> JoinHandle<()> {
+fn spawn_renice(action: ProcessAction, tx: Sender<Msg>) -> JoinHandle<()> {
     let ProcessAction { idx, gen, .. } = &action;
     let (idx, gen) = (*idx, *gen);
     tokio::spawn(async move {

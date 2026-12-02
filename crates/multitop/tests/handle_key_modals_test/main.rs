@@ -14,15 +14,17 @@
 #[path = "../common/mod.rs"]
 mod common;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use multitop::app::{App, Confirm, Msg, VaultState};
+use multitop::app::{App, Confirm, ExecKind, Msg, VaultState};
 use multitop::config::Server;
 use multitop::panel::UpgradeState;
 use multitop::password_store;
 use multitop::run::{handle_key, Tasks};
+use multitop::tasks::{ProcessAction, ProcessRunner};
 use tokio::sync::{mpsc, watch};
+use tokio::task::JoinHandle;
 
 fn test_server(host: &str) -> Server {
     Server {
@@ -39,13 +41,35 @@ async fn isolate() -> tokio::sync::MutexGuard<'static, ()> {
     guard
 }
 
+/// A confirmed process action, as the fake runner saw it: what, which pid,
+/// which process name.
+type Started = (ExecKind, u32, String);
+
+/// The runner a key test hands `Tasks`: it records the action and signals
+/// nothing (MON.TESTREALKILL). The real one panics in this suite.
+struct RecordingRunner(Arc<Mutex<Vec<Started>>>);
+
+impl ProcessRunner for RecordingRunner {
+    fn start(
+        &self,
+        kind: ExecKind,
+        action: ProcessAction,
+        _tx: mpsc::Sender<Msg>,
+    ) -> JoinHandle<()> {
+        self.0.lock().unwrap().push((kind, action.pid, action.name));
+        tokio::spawn(async {})
+    }
+}
+
 /// Everything `handle_key` needs besides the app, and nothing that reaches the
-/// network: the channel is drained by the test, not by a task.
+/// network: the channel is drained by the test, not by a task, and a confirmed
+/// kill, journal or renice goes to a recorder rather than a process.
 struct Keys {
     tx: mpsc::Sender<Msg>,
     rx: mpsc::Receiver<Msg>,
     dims_rx: Arc<watch::Receiver<(u16, u16)>>,
     tasks: Tasks,
+    started: Arc<Mutex<Vec<Started>>>,
 }
 
 impl Keys {
@@ -54,12 +78,20 @@ impl Keys {
         let (dims_tx, dims_rx) = watch::channel((80, 24));
         // Kept alive so the receiver stays valid for the whole test.
         std::mem::forget(dims_tx);
+        let started = Arc::new(Mutex::new(Vec::new()));
         Self {
             tx,
             rx,
             dims_rx: Arc::new(dims_rx),
-            tasks: Tasks::new(panels),
+            tasks: Tasks::new(panels)
+                .with_process_runner(Arc::new(RecordingRunner(Arc::clone(&started)))),
+            started,
         }
+    }
+
+    /// The process actions confirmed so far, in order.
+    fn started(&self) -> Vec<Started> {
+        self.started.lock().unwrap().clone()
     }
 
     fn press(&mut self, app: &mut App, code: KeyCode) {

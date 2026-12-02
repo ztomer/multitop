@@ -114,6 +114,11 @@ async fn only_the_armed_actions_key_fires_it() {
     k.press(&mut app, KeyCode::Char('R'));
     k.press(&mut app, KeyCode::Char('o'));
     assert_eq!(armed(&app), Some((7, ExecKind::Renice)), "o fired a renice");
+    assert!(
+        k.started().is_empty(),
+        "a wrong key started {:?}",
+        k.started()
+    );
 }
 
 #[tokio::test]

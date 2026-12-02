@@ -2,10 +2,12 @@
 
 use std::sync::Arc;
 
+use tokio::sync::mpsc::Sender;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
-use crate::app::App;
+use crate::app::{App, ExecKind, Msg};
+use crate::tasks::{ProcessAction, ProcessRunner, RealProcessRunner};
 
 /// Per-panel task handles.
 ///
@@ -40,6 +42,9 @@ pub struct Tasks {
     /// The panes' render size, so a poll draws at the size of the moment
     /// rather than the size it was started at. Set by the event loop.
     pub dims: Option<Arc<watch::Receiver<(u16, u16)>>>,
+    /// Who carries out a confirmed kill, journal or renice: the real one
+    /// unless a test hands in a fake ([`Tasks::with_process_runner`]).
+    process_runner: Arc<dyn ProcessRunner>,
 }
 
 impl Tasks {
@@ -51,6 +56,7 @@ impl Tasks {
             upgrades: (0..n).map(|_| None).collect(),
             ops: (0..n).map(|_| None).collect(),
             dims: None,
+            process_runner: Arc::new(RealProcessRunner),
         }
     }
 
@@ -79,6 +85,27 @@ impl Tasks {
         self.dims
             .clone()
             .unwrap_or_else(|| Arc::new(watch::channel(dims).1))
+    }
+
+    /// The same slots, with `runner` carrying out confirmed process actions.
+    #[must_use]
+    // reachability: the test seam over the real runner `new` installs; key
+    // tests hand in a recorder so no test signals a process (MON.TESTREALKILL).
+    pub fn with_process_runner(mut self, runner: Arc<dyn ProcessRunner>) -> Self {
+        self.process_runner = runner;
+        self
+    }
+
+    /// Start a confirmed kill, journal or renice in its panel's view slot.
+    pub fn start_process_action(
+        &mut self,
+        kind: ExecKind,
+        action: ProcessAction,
+        tx: &Sender<Msg>,
+    ) {
+        let idx = action.idx;
+        let handle = self.process_runner.start(kind, action, tx.clone());
+        self.set_aux(idx, handle);
     }
 
     /// Start a view task on `idx`, superseding whatever view task was there.

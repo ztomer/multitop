@@ -22,7 +22,14 @@ use multitop::config::Server;
 /// this directly; everything else gets it through `local_server`.
 pub fn use_this_builds_agent() {
     static ONCE: Once = Once::new();
-    ONCE.call_once(|| std::env::set_var("MULTITOP_AGENT_EXE", env!("CARGO_BIN_EXE_multitop")));
+    ONCE.call_once(|| {
+        std::env::set_var("MULTITOP_AGENT_EXE", env!("CARGO_BIN_EXE_multitop"));
+        // This build's agent runs real commands, so the same latch keeps a
+        // test from sending one a real kill, journal or renice
+        // (MON.TESTREALKILL): `local_server_seam_test` holds every local
+        // server in the suite to `local_server`, which comes through here.
+        multitop::tasks::forbid_real_process_actions();
+    });
 }
 
 /// A local server (port 0: no ssh, the agent runs here) whose agent is
