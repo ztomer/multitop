@@ -389,3 +389,22 @@ fn render_respects_max_rows_budget() {
         .iter()
         .any(|l| l.contains("…+9 more") || l.contains("...+9 more")));
 }
+
+#[test]
+fn render_by_memory_puts_the_biggest_first_then_cpu_then_name() {
+    let big = Row {
+        mem_bytes: 3 * 1024 * 1024,
+        ..row("big", "Up", 1.0)
+    };
+    let rows = vec![
+        row("bee", "Up", 50.0),
+        row("ant", "Up", 50.0),
+        row("cat", "Up", 90.0),
+        big,
+    ];
+    let out = strip_ansi(&render("h", 80, 0, &rows, &pal(), SortBy::Mem).join("\n"));
+    let at = |n: &str| out.find(n).unwrap_or(usize::MAX);
+    assert!(at("big") < at("cat"), "{out}");
+    assert!(at("cat") < at("ant"), "{out}");
+    assert!(at("ant") < at("bee"), "{out}");
+}
