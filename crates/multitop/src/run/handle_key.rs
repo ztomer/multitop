@@ -439,7 +439,6 @@ fn arm_on_top_process(app: &mut App, kind: crate::app::ExecKind) {
 
 /// Open the vault with the master password on a blocking thread, binding
 /// biometric unlock first when the prompt was raised by `vault biometric`.
-/// A refused bind goes back to the prompt with its reason.
 fn spawn_password_unlock(
     vault: std::sync::Arc<multitop_vault::Vault>,
     password: String,
@@ -448,29 +447,54 @@ fn spawn_password_unlock(
     tx: Sender<Msg>,
 ) {
     tokio::task::spawn_blocking(move || {
-        if bind {
-            if let Err(e) = vault.rebind_biometric(&password) {
-                let _ = tx.blocking_send(Msg::VaultUnlockFailed {
-                    epoch,
-                    error: format!("Biometric unlock not enabled: {e}"),
-                });
-                return;
-            }
-        }
-        let msg = match vault.unlock_with_password(&password) {
-            Ok(unlocked) => Msg::VaultUnlocked {
-                epoch,
-                unlocked: Box::new(unlocked),
-            },
-            Err(e) => Msg::VaultUnlockFailed {
-                epoch,
-                error: if bind {
-                    format!("Biometric unlock enabled, but the vault did not open: {e}")
-                } else {
-                    e.to_string()
-                },
-            },
-        };
-        let _ = tx.blocking_send(msg);
+        let binder: Binder = multitop_vault::Vault::rebind_biometric;
+        let _ = tx.blocking_send(password_unlock(
+            &vault,
+            &password,
+            epoch,
+            bind.then_some(binder),
+        ));
     });
 }
+
+/// What binds biometric unlock to a vault: `Vault::rebind_biometric` in the app.
+type Binder = fn(&multitop_vault::Vault, &str) -> Result<(), multitop_vault::VaultError>;
+
+/// The answer to one master password: bind first when asked, then open.
+///
+/// A refused bind goes back to the prompt with its reason; an open failing
+/// after a bind that took says the bind took. The binder is a parameter so
+/// that second case is testable without the OS keychain the real bind needs.
+fn password_unlock(
+    vault: &multitop_vault::Vault,
+    password: &str,
+    epoch: u64,
+    bind: Option<Binder>,
+) -> Msg {
+    if let Some(bind) = bind {
+        if let Err(e) = bind(vault, password) {
+            return Msg::VaultUnlockFailed {
+                epoch,
+                error: format!("Biometric unlock not enabled: {e}"),
+            };
+        }
+    }
+    match vault.unlock_with_password(password) {
+        Ok(unlocked) => Msg::VaultUnlocked {
+            epoch,
+            unlocked: Box::new(unlocked),
+        },
+        Err(e) => Msg::VaultUnlockFailed {
+            epoch,
+            error: if bind.is_some() {
+                format!("Biometric unlock enabled, but the vault did not open: {e}")
+            } else {
+                e.to_string()
+            },
+        },
+    }
+}
+
+#[cfg(test)]
+#[path = "handle_key_tests.rs"]
+mod tests;
