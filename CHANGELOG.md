@@ -9,6 +9,14 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — the agent's monitor mode leaves when its stdin is /dev/null (MON.STDINNULLHANG)
+
+The agent read stdin for its client leaving only when stdin was a pipe or a
+socket, so run with stdin at /dev/null (a test harness, a LaunchAgent,
+`nohup`) or a file it never saw an end and sampled forever. Every stdin but a
+terminal's is now the client's: it is read to its end, and the end is the
+client gone, so such a run draws its frame and leaves after one tick.
+
 ### Fixed — a test can no longer read or write your history cache (MON.TESTREALCACHE)
 
 A panel loads `~/.cache/multitop/history/<host>.zst` and every Monitor packet

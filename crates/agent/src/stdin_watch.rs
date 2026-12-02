@@ -86,25 +86,18 @@ pub fn read_commands(input: impl Read, size: &PanelSize) {
 /// flag that goes up when stdin reaches EOF, which is how the agent learns its
 /// reader is gone.
 ///
-/// Only a pipe or a socket is watched -- what a client's stdin is: a
-/// terminal's stdin belongs to the user, and `/dev/null` says nothing. It is
-/// asked of the descriptor itself (`fstat`), not of `/proc/self/fd/0`, which
-/// a Mac does not have: the local panel's agent runs there.
+/// Every stdin but a terminal's is the client's. A terminal's belongs to the
+/// user, who leaves with Ctrl-C, so it is never read. Anything else -- the
+/// client's pipe or socket, a file, `/dev/null` from a harness, a launchd job
+/// or `nohup` -- is read to its end, and the end is the client gone: a stdin
+/// no client can speak on (`/dev/null` reaches its end at once) has nobody to
+/// stream for, and a monitor kept alive by it used to sample forever.
 #[must_use]
 pub fn stdin_watcher(size: &PanelSize) -> Arc<AtomicBool> {
     use std::io::{self, IsTerminal};
-    use std::os::fd::AsFd;
-    use std::os::unix::fs::FileTypeExt;
 
     let stdin_gone = Arc::new(AtomicBool::new(false));
-    let stdin_pipe = !io::stdin().is_terminal()
-        && io::stdin()
-            .as_fd()
-            .try_clone_to_owned()
-            .map(std::fs::File::from)
-            .and_then(|f| f.metadata())
-            .is_ok_and(|m| m.file_type().is_fifo() || m.file_type().is_socket());
-    if stdin_pipe {
+    if !io::stdin().is_terminal() {
         let (sig, size) = (stdin_gone.clone(), size.clone());
         std::thread::spawn(move || {
             read_commands(io::stdin(), &size);
