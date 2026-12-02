@@ -227,17 +227,18 @@ impl Vault {
         // enrolled biometric set changes -- adding one fingerprint is enough.
         // The key can also simply be absent. Either way the wrapper still in the
         // file is encrypted to a private key that no longer exists, so biometric
-        // unlock is dead, and it stays dead: `rebind_biometric` is the only cure
-        // and no UI path reaches it. The user is asked for their password
-        // forever with nothing saying why, which reads as the feature quietly
-        // breaking rather than as something recoverable.
+        // unlock is dead, and left alone it stays dead: the user is asked for
+        // their password forever with nothing saying why, which reads as the
+        // feature quietly breaking rather than as something recoverable.
         //
         // Re-binding requires exactly the authorisation just presented a few
-        // lines above -- the master password -- so the repair happens here
-        // instead of waiting for a prompt that does not exist. It is
+        // lines above -- the master password -- so the repair happens here, on
+        // the unlock that proves it, instead of waiting for a prompt. It is
         // deliberately narrow: it only ever *replaces* a wrapper that is already
         // present. It never adds biometric unlock to a vault that had none,
-        // because enabling it is the user's decision, not a repair.
+        // because enabling it is the user's decision, not a repair. That
+        // decision is the `vault biometric` palette command, which reaches
+        // `Vault::rebind_biometric` and adds the wrapper to a vault without one.
         //
         // Best-effort and silent. If any step fails the password path is
         // untouched and the vault still opens.
