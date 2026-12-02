@@ -42,6 +42,9 @@
 #                       through libc (the /proc parser is proc_sys.rs, which is
 #                       judged like any other file)
 #   crates/vault/src/secure_enclave.rs -- macOS Security framework
+#   crates/vault/src/keychain.rs -- the OS credential store under the rollback anchor and
+#                       the rate limiter's count; a real read or write puts a dialog on
+#                       screen. What either record decides is tested over MemoryAnchor
 #   crates/vault/src/fprintd.rs -- Linux fingerprint daemon over D-Bus
 #   crates/vault/src/tpm2.rs -- sealing the vault key to a TPM. Needs TPM
 #                       hardware and `tss` group access to /dev/tpmrm0, so CI
@@ -77,7 +80,7 @@ GOH="${GOH_DIR:-$HOME/Projects/gates_of_heck}"
 # measured value (GOH.CRATEFLOOR) after goh v0.137.1 stopped forgiving spans (GOH.SPANFORGIVE,
 # owner ruling 2026-11-18). Queue item COVUP.MONITOR raises each back to 95.
 "$GOH/gates/coverage_gate.sh" --lang rust --floor 95 --floors-json tools/coverage_floors.json \
-    --ignore '(^|/)(crates/multitop/src/password_store\.rs|crates/multitop/src/ssh/spawn\.rs|crates/multitop/src/mcp/spawn\.rs|crates/multitop/src/main\.rs|crates/multitop/src/run/entry\.rs|crates/multitop/build\.rs|crates/multitop/src/tasks/kill\.rs|crates/multitop/src/tasks/exec_runner\.rs|crates/agent/src/sys\.rs|crates/vault/src/secure_enclave\.rs|crates/vault/src/fprintd\.rs|crates/vault/src/tpm2\.rs|crates/vault/src/api/enclave\.rs)$'
+    --ignore '(^|/)(crates/multitop/src/password_store\.rs|crates/multitop/src/ssh/spawn\.rs|crates/multitop/src/mcp/spawn\.rs|crates/multitop/src/main\.rs|crates/multitop/src/run/entry\.rs|crates/multitop/build\.rs|crates/multitop/src/tasks/kill\.rs|crates/multitop/src/tasks/exec_runner\.rs|crates/agent/src/sys\.rs|crates/vault/src/secure_enclave\.rs|crates/vault/src/keychain\.rs|crates/vault/src/fprintd\.rs|crates/vault/src/tpm2\.rs|crates/vault/src/api/enclave\.rs)$'
 
 # CI uploads target/lcov.info as a workflow artifact (if-no-files-found:
 # error). The central gate writes per-target exports under

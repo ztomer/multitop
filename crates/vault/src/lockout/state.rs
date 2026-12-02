@@ -7,9 +7,11 @@
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+use crate::keychain::KeychainAnchor;
+use crate::rollback::{AnchorRead, AnchorStore};
+
 pub(super) const MAX_ATTEMPTS_BEFORE_HARD_LOCKOUT: u32 = 10;
 pub(super) const HARD_LOCKOUT_DURATION_MS: u64 = 300_000; // 5 minutes
-const KEYCHAIN_SERVICE: &str = "multitop-vault-lockout";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct LockoutState {
@@ -45,7 +47,7 @@ impl LockoutState {
         }
     }
 
-    fn account_name(vault_path: &Path) -> String {
+    pub(crate) fn account_name(vault_path: &Path) -> String {
         use sha2::{Digest, Sha256};
         let canonical =
             std::fs::canonicalize(vault_path).unwrap_or_else(|_| vault_path.to_path_buf());
@@ -55,15 +57,18 @@ impl LockoutState {
 
     #[must_use]
     pub fn load(vault_path: &Path, use_keychain: bool) -> Self {
+        Self::load_in(&KeychainAnchor::LOCKOUT, vault_path, use_keychain)
+    }
+
+    /// `load`, reading the credential store through `store`.
+    #[must_use]
+    pub(crate) fn load_in(store: &dyn AnchorStore, vault_path: &Path, use_keychain: bool) -> Self {
         // Try keychain first (preferred - can't be trivially deleted)
         if use_keychain {
-            let account = Self::account_name(vault_path);
-            if let Ok(entry) = keyring::Entry::new(KEYCHAIN_SERVICE, &account) {
-                if let Ok(stored) = entry.get_password() {
-                    if let Ok(mut state) = serde_json::from_str::<Self>(&stored) {
-                        state.use_keychain = use_keychain;
-                        return state;
-                    }
+            if let AnchorRead::Value(stored) = store.read(&Self::account_name(vault_path)) {
+                if let Ok(mut state) = serde_json::from_str::<Self>(&stored) {
+                    state.use_keychain = use_keychain;
+                    return state;
                 }
             }
         }
@@ -78,7 +83,7 @@ impl LockoutState {
         state
     }
 
-    fn lockout_path(vault_path: &Path) -> std::path::PathBuf {
+    pub(crate) fn lockout_path(vault_path: &Path) -> std::path::PathBuf {
         let mut p = vault_path.to_path_buf();
         let ext = format!(
             "{}.lockout",
@@ -103,16 +108,18 @@ impl LockoutState {
     /// to remove, and anyone who can read it already has the stored passwords
     /// themselves, so the limiter is not the last line of defence there.
     pub fn save(&self, vault_path: &Path) {
+        self.save_in(&KeychainAnchor::LOCKOUT, vault_path);
+    }
+
+    /// `save`, writing the credential store through `store`.
+    pub(crate) fn save_in(&self, store: &dyn AnchorStore, vault_path: &Path) {
         let Ok(json) = serde_json::to_string(self) else {
             return;
         };
 
         // Save to keychain (preferred - survives file deletion)
         if self.use_keychain {
-            let account = Self::account_name(vault_path);
-            if let Ok(entry) = keyring::Entry::new(KEYCHAIN_SERVICE, &account) {
-                let _ = entry.set_password(&json);
-            }
+            store.write(&Self::account_name(vault_path), &json);
         }
 
         // Also save to file as backup

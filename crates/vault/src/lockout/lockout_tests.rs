@@ -1,6 +1,7 @@
 //! Tests for the rate limiter.
 
 use crate::lockout::{LockoutGuard, LockoutState};
+use crate::rollback::{AnchorRead, AnchorStore, MemoryAnchor, UnavailableAnchor};
 use crate::VaultError;
 use std::sync::Mutex;
 use tempfile::TempDir;
@@ -300,4 +301,102 @@ fn default_lockout_state_does_not_know_the_policy() {
         "default() answers false because it cannot know; construct with new()"
     );
     assert!(LockoutState::new(true).use_keychain);
+}
+
+// ---------------------------------------------------------------------------
+// Where the state is kept: the credential store first, the file second.
+// Run over the in-memory store; the real keychain is `crate::keychain`.
+
+fn stored(attempts: u32, until: u64) -> String {
+    serde_json::to_string(&LockoutState {
+        failed_attempts: attempts,
+        lockout_until_epoch_ms: until,
+        use_keychain: false,
+    })
+    .unwrap()
+}
+
+fn file_state(path: &std::path::Path, attempts: u32) {
+    LockoutState {
+        failed_attempts: attempts,
+        lockout_until_epoch_ms: 0,
+        use_keychain: false,
+    }
+    .save(path);
+}
+
+#[test]
+fn the_credential_store_wins_over_the_file_when_the_keychain_is_allowed() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("vault.bin");
+    file_state(&path, 2);
+    let store = MemoryAnchor::new();
+    store.write(&LockoutState::account_name(&path), &stored(7, 99));
+
+    let loaded = LockoutState::load_in(&store, &path, true);
+    assert_eq!(loaded.failed_attempts, 7);
+    assert_eq!(loaded.lockout_until_epoch_ms, 99);
+    assert!(
+        loaded.use_keychain,
+        "the policy is carried on the loaded state"
+    );
+
+    // Deleting the file does not reset a count the store still holds.
+    std::fs::remove_file(LockoutState::lockout_path(&path)).unwrap();
+    assert_eq!(
+        LockoutState::load_in(&store, &path, true).failed_attempts,
+        7
+    );
+}
+
+#[test]
+fn the_credential_store_is_not_read_when_the_keychain_is_refused() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("vault.bin");
+    file_state(&path, 2);
+    let store = MemoryAnchor::new();
+    store.write(&LockoutState::account_name(&path), &stored(7, 99));
+
+    let loaded = LockoutState::load_in(&store, &path, false);
+    assert_eq!(loaded.failed_attempts, 2);
+    assert!(!loaded.use_keychain);
+}
+
+#[test]
+fn an_unreadable_or_corrupt_store_entry_falls_back_to_the_file() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("vault.bin");
+    file_state(&path, 3);
+
+    let loaded = LockoutState::load_in(&UnavailableAnchor, &path, true);
+    assert_eq!(loaded.failed_attempts, 3);
+    assert!(loaded.use_keychain);
+
+    let corrupt = MemoryAnchor::new();
+    corrupt.write(&LockoutState::account_name(&path), "not json");
+    assert_eq!(
+        LockoutState::load_in(&corrupt, &path, true).failed_attempts,
+        3
+    );
+}
+
+#[test]
+fn save_writes_the_store_only_when_the_keychain_is_allowed_and_the_file_always() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("vault.bin");
+    let account = LockoutState::account_name(&path);
+
+    let refused = MemoryAnchor::new();
+    let mut state = LockoutState::new(false);
+    state.failed_attempts = 4;
+    state.save_in(&refused, &path);
+    assert_eq!(refused.read(&account), AnchorRead::Absent);
+    assert_eq!(LockoutState::load(&path, false).failed_attempts, 4);
+
+    let allowed = MemoryAnchor::new();
+    let mut state = LockoutState::new(true);
+    state.failed_attempts = 5;
+    state.save_in(&allowed, &path);
+    assert_eq!(allowed.read(&account), AnchorRead::Value(stored(5, 0)));
+    assert_eq!(LockoutState::load(&path, false).failed_attempts, 5);
 }

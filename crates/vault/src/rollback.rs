@@ -1,8 +1,6 @@
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
-const SERVICE: &str = "multitop-vault-rollback";
-
 fn account(vault_path: &Path) -> String {
     let canonical = std::fs::canonicalize(vault_path).unwrap_or_else(|_| vault_path.to_path_buf());
     let hash = Sha256::digest(canonical.to_string_lossy().as_bytes());
@@ -25,7 +23,7 @@ pub fn store_counter(vault_path: &Path, counter: u32, created_ts: u64, use_keych
     if !use_keychain {
         return;
     }
-    store_counter_in(&KeychainAnchor, vault_path, counter, created_ts);
+    store_counter_in(&KeychainAnchor::ROLLBACK, vault_path, counter, created_ts);
 }
 
 /// What reading the anchor produced.
@@ -55,27 +53,7 @@ pub trait AnchorStore {
     fn write(&self, account: &str, value: &str);
 }
 
-/// The real anchor: the OS credential store.
-pub struct KeychainAnchor;
-
-impl AnchorStore for KeychainAnchor {
-    fn read(&self, account: &str) -> AnchorRead {
-        let Ok(entry) = keyring::Entry::new(SERVICE, account) else {
-            return AnchorRead::Unavailable;
-        };
-        match entry.get_password() {
-            Ok(v) => AnchorRead::Value(v),
-            Err(keyring::Error::NoEntry) => AnchorRead::Absent,
-            Err(_) => AnchorRead::Unavailable,
-        }
-    }
-
-    fn write(&self, account: &str, value: &str) {
-        if let Ok(entry) = keyring::Entry::new(SERVICE, account) {
-            let _ = entry.set_password(value);
-        }
-    }
-}
+pub use crate::keychain::KeychainAnchor;
 
 /// An in-memory anchor, for tests only.
 ///
@@ -139,7 +117,7 @@ pub fn check_counter(
     if !use_keychain {
         return Ok(());
     }
-    check_counter_in(&KeychainAnchor, vault_path, counter, created_ts)
+    check_counter_in(&KeychainAnchor::ROLLBACK, vault_path, counter, created_ts)
 }
 
 /// Verify the counter against an arbitrary anchor store.

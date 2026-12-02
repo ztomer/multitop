@@ -7,6 +7,7 @@ pub mod api;
 pub mod crypto;
 pub mod format;
 pub mod fprintd;
+pub mod keychain;
 pub mod lockout;
 pub mod mlock;
 pub mod rollback;
