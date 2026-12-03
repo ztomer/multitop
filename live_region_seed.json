@@ -1,0 +1,12 @@
+{
+  "why": "goh live-region: an inline region repainted by cursor movement (a raw cursor-up escape, crossterm MoveUp, tput cuu, indicatif on a plain stderr target) outside the shared live-region path listed in gates_of_heck's live_region_shared.json (GOH.LIVEREDRAWGATE, 2026-12-02). Keyed by root commit; a seeded file WARNS, over its count or unseeded is red. Fixed in its own repo by repainting through the shared path (HL.LIVEREGION), then lowered or deleted: done is an empty list.",
+  "entries": [
+    {
+      "root": "b39e3e8b286e7408139f584cfbb781ddc02ab8af",
+      "repo": "monitor",
+      "path": "crates/testassert/src/lib.rs",
+      "count": 1,
+      "reason": "a test-support crate's table of escapes a sanitizer must strip (:164), not a paint; it lives outside a test path, so it is seeded until the crate's list is read as test code or moves under tests"
+    }
+  ]
+}
