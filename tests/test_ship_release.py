@@ -12,7 +12,6 @@ The cases run the REAL script in a throwaway repository whose `release.sh` is a 
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import shutil
@@ -131,9 +130,7 @@ def _fixture(tmp: Path, *, tree_v: str = "0.1.0", changelog: str = CHANGELOG) ->
 def _kit(repo: Path, version: str, summary: str = "", check: bool = False) -> subprocess.CompletedProcess:
     env = {}
     if summary:
-        result = repo.parent / "result.json"
-        result.write_text(json.dumps({"summary": summary}))
-        env["GOH_SHIP_RESULT"] = str(result)
+        env["GOH_SHIP_SUMMARY"] = summary
     return _run(repo, "bash", "tools/ship_release.sh", version, env=env, check=check)
 
 

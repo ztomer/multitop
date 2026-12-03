@@ -47,10 +47,8 @@ TAG_V="${TAG_V#v}"
 TREE_V="$(awk '/^\[workspace\.package\]/{p=1; next} /^\[/{p=0} p && /^version = "/{gsub(/"/, "", $3); print $3; exit}' Cargo.toml)"
 [ -n "$TREE_V" ] || die "no [workspace.package] version in Cargo.toml"
 
-TITLE=""
-if [ -n "${GOH_SHIP_RESULT:-}" ] && [ -f "$GOH_SHIP_RESULT" ]; then
-    TITLE="$(bash "$GOH/gates/python.sh" -c 'import json,sys; print((json.load(open(sys.argv[1])).get("summary") or "").strip())' "$GOH_SHIP_RESULT")"
-fi
+# goh hands the summary over as GOH_SHIP_SUMMARY; its result is a goh.db row now, not a file.
+TITLE="${GOH_SHIP_SUMMARY:-}"
 
 # bump_lock FILE: every WORKSPACE_CRATES entry reading TREE_V is written to VERSION, in place (a
 # `cargo update` would resolve the whole graph, where the bump changes one line per crate). Prints how
