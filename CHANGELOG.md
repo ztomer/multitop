@@ -9,6 +9,21 @@ document for anything before this point.
 
 ## Unreleased
 
+### Changed — the push gate runs three steps at once and stops paying for fat LTO twice (CIP.MONITOR.REGRESS)
+
+goh budget had the monitor push gate BREACHED at 19.0 min (1141 s at load
+24.6, 2026-12-03), with ~580 s of CPU behind it: the fourteen steps ran one at
+a time. `GOH_CI_JOBS=3` with goh's resource tags now runs coverage, fuzz,
+Android and the docker lint beside the cargo chain, a `[cargo]` tag keeping
+the workspace builds apart; `tools/fuzz_check.sh` builds every fuzz target in
+one cargo run instead of seven; and `[profile.bench]` is thin LTO over 16
+units, so `tools/bench_check.py` stops rebuilding multitop single-threaded
+with fat LTO (190 s to 35-95 s; its instruction counts moved +3.0% and +0.1%).
+Release builds keep fat LTO. Measured 2026-12-05 on one tree: the steps one at
+a time summed ~850 s at load 12-130 with eight workers; three at once ran green
+in 921 s at load 75-267 with the admission's ONE worker, where coverage's test
+binaries alone took ~15 min and every other step had finished by minute 11.
+
 ### Added — an offscreen capture of every screen, declared to goh (MON.CAPTUREDECL)
 
 `tools/capture_ui.sh` is the repo's `GOH_CAPTURE`: `render_views` draws every
