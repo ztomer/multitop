@@ -38,6 +38,15 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
+# tools/bench_check.py's build (CIP.MONITOR.REGRESS): release's optimisation, but thin LTO over 16
+# units instead of one thread linking the whole graph fat. The bench enables `test-suite`, so it
+# shares no unit with the release build; fat it cost 190 s of every push gate, thin 35 s, and the
+# instruction counts it judges moved +3.0% (decode) and +0.1% (render). tests/test_bench_profile.py.
+[profile.bench]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+
 # The agent is uploaded to every monitored host on first connect, so it is
 # tuned for size. Its work is a few hundred microseconds of /proc parsing;
 # opt-level "s" costs nothing measurable and saves ~40% of the transfer.
