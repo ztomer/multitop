@@ -124,7 +124,23 @@ export CARGO_INCREMENTAL=0
 # fall), ruff format --check and noqa parity, over EVERY tracked .py -- gates_of_heck's
 # py_staged.sh --all, one step where ruff_ratchet.py and a separate format check were two.
 GOH_PY_LINT_CEILINGS=tools/py_lint_ceilings.json
-GOH_CI_STEPS='"$GOH_DIR/gates/structural.sh" --full:tools/checkers.sh:"$GOH_DIR/gates/py_staged.sh" --all .:"$GOH_DIR/gates/rust_gate.sh":cargo test --workspace --all-features --doc:cargo build -p multitop && MULTITOP_LIVE=1 python3 -m pytest tests/ -q -n auto --dist loadscope:python3 tools/ratchet_check.py --self-test && python3 tools/ratchet_check.py:tools/fuzz_check.sh:bash tools/android_gate.sh:bash "$GOH_DIR/gates/python.sh" "$GOH_DIR/checks/check_ci_local_parity.py":python3 tools/bench_check.py --self-test && python3 tools/bench_check.py:bash tools/coverage_check.sh:python3 tools/installed_freshness.py:tools/lint_linux.sh'
+# PARALLEL STEPS (CIP.MONITOR.REGRESS, 2026-12-05): the steps ran one at a time, 1141 s at load
+# 24.6 for ~580 s of CPU, so half the push gate's wall was steps waiting their turn. GOH_CI_JOBS=3
+# runs three at once; goh's runner starts them in the order below as slots free, skipping a step
+# whose TAG another running step holds, and reports in this order whatever finishes first.
+#   coverage first: the longest step, building into goh's own coverage directory, so it overlaps
+#     everything. fuzz/ is its own workspace (its own build directory), android_gate is gradle,
+#     lint_linux is docker volumes: each runs beside the cargo chain.
+#   [cargo] marks a step building in the WORKSPACE's build directory: two of those serialize on its
+#     lock anyway, and the tag keeps the second from parking a slot on it. The doc tests and
+#     coverage carry no tag ON PURPOSE: the tag is part of goh's proven-step key, and those strings
+#     are release.sh's keys too (tests/test_release_test_set.py). android_gate's short e2e build
+#     takes the lock for its seconds and the gradle half runs free.
+# tests/test_gate_concurrency.py holds the count, the tags and the order. Measured on one tree at
+# load 60-130, serial: coverage 104 s, fuzz 140, android 130, lint_linux 83, the [cargo] chain
+# 265 (bench 190 before the thin-LTO bench profile), the rest 35.
+GOH_CI_JOBS=3
+GOH_CI_STEPS='bash tools/coverage_check.sh:[cargo] "$GOH_DIR/gates/rust_gate.sh":tools/fuzz_check.sh:bash tools/android_gate.sh:[cargo] cargo build -p multitop && MULTITOP_LIVE=1 python3 -m pytest tests/ -q -n auto --dist loadscope:cargo test --workspace --all-features --doc:[cargo] python3 tools/bench_check.py --self-test && python3 tools/bench_check.py:[cargo] python3 tools/installed_freshness.py:tools/lint_linux.sh:"$GOH_DIR/gates/structural.sh" --full:tools/checkers.sh:"$GOH_DIR/gates/py_staged.sh" --all .:python3 tools/ratchet_check.py --self-test && python3 tools/ratchet_check.py:bash "$GOH_DIR/gates/python.sh" "$GOH_DIR/checks/check_ci_local_parity.py"'
 
 # The agent's MCP server (`multitop-agent mcp`), judged on the wire by goh's
 # check_mcp_wire.py (queue MCP.MON). HOME is the gate's scratch directory, so
