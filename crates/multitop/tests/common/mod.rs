@@ -23,6 +23,9 @@ use multitop::config::Server;
 pub fn use_this_builds_agent() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| std::env::set_var("MULTITOP_AGENT_EXE", env!("CARGO_BIN_EXE_multitop")));
+    // The local agent's exec shell boots no dotfiles of the developer's: its
+    // `HOME` has no rc file (MON.SPAWNLOGINSHELL; ssh_e2e_test holds it).
+    multitop_testassert::home::bare_home(env!("CARGO_TARGET_TMPDIR"));
 }
 
 /// A local server (port 0: no ssh, the agent runs here) whose agent is

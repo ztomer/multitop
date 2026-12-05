@@ -92,6 +92,7 @@ fn a_run_whose_client_is_gone_ends_its_whole_session() {
         gone: false,
     };
     let started = Instant::now();
+    multitop_testassert::home::bare_home(env!("CARGO_TARGET_TMPDIR"));
     let _ = run(&req, &mut out);
     assert!(
         out.gone,
@@ -144,6 +145,7 @@ fn the_shell_dies_when_its_foreground_job_holds_the_terminal() {
         token: token.as_bytes().to_vec(),
         gone: false,
     };
+    multitop_testassert::home::bare_home(env!("CARGO_TARGET_TMPDIR"));
     let _ = run(&req, &mut out);
     assert!(
         out.gone,

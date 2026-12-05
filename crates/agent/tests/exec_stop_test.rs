@@ -57,6 +57,10 @@ fn a_term_to_the_agent_reaps_a_command_that_ignores_the_hangup() {
     let command = format!("trap '' HUP; echo {ready}; {needle}");
 
     let mut agent = Command::new(env!("CARGO_BIN_EXE_multitop-agent"))
+        .env(
+            "HOME",
+            multitop_testassert::home::bare_home(env!("CARGO_TARGET_TMPDIR")),
+        )
         .arg("exec")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

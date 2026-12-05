@@ -94,6 +94,8 @@ fn exec_full(
     password: Option<&str>,
     lock_path: Option<&std::path::Path>,
 ) -> Result<Ran, String> {
+    // No run here boots the developer's dotfiles (MON.SPAWNLOGINSHELL).
+    multitop_testassert::home::bare_home(env!("CARGO_TARGET_TMPDIR"));
     let mut buf = Vec::new();
     let req = Request {
         command,

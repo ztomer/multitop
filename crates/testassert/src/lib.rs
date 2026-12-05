@@ -76,6 +76,8 @@
 //! `multitop`, and the size-tuned agent that gets uploaded to every monitored
 //! host does not contain a byte of it.
 
+pub mod home;
+
 /// Assert that `$value` is empty, naming it on failure.
 ///
 /// The empty case. An optional second argument is a static `why`, appended to

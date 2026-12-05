@@ -16,6 +16,10 @@ use multitop_agent::proto::{encode_packet, Payload};
 /// Everything the agent printed for `request` (none: stdin closes unwritten).
 fn exec(args: &[&str], request: Option<(&str, u16, u16)>) -> String {
     let mut agent = Command::new(env!("CARGO_BIN_EXE_multitop-agent"))
+        .env(
+            "HOME",
+            multitop_testassert::home::bare_home(env!("CARGO_TARGET_TMPDIR")),
+        )
         .arg("exec")
         .args(args)
         .stdin(Stdio::piped())
@@ -77,6 +81,10 @@ fn a_positional_window_past_u16_is_held_at_its_largest() {
 /// Everything the agent printed for raw stdin bytes, with `home` as `$HOME`.
 fn exec_raw(input: &[u8], home: Option<&std::path::Path>) -> String {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_multitop-agent"));
+    cmd.env(
+        "HOME",
+        multitop_testassert::home::bare_home(env!("CARGO_TARGET_TMPDIR")),
+    );
     cmd.arg("exec")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

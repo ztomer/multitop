@@ -107,6 +107,25 @@ async fn run(command: &str) -> Ran {
     }
 }
 
+/// The local agent's exec shell finds no startup file in `HOME`: every test
+/// reaching a local agent gets a bare home through `common::local_server`, so
+/// none boots the developer's dotfiles (MON.SPAWNLOGINSHELL).
+#[tokio::test]
+async fn the_local_agent_runs_under_a_home_with_no_rc_file() {
+    enable_mock_store();
+    let ran = run(&multitop_testassert::home::rc_probe()).await;
+    assert!(
+        ran.stdout.contains(multitop_testassert::home::CHECKED),
+        "the probe did not run: {:?}",
+        ran.stdout
+    );
+    assert!(
+        !ran.stdout.contains(multitop_testassert::home::PLANTED),
+        "the local agent booted under a HOME with rc files: {:?}",
+        ran.stdout
+    );
+}
+
 #[tokio::test]
 async fn a_local_command_runs_and_its_output_comes_back() {
     enable_mock_store();
