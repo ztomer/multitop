@@ -42,9 +42,17 @@ done < fuzz/nightly-pin
 [ -n "$nightly" ] || die "fuzz/nightly-pin names no toolchain"
 cargo +"$nightly" fuzz --version >/dev/null 2>&1 \
     || die "the pinned fuzz nightly is not installed -- run: rustup toolchain install $nightly --profile minimal"
-for t in "${targets[@]}"; do
-    name="$(basename "$t" .rs)"
-    info "cargo +$nightly fuzz build $name"
-    cargo +"$nightly" fuzz build "$name" >/dev/null 2>&1 || die "fuzz target $name does not build under ASan ($nightly)"
-done
+# ONE cargo run builds every target (no target named = all of them), so the bins compile and
+# link in parallel. One run per target was seven cargo runs in a row, 175-467 s of the push gate
+# (CIP.MONITOR.REGRESS). Only a red build pays for a run per target, to name the one that broke
+# (tests/test_fuzz_check.py holds both halves).
+info "cargo +$nightly fuzz build (all ${#targets[@]} targets in one run)"
+if ! cargo +"$nightly" fuzz build >/dev/null 2>&1; then
+    for t in "${targets[@]}"; do
+        name="$(basename "$t" .rs)"
+        info "cargo +$nightly fuzz build $name"
+        cargo +"$nightly" fuzz build "$name" >/dev/null 2>&1 || die "fuzz target $name does not build under ASan ($nightly)"
+    done
+    die "the fuzz targets do not build together under ASan ($nightly), though each builds alone"
+fi
 ok "fuzz targets build under AddressSanitizer"
