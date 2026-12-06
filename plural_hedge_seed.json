@@ -32,14 +32,14 @@
   {
    "root": "b39e3e8b286e7408139f584cfbb781ddc02ab8af",
    "repo": "monitor",
-   "path": "crates/multitop/tests/panel_row0_test/banner_and_views.rs",
+   "path": "crates/multitop/tests/it/panel_row0_test/banner_and_views.rs",
    "count": 1,
    "reason": "unreviewed: 1 hedged plural: line 158"
   },
   {
    "root": "b39e3e8b286e7408139f584cfbb781ddc02ab8af",
    "repo": "monitor",
-   "path": "crates/multitop/tests/password_argv_live_e2e.rs",
+   "path": "crates/multitop/tests/it/password_argv_live_e2e.rs",
    "count": 1,
    "reason": "unreviewed: 1 hedged plural: line 241"
   },

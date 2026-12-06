@@ -9,6 +9,20 @@ document for anything before this point.
 
 ## Unreleased
 
+### Changed — one integration test binary per crate, not 110 (MON.SPAWNTESTBINS)
+
+Every `tests/*.rs` and `tests/*/main.rs` was a test binary of its own: `cargo test
+--workspace` linked and started 110 integration binaries. Each crate's tests are now
+modules of one `tests/it/main.rs`; eight files stay their own binary because sharing a
+process would change what they or their neighbours see (a counting global allocator,
+`set_var` of a seam other tests read, signals to their own pid, a re-run of their own
+executable, the capture suite `tools/capture_ui.sh` runs by name).
+`tests/test_rust_test_binaries.py` holds the layout: a new standalone target, a module
+`main.rs` never declares, a `[[test]]` table, a process mutator inside the shared
+binary, or a stale exception fails. Measured: 110 integration binaries started by the
+runner before, 11 after; 2,133 passed and 23 ignored both times. Single tests now run
+as `cargo test -p multitop --test it server_settings_test::`.
+
 ### Fixed — the live exec suite runs where it is claimed, and fails instead of skipping (MON.TAUDLIVEINERT)
 
 The push gate's pytest step set `MULTITOP_LIVE=1` for `tests/test_exec_live.py`,

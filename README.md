@@ -390,13 +390,13 @@ The test suite covers panel rendering across multiple terminal dimensions, windo
 ├── crates/
 │   ├── agent/                # multitop-agent - runs on monitored host
 │   │   ├── src/{color,consts,docker,fmt,lib,main,monitor,proc,render}.rs
-│   │   └── tests/{docker_test,proc_test,render_layout_test,render_test}.rs
+│   │   └── tests/it/         # every integration test, one binary (rss_bound_test.rs alone)
 │   ├── multitop/             # local TUI dashboard
 │   │   ├── src/{ansi,app,config,consts,lib,main,run,ssh,tasks,ui,vault,mlock,lockout,rollback,fprintd,secure_enclave}.rs
-│   │   └── tests/{app_test,ui_resize_test,vault_upgrade_e2e}.rs
+│   │   └── tests/it/         # one binary; process-mutating suites beside it
 │   └── vault/                # encrypted password vault (separate crate)
 │       ├── src/{api,crypto,format,lockout,mlock,rollback,fprintd,secure_enclave}.rs
-│       └── tests/*.rs
+│       └── tests/it/         # one binary
 ```
 
 ## Security

@@ -1,6 +1,6 @@
 //! The server's decisions, over a fake machine: what it lists, what it
 //! answers, and why the rest is absent. The protocol itself is rmcp's, and
-//! its wire is pinned against the real binary in `tests/mcp_stdio.rs`.
+//! its wire is pinned against the real binary in `tests/it/mcp_stdio.rs`.
 
 use std::sync::Mutex;
 

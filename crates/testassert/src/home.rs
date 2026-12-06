@@ -12,7 +12,7 @@
 //! [`bare_home`] points this test process's `HOME` at an empty directory, once,
 //! before the first run, so the wrapper finds no rc file and boots a bare shell;
 //! every child the test spawns inherits it. The rc-sourcing path itself is held
-//! by one contract test against a fixture rc (`crates/agent/tests/exec_rc_test.rs`).
+//! by one contract test against a fixture rc (`crates/agent/tests/it/exec_rc_test.rs`).
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

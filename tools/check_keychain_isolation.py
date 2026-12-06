@@ -194,6 +194,8 @@ def sweep(root: Path, directory: str, reaches, diverts) -> list[tuple[Path, str]
     The grouping is one cargo test binary: `tests/foo.rs` stands alone (a
     helper defined there cannot protect a test in `tests/bar.rs`, any more
     than it did before), and everything under `tests/foo/` groups together.
+    The folded binary `tests/it/` groups by its top-level module instead:
+    `tests/it/foo.rs` alone, everything under `tests/it/foo/` together.
     The per-test rule is unchanged -- each reaching test body must itself
     call a diverter, directly or one hop through a helper.
     """
@@ -203,7 +205,13 @@ def sweep(root: Path, directory: str, reaches, diverts) -> list[tuple[Path, str]
         return found
 
     def target_key(path: Path) -> str:
-        return path.relative_to(base).parts[0].removesuffix(".rs")
+        parts = path.relative_to(base).parts
+        # `tests/it/` is one binary of many modules (MON.SPAWNTESTBINS); a
+        # module's helpers are out of scope in its siblings, so each module
+        # under it groups alone, as each `tests/*.rs` binary does.
+        if parts[0] == "it" and len(parts) > 1:
+            return "it/" + parts[1].removesuffix(".rs")
+        return parts[0].removesuffix(".rs")
 
     paths = sorted(base.rglob("*.rs"))
     texts = {p: p.read_text(encoding="utf-8", errors="replace") for p in paths}
@@ -309,6 +317,28 @@ def self_test() -> int:
             "#[test]\nfn cannot_borrow_anothers_helper() {\n    let _g = setup();\n    let a = App::new(vec![]);\n}\n"
         )
 
+        # The folded binary (MON.SPAWNTESTBINS): `tests/it/` is ONE cargo
+        # binary of many modules, and a helper one module defines is out of
+        # scope in its siblings, so each module under it is a group of its own.
+        f = d / "it"
+        (f / "folded_split").mkdir(parents=True)
+        (f / "main.rs").write_text("mod guarded_mod;\nmod borrower;\nmod folded_split;\n")
+        (f / "guarded_mod.rs").write_text(
+            "fn divert() {\n    password_store::enable_mock_store();\n}\n"
+            "#[test]\nfn diverted_in_module() {\n    let _g = divert();\n    let a = App::new(vec![]);\n}\n"
+        )
+        (f / "borrower.rs").write_text(
+            "#[test]\nfn cannot_borrow_a_sibling_modules_helper() {\n    let _g = divert();\n"
+            "    let a = App::new(vec![]);\n}\n"
+        )
+        (f / "folded_split" / "mod.rs").write_text(
+            "mod n;\nfn divert2() {\n    password_store::enable_mock_store();\n}\n"
+        )
+        (f / "folded_split" / "n.rs").write_text(
+            "use super::*;\n#[test]\nfn via_folded_dir_helper() {\n    let _g = divert2();\n"
+            "    let a = App::new(vec![]);\n}\n"
+        )
+
         # The src sweep, which this check shipped without: a unit test inside
         # `crates/vault/src` that builds a vault with the keychain flag left on
         # reaches the real OS keychain, and nothing was looking there.
@@ -335,6 +365,7 @@ def self_test() -> int:
             ("reaching_helper.rs", "via_builder"),
             ("m.rs", "forgot_in_split"),
             ("other_target.rs", "cannot_borrow_anothers_helper"),
+            ("borrower.rs", "cannot_borrow_a_sibling_modules_helper"),
         }
         if got != want:
             print(f"self-test FAILED:\n  expected {sorted(want)}\n  got      {sorted(got)}")

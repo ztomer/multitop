@@ -275,9 +275,16 @@ instance of it, and only walking the reachable states covers the class.
 # Everything
 cargo test --workspace --all-features
 
-# A single suite
-cargo test --package multitop --test server_settings_test
+# A single suite: each crate's integration tests are modules of one binary, tests/it
+cargo test -p multitop --test it server_settings_test::
 ```
+
+A new integration test is a module of its crate's `tests/it` (`crates/multitop/tests/it/main.rs`), never a new
+`tests/*.rs` (each of those is a binary cargo links and starts on its own).
+Only a test that changes the process every module shares -- `set_var`, a
+signal to its own pid, a global allocator, a re-run of its own binary -- is a
+file of its own, listed with its reason in `tests/test_rust_test_binaries.py`,
+which fails on anything else (MON.SPAWNTESTBINS).
 
 `--test-threads=1` is no longer required. Tests that touch the process-global
 mock credential store take a guard (`password_store::lock_for_test`, or

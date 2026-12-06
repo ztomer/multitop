@@ -1,6 +1,6 @@
 //! The query operators of `/`: `unhealthy`, `ip:`, `image:`, `cpu>`/`mem<`
 //! comparisons and `/regex/`. What each view searches is
-//! `tests/filter_scope_test.rs`; these are the forms a query can take.
+//! `tests/it/filter_scope_test.rs`; these are the forms a query can take.
 
 use crate::config::Server;
 use crate::panel::{Mode, Panel};

@@ -26,7 +26,7 @@ mod tests {
     // `__multitop_pw_ready__` line and asserted the password reached its `read`
     // and was withheld from a remote that never asked. Both properties still
     // hold and are still tested -- on the side that now owns them, against a
-    // real pty, in `crates/agent/tests/exec_run_test.rs`.
+    // real pty, in `crates/agent/tests/it/exec_run_test.rs`.
     //
     // The marker-scanning tests are gone for the same reason: a sentinel is a
     // `MarkerKind` frame now and is recognised on the host, by the process that

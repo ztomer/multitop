@@ -90,7 +90,7 @@ def test_the_coverage_floor_is_one_whole_number_and_the_roadmap_records_it():
 # The end-to-end test's multitop (MON.ANDROIDGATEGUARD). The gate names the
 # binary ServeEndToEndTest drives; that binary must be a test build, whose
 # real kill, journal and renice refuse (crates/multitop/src/tasks/process_runner.rs,
-# pinned by crates/multitop/tests/no_real_process_action_test.rs). Which
+# pinned by crates/multitop/tests/it/no_real_process_action_test.rs). Which
 # features a build carries is read where cargo states it: the
 # compiler-artifact line of --message-format=json.
 
