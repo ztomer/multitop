@@ -9,6 +9,18 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — the live exec suite runs where it is claimed, and fails instead of skipping (MON.TAUDLIVEINERT)
+
+The push gate's pytest step set `MULTITOP_LIVE=1` for `tests/test_exec_live.py`,
+but no gate step builds the cross agents it uploads, so all nine tests skipped
+on every push ("no agent built for aarch64, x86_64"). The step now runs with
+`MULTITOP_LIVE` unset and `tests/conftest.py` does not collect
+`tests/test_*_live.py` there at all (0 skipped, was 9); `make test-all` runs
+`make test-live` (`./build.sh`, then the live suites with `MULTITOP_LIVE=1`)
+beside `make test-ignored` (the Rust `#[ignore]` ones). Opted in, a missing agent, an unreachable host or an empty
+host list is an error naming the cause, never a skip; named without the opt-in
+it says to use `make test-all`.
+
 ### Changed — the push gate runs three steps at once and stops paying for fat LTO twice (CIP.MONITOR.REGRESS)
 
 goh budget had the monitor push gate BREACHED at 19.0 min (1141 s at load

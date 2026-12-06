@@ -34,6 +34,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import exec_wire
+import live_select
 
 CONTROL_PATH = "~/.ssh/multitop-live-test-%C"
 SSH_BASE = [
@@ -54,8 +55,8 @@ ORACLE_CMD = "/bin/ls -1 /etc"
 REMOTE_AGENT = "/tmp/multitop-agent-livetest"
 
 #: Hosts to exercise, as `user@host:arch`. Overridable so this is not pinned to
-#: one person's network; skipped with a stated reason when unset and
-#: unreachable, never quietly passed.
+#: one person's network; a configured host without an agent or a connection is
+#: an error with the reason, never a skip and never quietly passed.
 DEFAULT_HOSTS = "ztomer@192.168.0.33:x86_64,ztomer@192.168.0.90:x86_64,ztomer@192.168.0.158:aarch64"
 
 
@@ -69,11 +70,17 @@ def hosts():
 
 
 def agent_for(arch):
-    """The cross-compiled agent for `arch`, or None if it was never built."""
+    """The newest cross-compiled agent for `arch`, or None if it was never built.
+
+    build.sh writes it under cargo's target dir (zigbuild) or under
+    target/docker (the docker backend); the newer of the two is the one the last
+    build made, so a stale copy in the other never shadows it.
+    """
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    root = os.environ.get("CARGO_TARGET_DIR") or os.path.join(here, "target")
-    path = os.path.join(root, f"{arch}-unknown-linux-musl", "release", "multitop-agent")
-    return path if os.path.isfile(path) else None
+    rel = os.path.join(f"{arch}-unknown-linux-musl", "release", "multitop-agent")
+    roots = [os.environ.get("CARGO_TARGET_DIR") or os.path.join(here, "target"), os.path.join(here, "target", "docker")]
+    built = [path for path in (os.path.join(root, rel) for root in roots) if os.path.isfile(path)]
+    return max(built, key=os.path.getmtime) if built else None
 
 
 def reachable(target):
@@ -108,66 +115,81 @@ def control_path_for(target):
     return None
 
 
+def require(condition, reason):
+    """An error with its reason; `assert` would vanish under python -O."""
+    if not condition:
+        raise AssertionError(reason)
+
+
+def preflight(host_list, agent_for, reachable):
+    """Why this run cannot exercise every configured host, or [] when it can.
+
+    Opted in, each of these is an error, never a skip: a live suite that quietly
+    covers fewer hosts than it was configured for passes exactly like one that
+    covered them all (MON.TAUDLIVEINERT). MULTITOP_LIVE_HOSTS narrows the set on
+    purpose; nothing narrows it by accident.
+    """
+    if not host_list:
+        return ["no live hosts configured (MULTITOP_LIVE_HOSTS is empty)"]
+    problems = []
+    missing = sorted({arch for _, arch in host_list if agent_for(arch) is None})
+    if missing:
+        problems.append("no agent built for " + ", ".join(missing) + " (run ./build.sh, or make test-all)")
+    unreachable = [target for target, _ in host_list if not reachable(target)]
+    if unreachable:
+        problems.append("unreachable: " + ", ".join(unreachable))
+    return problems
+
+
 class LiveExecChannel(unittest.TestCase):
     """One prepared host per entry in MULTITOP_LIVE_HOSTS."""
 
     prepared = []
-    skip_reason = None
 
     @classmethod
     def setUpClass(cls):
         # Opt-in, because this one talks to real machines over the network and
-        # takes about three and a half minutes.
-        #
-        # It is named in the same `pytest tests/` the hook, CI and the pre-push
-        # list all run, so it is never forgotten -- but a commit gate that costs
-        # three minutes of SSH is a gate people learn to `--no-verify` past, and
-        # a bypassed gate protects nothing. The pre-push list (.gatesrc) sets
-        # MULTITOP_LIVE=1 on its pytest step, where someone is deliberately
-        # waiting.
-        if not os.environ.get("MULTITOP_LIVE"):
-            cls.skip_reason = "set MULTITOP_LIVE=1 to run against real hosts (it takes ~3m of SSH)"
-            return
-        if not shutil.which("ssh"):
-            cls.skip_reason = "no ssh on PATH"
-            return
-        missing_arch, unreachable_hosts = set(), []
-        for target, arch in hosts():
-            binary = agent_for(arch)
-            if binary is None:
-                missing_arch.add(arch)
-                continue
-            if not reachable(target):
-                unreachable_hosts.append(target)
-                continue
+        # takes about three and a half minutes. A bare `pytest tests/` (the
+        # hook, the push gate, CI) does not collect this file at all
+        # (tests/conftest.py, tests/live_select.py); `make test-all` builds the
+        # cross agents and runs it with MULTITOP_LIVE=1. Collected any other way
+        # (named on the command line, unittest discover) without the opt-in, it
+        # says so and fails rather than reaching for real hosts.
+        require(
+            live_select.opted_in(os.environ),
+            "the live exec suite talks to real hosts for ~3.5 min: run it with `make test-all` (or MULTITOP_LIVE=1)",
+        )
+        require(shutil.which("ssh") and shutil.which("scp"), "no ssh/scp on PATH")
+        host_list = hosts()
+        problems = preflight(host_list, agent_for, reachable)
+        require(not problems, "; ".join(problems))
+        cls.prepared = []
+        for target, arch in host_list:
+            # Registered before the upload, so a host prepared before a later
+            # one fails is still cleaned: tearDownClass does not run after a
+            # setUpClass that raises, class cleanups do.
+            cls.addClassCleanup(
+                subprocess.run,
+                [*SSH_BASE, target, f"rm -f {REMOTE_AGENT}"],
+                timeout=30,
+                stdin=subprocess.DEVNULL,
+                check=False,
+            )
             up = subprocess.run(
-                ["scp", "-q", "-o", "BatchMode=yes", binary, f"{target}:{REMOTE_AGENT}"],
+                ["scp", "-q", "-o", "BatchMode=yes", agent_for(arch), f"{target}:{REMOTE_AGENT}"],
                 capture_output=True,
                 timeout=180,
                 stdin=subprocess.DEVNULL,
                 check=False,
             )
-            if up.returncode != 0:
-                unreachable_hosts.append(f"{target} (upload: {up.stderr.decode().strip()})")
-                continue
+            require(up.returncode == 0, f"{target}: agent upload failed: {up.stderr.decode().strip()}")
             subprocess.run(
                 [*SSH_BASE, target, f"chmod 755 {REMOTE_AGENT}"], timeout=30, stdin=subprocess.DEVNULL, check=True
             )
             cls.prepared.append((target, arch))
-        if not cls.prepared:
-            parts = []
-            if missing_arch:
-                parts.append("no agent built for " + ", ".join(sorted(missing_arch)) + " (run ./build.sh)")
-            if unreachable_hosts:
-                parts.append("unreachable: " + ", ".join(unreachable_hosts))
-            cls.skip_reason = "; ".join(parts) or "no live hosts configured"
 
     @classmethod
     def tearDownClass(cls):
-        for target, _ in cls.prepared:
-            subprocess.run(
-                [*SSH_BASE, target, f"rm -f {REMOTE_AGENT}"], timeout=30, stdin=subprocess.DEVNULL, check=False
-            )
         cls.clear_sockets()
 
     @classmethod
@@ -176,10 +198,6 @@ class LiveExecChannel(unittest.TestCase):
             path = control_path_for(target)
             if path and os.path.exists(path):
                 os.remove(path)
-
-    def setUp(self):
-        if self.skip_reason:
-            self.skipTest(self.skip_reason)
 
     def run_exec(self, target, command, cols=80, rows=24):
         proc = subprocess.run(

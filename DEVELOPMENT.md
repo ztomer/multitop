@@ -319,6 +319,20 @@ variables.
 lock file, and running them concurrently makes them flap between "ran" and
 "lock prevented execution".
 
+`make test-all` runs every live suite: `make test-live` (`./build.sh`, then the
+Python live suites, `tests/test_*_live.py`, with `MULTITOP_LIVE=1`) and
+`make test-ignored` (the Rust `#[ignore]` ones, so it needs the
+`MULTITOP_TEST_SSH_*` variables above); `make -k test-all` runs both even when
+the first fails.
+`tests/test_exec_live.py` uploads the cross-built agents to the hosts in
+`MULTITOP_LIVE_HOSTS` (`user@host:arch`, comma-separated); a missing agent or an
+unreachable host is an error, never a skip. A bare `pytest tests/` (the hook,
+the push gate, CI) does not collect those files at all (`tests/conftest.py`).
+
+```bash
+MULTITOP_TEST_SSH_HOST=<host> MULTITOP_TEST_SSH_USER=<user> make test-all
+```
+
 The live telemetry benchmark needs the Linux agent embedded in the binary, so
 run `./build.sh` first or it fails with "No x86_64 agent was built into this
 binary":

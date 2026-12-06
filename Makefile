@@ -1,4 +1,4 @@
-.PHONY: help build test clippy clippy-host clippy-targets fmt fmt-check coverage clean audit
+.PHONY: help build test test-all test-ignored test-live clippy clippy-host clippy-targets fmt fmt-check coverage clean audit
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -12,8 +12,22 @@ build-debug: ## Build debug binary
 test: ## Run all tests (excluding ignored)
 	cargo test --workspace
 
-test-all: ## Run all tests including ignored
+# The live suites: the Python ones (tests/test_*_live.py, the pattern
+# tests/live_select.py holds back from the gate's bare `pytest tests/`), then the
+# Rust #[ignore] ones. Two targets, so neither suite's failure hides whether the
+# other one passes (`make -k test-all` runs both and still fails).
+test-all: test-live test-ignored ## Run all tests including ignored and the live SSH suites (~4 min of real hosts)
+
+test-ignored: ## Run the Rust tests including #[ignore] (needs MULTITOP_TEST_SSH_HOST)
 	cargo test --workspace -- --include-ignored
+
+# The exec suite needs the cross-built agents where tests/test_exec_live.py's
+# agent_for() reads them, so build.sh runs first; opted in, a missing agent or an
+# unreachable host is an error. They are stdlib unittest classes, so they run on the
+# interpreter alone (`-s`: no user-site plugins under them).
+test-live: ## Build the cross agents, then run the Python live suites against real hosts
+	./build.sh
+	MULTITOP_LIVE=1 python3 -s -m unittest discover -t . -s tests -p 'test_*_live.py' -v
 
 clippy: clippy-host clippy-targets ## Clippy with warnings as errors, every shipped target
 
