@@ -22,7 +22,7 @@ use multitop::{password_store, ssh};
 /// The process group of a live pid, via `ps` -- there is no safe way to ask
 /// `getpgid` directly with `unsafe_code` denied for the workspace.
 fn process_group_of(pid: u32) -> String {
-    let out = std::process::Command::new("ps")
+    let out = multitop_spawn::command("ps")
         .args(["-o", "pgid=", "-p", &pid.to_string()])
         .output()
         .expect("ps must run");

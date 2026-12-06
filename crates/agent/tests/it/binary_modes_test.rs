@@ -7,13 +7,13 @@
 //! starts, which ends on its own when the client's end of stdin closes. Each
 //! run ends through the process's own exit, never a kill.
 
-use std::process::{Command, Output, Stdio};
+use std::process::{Output, Stdio};
 
 /// The agent run to its own exit. Its stdin is a pipe closed at once, the
 /// client's pipe as a client leaving makes it: the monitor reads every stdin
 /// but a terminal's for its client leaving, so this is how a monitor run ends.
 fn agent(args: &[&str]) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_multitop-agent"))
+    let mut child = multitop_spawn::command(env!("CARGO_BIN_EXE_multitop-agent"))
         .args(args)
         .env("NO_COLOR", "1")
         .stdin(Stdio::piped())
@@ -80,7 +80,7 @@ fn monitor_mode_draws_and_leaves_when_its_stdin_closes() {
 /// a full pipe never stalls the child.
 fn monitor_with_stdin(stdin: Stdio, bound: std::time::Duration) -> Option<Vec<u8>> {
     use std::io::Read;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_multitop-agent"))
+    let mut child = multitop_spawn::command(env!("CARGO_BIN_EXE_multitop-agent"))
         .env("NO_COLOR", "1")
         .stdin(stdin)
         .stdout(Stdio::piped())

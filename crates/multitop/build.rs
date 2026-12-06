@@ -35,7 +35,7 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 
 fn try_auto_build(target_triple: &str, workspace_root: &Path) -> Option<PathBuf> {
     let out_target_dir = workspace_root.join("target").join("agent-build");
-    let has_zigbuild = std::process::Command::new("cargo-zigbuild")
+    let has_zigbuild = multitop_spawn::command("cargo-zigbuild")
         .arg("--version")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -43,7 +43,7 @@ fn try_auto_build(target_triple: &str, workspace_root: &Path) -> Option<PathBuf>
         .is_ok_and(|s| s.success());
 
     if has_zigbuild {
-        let status = std::process::Command::new("cargo")
+        let status = multitop_spawn::command("cargo")
             .args([
                 "zigbuild",
                 "-p",

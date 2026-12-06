@@ -163,7 +163,7 @@ async fn a_quit_key_lands_while_the_upgrade_channel_is_flooded() {
         .await
         .inspect_err(|_elapsed| {
             // Timeout: ask the loop itself where it is before declaring a wedge.
-            let _ = std::process::Command::new("sh")
+            let _ = multitop_spawn::command("sh")
                 .arg("-c")
                 .arg(format!("kill -USR2 {}", std::process::id()))
                 .status();

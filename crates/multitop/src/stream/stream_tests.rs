@@ -287,7 +287,7 @@ mod tell_size_tests {
     #[tokio::test]
     async fn the_agent_hears_each_new_panel_size_once() {
         // `cat` stands in for the agent: what reaches its stdin comes back.
-        let mut child = tokio::process::Command::new("cat")
+        let mut child = multitop_spawn::tokio_command("cat")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

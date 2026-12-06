@@ -8,8 +8,10 @@ past its 900 s ceiling twice on 2026-10-18 this way, in
 crates/multitop/build.rs's agent auto-build. Only a fresh tree shows it -- any
 tree where an earlier step left an agent binary skips the nested build.
 
-The class, not the instance: every `Command::new("cargo")` in any build.rs of
-this workspace must set CARGO_BUILD_BUILD_DIR in the same command chain.
+The class, not the instance: every cargo spawn in any build.rs of this workspace
+(`multitop_spawn::command("cargo")`, the only way clippy.toml lets a process start, or
+the `Command::new("cargo")` it replaced) must set CARGO_BUILD_BUILD_DIR in the same
+command chain.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SPAWN = re.compile(r'Command::new\("cargo"\)')
+SPAWN = re.compile(r'(?:Command::new|multitop_spawn::command)\("cargo"\)')
 
 
 def _build_scripts() -> list[pathlib.Path]:
@@ -53,5 +55,7 @@ def test_every_nested_cargo_has_its_own_build_dir() -> None:
 def test_the_check_sees_an_unguarded_spawn() -> None:
     bare = 'let s = std::process::Command::new("cargo").args(["build"]).status();'
     guarded = 'let s = std::process::Command::new("cargo").args(["build"]).env("CARGO_BUILD_BUILD_DIR", d).status();'
-    assert _unguarded(bare) == [1]
-    assert _unguarded(guarded) == []
+    resolved = 'let s = multitop_spawn::command("cargo").args(["build"]).status();'
+    resolved_guarded = resolved.replace(".status()", '.env("CARGO_BUILD_BUILD_DIR", d).status()')
+    found = [_unguarded(t) for t in (bare, guarded, resolved, resolved_guarded)]
+    assert found == [[1], [], [1], []]

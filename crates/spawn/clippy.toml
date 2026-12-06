@@ -1,0 +1,6 @@
+# The ONE crate that may call `Command::new` (MON.SPAWNPATHPROBE): the workspace clippy.toml
+# disallows it everywhere else, and clippy reads the nearest clippy.toml, so this file is the
+# exemption -- it carries the workspace's other settings and leaves `disallowed-methods` out.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

@@ -14,6 +14,8 @@ name = "multitop_agent"
 path = "src/lib.rs"
 
 [dependencies]
+# Every process starts by absolute path through it (MON.SPAWNPATHPROBE; clippy.toml disallows Command::new).
+multitop-spawn = { path = "../spawn" }
 libc = "0.2"
 # The checked float -> integer conversions (`ToPrimitive`): std has no
 # `TryFrom<f64>`, and `as` is the silent cast `conv` exists to replace.

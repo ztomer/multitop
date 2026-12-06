@@ -56,15 +56,18 @@ pub fn local_agent_command() -> Command {
         .map(PathBuf::from)
         .or_else(|| std::env::current_exe().ok());
     let (cmd, extra_args) = exe.map_or_else(
-        || (Command::new("multitop-agent"), vec![]),
+        || (multitop_spawn::tokio_command("multitop-agent"), vec![]),
         |exe| {
             let name = exe.file_name().and_then(|n| n.to_str()).unwrap_or("");
             if name == "multitop-agent" {
-                (Command::new(exe), vec![])
+                (multitop_spawn::tokio_command(exe), vec![])
             } else if name.starts_with("multitop") && !name.contains("test") {
-                (Command::new(exe), vec!["--agent".to_string()])
+                (
+                    multitop_spawn::tokio_command(exe),
+                    vec!["--agent".to_string()],
+                )
             } else {
-                (Command::new("multitop-agent"), vec![])
+                (multitop_spawn::tokio_command("multitop-agent"), vec![])
             }
         },
     );

@@ -25,7 +25,7 @@ use tokio::io::AsyncReadExt;
 
 /// `(pid, ppid)` of every process whose command line contains `needle`.
 fn holders(needle: &str) -> Vec<(i32, i32)> {
-    let out = std::process::Command::new("ps")
+    let out = multitop_spawn::command("ps")
         .args(["-axo", "pid=,ppid=,command="])
         .output()
         .expect("ps runs");
@@ -45,7 +45,7 @@ struct ReapOnDrop(String);
 impl Drop for ReapOnDrop {
     fn drop(&mut self) {
         for (pid, _) in holders(&self.0) {
-            let _ = std::process::Command::new("kill")
+            let _ = multitop_spawn::command("kill")
                 .args(["-9", &pid.to_string()])
                 .status();
         }

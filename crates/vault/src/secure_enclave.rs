@@ -191,8 +191,7 @@ impl SecureEnclave {
     #[must_use]
     pub fn is_available() -> bool {
         // Use LAContext to properly check biometric enrollment
-        use std::process::Command;
-        let output = Command::new("bioutil").args(["-rs"]).output();
+        let output = multitop_spawn::command("bioutil").args(["-rs"]).output();
         match output {
             Ok(out) => {
                 let stdout = String::from_utf8_lossy(&out.stdout);

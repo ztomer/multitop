@@ -194,7 +194,7 @@ pub fn detached(mut cmd: Command) -> Command {
 
 #[must_use]
 pub fn ssh_command(server: &Server) -> Command {
-    let mut cmd = detached(Command::new("ssh"));
+    let mut cmd = detached(multitop_spawn::tokio_command("ssh"));
     cmd.env("LC_ALL", "C").env("LANG", "C");
     cmd.args(SSH_OPTS);
     cmd.args(active_multiplex_opts());

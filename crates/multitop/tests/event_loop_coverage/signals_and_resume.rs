@@ -20,7 +20,7 @@ async fn a_termination_signal_leaves_through_the_normal_exit() {
     let signaller = tokio::spawn(async {
         // Long enough for the loop to have installed its handlers.
         tokio::time::sleep(Duration::from_millis(300)).await;
-        let _ = std::process::Command::new("kill")
+        let _ = multitop_spawn::command("kill")
             .arg("-TERM")
             .arg(std::process::id().to_string())
             .status();
@@ -63,7 +63,7 @@ async fn a_resume_redraws_rather_than_leaving_the_shell_s_output_on_screen() {
 
     let signaller = tokio::spawn(async {
         tokio::time::sleep(Duration::from_millis(300)).await;
-        let _ = std::process::Command::new("kill")
+        let _ = multitop_spawn::command("kill")
             .arg("-CONT")
             .arg(std::process::id().to_string())
             .status();

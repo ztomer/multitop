@@ -9,6 +9,8 @@ description = "Multi-server TUI dashboard over SSH"
 workspace = true
 
 [dependencies]
+# Every process starts by absolute path through it (MON.SPAWNPATHPROBE; clippy.toml disallows Command::new).
+multitop-spawn = { path = "../spawn", features = ["tokio"] }
 crossterm = { version = "0.29", features = ["event-stream"] }
 # Already in the tree as a dependency of crossterm's event-stream; a direct
 # dependency is what lets the SIGUSR1/SIGUSR2 diagnostic dump use it.
@@ -86,6 +88,10 @@ harness = false
 # panics instead of signalling (MON.TESTREALKILL), so no test entry point has
 # to remember a latch.
 test-suite = []
+
+[build-dependencies]
+# Every process starts by absolute path through it (MON.SPAWNPATHPROBE; clippy.toml disallows Command::new).
+multitop-spawn = { path = "../spawn" }
 
 [dev-dependencies]
 # Itself, with `test-suite` on: see that feature.

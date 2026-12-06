@@ -17,7 +17,6 @@ use multitop::history::History;
 use multitop::panel::Panel;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 mod common;
 
@@ -59,7 +58,7 @@ fn a_test_with_no_gatesrc_leaves_the_home_history_cache_untouched() {
     std::fs::write(cache.join(format!("{PLANTED_HOST}.zst")), planted).expect("plant");
     let before = snapshot(home.path()).expect("read the planted home");
 
-    let out = Command::new(std::env::current_exe().expect("this test binary"))
+    let out = multitop_spawn::command(std::env::current_exe().expect("this test binary"))
         .args([
             "child",
             "--exact",

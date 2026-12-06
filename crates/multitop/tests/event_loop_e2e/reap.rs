@@ -66,7 +66,7 @@ async fn victim() {
 
 /// The pids of every process whose command line carries `token`.
 fn holders(token: &str) -> Vec<i32> {
-    let out = std::process::Command::new("pgrep")
+    let out = multitop_spawn::command("pgrep")
         .args(["-f", &format!("reap-{token}")])
         .output()
         .expect("pgrep runs");
@@ -85,7 +85,7 @@ impl Drop for ReapOnDrop {
     fn drop(&mut self) {
         // `kill(1)` rather than `libc::kill`: no `unsafe` in a test file.
         for pid in holders(&self.0) {
-            let _ = std::process::Command::new("kill")
+            let _ = multitop_spawn::command("kill")
                 .args(["-9", &pid.to_string()])
                 .status();
         }
@@ -108,7 +108,7 @@ fn run_victim(mode: &str) {
     let token = format!("{}-{mode}", std::process::id());
     let _reap = ReapOnDrop(token.clone());
     let mut child = VictimGuard(
-        std::process::Command::new(std::env::current_exe().expect("own exe"))
+        multitop_spawn::command(std::env::current_exe().expect("own exe"))
             .args(["--ignored", "--exact", "reap::victim", "--nocapture"])
             .env(TOKEN_VAR, &token)
             .env(MODE_VAR, mode)

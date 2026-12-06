@@ -10,7 +10,7 @@
 #![cfg(test)]
 
 use std::io::{Read, Write};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use multitop_agent::exec::ExecFrame;
@@ -18,7 +18,7 @@ use multitop_agent::proto::{encode_packet, Payload};
 
 /// `(pid, ppid)` of every process whose command line contains `needle`.
 fn holders(needle: &str) -> Vec<(i32, i32)> {
-    let out = Command::new("ps")
+    let out = multitop_spawn::command("ps")
         .args(["-axo", "pid=,ppid=,command="])
         .output()
         .expect("ps runs");
@@ -38,7 +38,9 @@ struct ReapOnDrop(String);
 impl Drop for ReapOnDrop {
     fn drop(&mut self) {
         for (pid, _) in holders(&self.0) {
-            let _ = Command::new("kill").args(["-9", &pid.to_string()]).status();
+            let _ = multitop_spawn::command("kill")
+                .args(["-9", &pid.to_string()])
+                .status();
         }
     }
 }
@@ -56,7 +58,7 @@ fn a_term_to_the_agent_reaps_a_command_that_ignores_the_hangup() {
     let ready = format!("ready-{secs}");
     let command = format!("trap '' HUP; echo {ready}; {needle}");
 
-    let mut agent = Command::new(env!("CARGO_BIN_EXE_multitop-agent"))
+    let mut agent = multitop_spawn::command(env!("CARGO_BIN_EXE_multitop-agent"))
         .env(
             "HOME",
             multitop_testassert::home::bare_home(env!("CARGO_TARGET_TMPDIR")),
@@ -103,7 +105,7 @@ fn a_term_to_the_agent_reaps_a_command_that_ignores_the_hangup() {
     }
 
     // The client's stop.
-    let sent = Command::new("kill")
+    let sent = multitop_spawn::command("kill")
         .args(["-TERM", &agent.id().to_string()])
         .status()
         .expect("kill runs");

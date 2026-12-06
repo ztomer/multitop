@@ -187,7 +187,7 @@ fn get_available_memory_kib() -> Option<u64> {
     #[cfg(target_os = "macos")]
     {
         available_kib_from(|name| {
-            std::process::Command::new("sysctl")
+            multitop_spawn::command("sysctl")
                 .args(["-n", name])
                 .output()
                 .ok()

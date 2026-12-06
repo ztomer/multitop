@@ -249,7 +249,7 @@ fn output(cmd: &mut Command) -> Option<String> {
 
 impl System for Live {
     fn launchctl_list(&self) -> Option<String> {
-        output(Command::new("launchctl").arg("list"))
+        output(multitop_spawn::command("launchctl").arg("list"))
     }
 
     fn agent_labels(&self) -> Vec<String> {
@@ -270,7 +270,7 @@ impl System for Live {
             .iter()
             .filter_map(|p| {
                 output(
-                    Command::new("plutil")
+                    multitop_spawn::command("plutil")
                         .args(["-extract", "Label", "raw", "-o", "-"])
                         .arg(p),
                 )
@@ -290,7 +290,7 @@ impl System for Live {
             .collect::<Vec<_>>()
             .join(",");
         // `ps` exits 1 when one PID has gone; what it printed still counts.
-        Command::new("ps")
+        multitop_spawn::command("ps")
             .args(["-o", "pid=,etime=", "-p", &list])
             .output()
             .map_or_default(|o| String::from_utf8_lossy(&o.stdout).into_owned())

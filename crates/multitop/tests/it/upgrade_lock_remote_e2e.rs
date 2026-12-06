@@ -111,7 +111,7 @@ fn probe(script: &str) -> bool {
         return false;
     };
     let sh = multitop::ssh_opts::sh_quote(script);
-    std::process::Command::new("ssh")
+    multitop_spawn::command("ssh")
         .args([
             "-o",
             "BatchMode=yes",

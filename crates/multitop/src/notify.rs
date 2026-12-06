@@ -143,7 +143,7 @@ async fn dispatch_all(title: &str, body: &str, targets: &[AlertTarget]) {
 async fn post_webhook(url: &str, title: &str, body: &str) -> std::io::Result<()> {
     // Uses curl for universal zero-dependency, non-blocking webhook delivery
     // (native on macOS and all Linux distributions).
-    let mut cmd = tokio::process::Command::new("curl");
+    let mut cmd = multitop_spawn::tokio_command("curl");
     cmd.arg("-s")
         .arg("-X")
         .arg("POST")
@@ -167,14 +167,14 @@ async fn send_desktop_notification(title: &str, body: &str) -> std::io::Result<(
             body.replace('"', "\\\""),
             title.replace('"', "\\\"")
         );
-        let mut cmd = tokio::process::Command::new("osascript");
+        let mut cmd = multitop_spawn::tokio_command("osascript");
         cmd.arg("-e").arg(script);
         let _ = cmd.status().await;
     }
 
     #[cfg(not(target_os = "macos"))]
     {
-        let mut cmd = tokio::process::Command::new("notify-send");
+        let mut cmd = multitop_spawn::tokio_command("notify-send");
         cmd.arg(title).arg(body);
         let _ = cmd.status().await;
     }

@@ -24,6 +24,11 @@
       "file": "crates/multitop/src/tasks/upgrade.rs",
       "text": "return Report::default();",
       "reason": "attempt_once when ssh::spawn_exec cannot start the child (no ssh binary, or no agent executable for a local host): the suite always has both, and pointing MULTITOP_AGENT_EXE elsewhere would race every other test in the binary; the line it sends is spawn_failure's, tested in stream_tests"
+    },
+    {
+      "file": "crates/multitop/src/tasks/ops_agent.rs",
+      "text": "let err = multitop_spawn::command(binary).arg(\"--ops-agent\").exec();",
+      "reason": "hand_over's exec REPLACES the process (the launchd ops agent handing over to a newly installed binary): a test reaching it would become that binary; MON.SPAWNPATHPROBE only moved the line onto multitop_spawn::command"
     }
   ]
 }

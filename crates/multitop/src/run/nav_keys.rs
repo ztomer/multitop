@@ -191,7 +191,7 @@ pub(super) fn yank_selected_host(app: &App) {
     // Try pbcopy (macOS) then xclip/xsel (Linux), best effort.
     #[cfg(target_os = "macos")]
     {
-        let _ = std::process::Command::new("pbcopy")
+        let _ = multitop_spawn::command("pbcopy")
             .stdin(std::process::Stdio::piped())
             .spawn()
             .and_then(|mut child| {
@@ -205,7 +205,7 @@ pub(super) fn yank_selected_host(app: &App) {
     #[cfg(target_os = "linux")]
     {
         for prog in ["xclip", "xsel"] {
-            let mut cmd = std::process::Command::new(prog);
+            let mut cmd = multitop_spawn::command(prog);
             if prog == "xclip" {
                 cmd.args(["-selection", "clipboard"]);
             }

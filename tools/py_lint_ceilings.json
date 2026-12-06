@@ -9,7 +9,7 @@
   "tests/test_exec_live.py": 9,
   "tests/test_gate_lock.py": 10,
   "tests/test_install_replace.py": 9,
-  "tests/test_nested_cargo_build_dir.py": 5,
+  "tests/test_nested_cargo_build_dir.py": 4,
   "tests/test_ops_agent_install.py": 18,
   "tests/test_probe_discover.py": 10,
   "tests/test_release_one_push.py": 5,

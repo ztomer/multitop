@@ -179,7 +179,7 @@ pub fn replaced(binary: &Path, started: Option<SystemTime>) -> bool {
 /// returns when it failed - and then the agent cannot go on as the thing
 /// the operator installed, so it says so and lets launchd try again.
 fn hand_over(binary: &Path) -> ExitCode {
-    let err = std::process::Command::new(binary).arg("--ops-agent").exec();
+    let err = multitop_spawn::command(binary).arg("--ops-agent").exec();
     eprintln!("[Error] the new binary could not be run: {err}");
     ExitCode::FAILURE
 }

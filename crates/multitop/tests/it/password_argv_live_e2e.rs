@@ -109,7 +109,7 @@ fn live_server() -> Option<Server> {
 /// own source text echoed in the invocation. The claim is about the process this
 /// program spawned, so ask about exactly that process.
 fn args_of(pid: u32) -> String {
-    std::process::Command::new("/bin/ps")
+    multitop_spawn::command("/bin/ps")
         .args(["-ww", "-p", &pid.to_string(), "-o", "args="])
         .output()
         .map_or_default(|o| String::from_utf8_lossy(&o.stdout).into_owned())

@@ -9,6 +9,21 @@ document for anything before this point.
 
 ## Unreleased
 
+### Changed — every process starts by absolute path, resolved in process (MON.SPAWNPATHPROBE)
+
+`Command::new("ps")` hands a bare name to `posix_spawnp`, which on macOS creates one failed
+process for every PATH entry ahead of the program's: with /usr/bin at PATH entry 17, each
+`pbcopy`, `plutil`, `launchctl`, `pgrep`, `ps`, `kill` the binaries and tests started cost 16
+first (4,384 in one coverage run on 2026-12-05, eslogger). The new `multitop-spawn` crate walks
+the PATH the child gets in process (the maintained `which` crate over the entries ahead of the
+first relative one), spawns the absolute path, keeps argv[0] the name the caller wrote, and
+leaves a name nothing holds bare. It reads PATH per call, so PATH-prepended test fakes and a
+Linux host's layout still win; a contract test holds it to `command -v`. clippy.toml disallows
+`std::process::Command::new` and `tokio::process::Command::new` everywhere but that crate (its
+own clippy.toml is the exemption), so a new bare spawn is a clippy error. Measured under
+`tools/coverage_check.sh` with eslogger (calibrated: 50 planted `posix_spawnp` of `ps`, 850 of
+850): failed PATH probes 3,165 at the base commit (06ea6ca, 2026-12-06; 0.53 s of summed lifetime, load 29-32), 0 after.
+
 ### Changed — one integration test binary per crate, not 110 (MON.SPAWNTESTBINS)
 
 Every `tests/*.rs` and `tests/*/main.rs` was a test binary of its own: `cargo test

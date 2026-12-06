@@ -9,6 +9,8 @@ description = "Encrypted sudo password vault with biometric unlock"
 workspace = true
 
 [dependencies]
+# Every process starts by absolute path through it (MON.SPAWNPATHPROBE; clippy.toml disallows Command::new).
+multitop-spawn = { path = "../spawn" }
 # Crypto
 #
 # One RustCrypto generation for everything THIS CRATE declares. `sha2` was

@@ -9,8 +9,6 @@
 //! other half: an in-process run under the suite's bare `HOME` sees no rc file.
 #![cfg(test)]
 
-use std::process::Command;
-
 use multitop_agent::exec::run::{run, Request};
 use multitop_agent::exec::script::wrap;
 use multitop_agent::exec::{ExecFrame, Stream};
@@ -31,7 +29,7 @@ fn an_alias_from_the_operators_rc_file_resolves() {
     for name in [".zshrc", ".bashrc"] {
         std::fs::write(home.path().join(name), &rc).expect("the fixture rc");
     }
-    let out = Command::new("/bin/sh")
+    let out = multitop_spawn::command("/bin/sh")
         .arg("-c")
         .arg(wrap(ALIAS, false))
         .env("HOME", home.path())
@@ -51,7 +49,7 @@ fn an_alias_from_the_operators_rc_file_resolves() {
 #[test]
 fn without_the_rc_file_the_alias_is_not_there() {
     let home = tempfile::tempdir().expect("an empty HOME");
-    let out = Command::new("/bin/sh")
+    let out = multitop_spawn::command("/bin/sh")
         .arg("-c")
         .arg(wrap(ALIAS, false))
         .env("HOME", home.path())

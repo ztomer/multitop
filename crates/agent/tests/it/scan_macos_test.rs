@@ -20,14 +20,14 @@ fn the_scan_reads_every_process_this_user_owns() {
     let mut pids = Vec::new();
     scan_macos(&mut out, &mut pids);
     let uid = String::from_utf8(
-        std::process::Command::new("id")
+        multitop_spawn::command("id")
             .arg("-u")
             .output()
             .expect("id runs")
             .stdout,
     )
     .expect("utf-8");
-    let listed = std::process::Command::new("pgrep")
+    let listed = multitop_spawn::command("pgrep")
         .args(["-U", uid.trim(), "."])
         .output()
         .expect("pgrep runs");
@@ -64,7 +64,7 @@ fn the_scan_reads_every_process_this_user_owns() {
 /// `ps -o rss=` (KiB) for one live, idle child.
 #[test]
 fn rss_matches_ps_for_a_live_process() {
-    let mut child = std::process::Command::new("sleep")
+    let mut child = multitop_spawn::command("sleep")
         .arg("30")
         .spawn()
         .expect("sleep spawns");
@@ -73,7 +73,7 @@ fn rss_matches_ps_for_a_live_process() {
     let mut out = Vec::new();
     let mut pids = Vec::new();
     scan_macos(&mut out, &mut pids);
-    let ps = std::process::Command::new("ps")
+    let ps = multitop_spawn::command("ps")
         .args(["-o", "rss=", "-p", &pid.to_string()])
         .output()
         .expect("ps runs");
@@ -86,7 +86,7 @@ fn rss_matches_ps_for_a_live_process() {
         * 1024;
     // `getconf` asks the same OS value as `sysconf(_SC_PAGESIZE)`, with no `unsafe`.
     let page: u64 = String::from_utf8_lossy(
-        &std::process::Command::new("getconf")
+        &multitop_spawn::command("getconf")
             .arg("PAGESIZE")
             .output()
             .expect("getconf runs")

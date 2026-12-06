@@ -1519,6 +1519,7 @@ dependencies = [
  "libc",
  "multitop",
  "multitop-agent",
+ "multitop-spawn",
  "multitop-testassert",
  "multitop-vault",
  "qrcode",
@@ -1552,6 +1553,7 @@ version = "0.69.9"
 dependencies = [
  "libc",
  "mach2",
+ "multitop-spawn",
  "multitop-testassert",
  "num-traits",
  "rmcp",
@@ -1559,6 +1561,15 @@ dependencies = [
  "tempfile",
  "tokio",
  "vte",
+]
+
+[[package]]
+name = "multitop-spawn"
+version = "0.69.9"
+dependencies = [
+ "tempfile",
+ "tokio",
+ "which",
 ]
 
 [[package]]
@@ -1578,6 +1589,7 @@ dependencies = [
  "hkdf",
  "keyring",
  "libc",
+ "multitop-spawn",
  "multitop-testassert",
  "rand",
  "secrecy",
@@ -3064,6 +3076,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f5f280bbb2b287bc8e7de7e3852945a0ff50d1bbcb5ed42b6c7a568c546df171"
 dependencies = [
  "rustls-pki-types",
+]
+
+[[package]]
+name = "which"
+version = "8.0.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "02dcfab1bfc27ac683a5d3575510a6790986484b7ff56ccfc0aece0ec490f7db"
+dependencies = [
+ "libc",
 ]
 
 [[package]]

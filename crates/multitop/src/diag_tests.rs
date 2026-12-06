@@ -198,7 +198,7 @@ fn a_real_sigusr2_writes_a_signal_tier_dump() {
     }
     assert!(d.ready(), "the diagnostic thread never became ready");
 
-    std::process::Command::new("kill")
+    multitop_spawn::command("kill")
         .arg("-USR2")
         .arg(std::process::id().to_string())
         .status()

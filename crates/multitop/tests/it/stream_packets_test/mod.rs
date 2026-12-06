@@ -28,7 +28,6 @@ use multitop_agent::proc::Usage;
 use multitop_agent::proto::{encode_packet, Payload};
 use multitop_agent::render::Snapshot;
 use tokio::io::{AsyncBufReadExt as _, BufReader};
-use tokio::process::Command;
 
 fn snapshot(host: &str) -> Snapshot {
     Snapshot {
@@ -84,7 +83,7 @@ fn stream_from(stdout: &str, stderr: &str) -> PacketStream {
 /// control the *order* stdout and stderr close in.
 fn stream_from_script(script: &str) -> PacketStream {
     let script = script.to_string();
-    let mut child = Command::new("sh")
+    let mut child = multitop_spawn::tokio_command("sh")
         .arg("-c")
         .arg(script)
         .stdin(Stdio::null())

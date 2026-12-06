@@ -10,7 +10,7 @@
 
 use std::io::Write;
 use std::os::fd::IntoRawFd;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use multitop_agent::exec::pty::Child;
@@ -25,7 +25,7 @@ const QUEUED: usize = 12 * 1024;
 
 /// Whether `pid` has exited and waits to be reaped: `ps` says `Z`.
 fn is_zombie(pid: u32) -> bool {
-    Command::new("ps")
+    multitop_spawn::command("ps")
         .args(["-o", "stat=", "-p", &pid.to_string()])
         .stdin(Stdio::null())
         .output()
@@ -81,7 +81,7 @@ fn stderr_still_queued_when_the_child_is_reaped_is_delivered_whole() {
     // Exited before the pump starts, and not reaped: the pump's first wait
     // finds it gone while both pipes still hold a read's worth and more.
     let mut exited = ReapOnDrop(
-        Command::new("true")
+        multitop_spawn::command("true")
             .stdin(Stdio::null())
             .spawn()
             .expect("spawn true"),

@@ -5,3 +5,11 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
+
+# Every process starts through `multitop_spawn::command` (MON.SPAWNPATHPROBE): a bare name handed
+# to `posix_spawnp` costs one failed process per PATH entry ahead of the program's on macOS
+# (16 for anything in /usr/bin). crates/spawn/clippy.toml is the one exemption.
+disallowed-methods = [
+    { path = "std::process::Command::new", reason = "start it with multitop_spawn::command: one in-process PATH walk, then posix_spawn of the absolute path (MON.SPAWNPATHPROBE)" },
+    { path = "tokio::process::Command::new", reason = "start it with multitop_spawn::tokio_command (MON.SPAWNPATHPROBE)", allow-invalid = true },
+]

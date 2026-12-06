@@ -122,7 +122,7 @@ mod upload_command_tests {
     fn run(payload: &[u8], expected: usize, home: &std::path::Path) -> (bool, bool) {
         let script = upload_command("deadbeef", "tok", expected).replace("~/", "$HOME/");
         let mut child = Reap::spawn(
-            std::process::Command::new("sh")
+            multitop_spawn::command("sh")
                 .arg("-c")
                 .arg(&script)
                 .env("HOME", home)
@@ -173,7 +173,7 @@ mod upload_command_tests {
         let (tx, rx) = std::sync::mpsc::channel();
         let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let child = Reap::spawn(
-                std::process::Command::new("sh")
+                multitop_spawn::command("sh")
                     .arg("-c")
                     .arg("exec sleep 30")
                     .stdin(std::process::Stdio::piped()),
@@ -183,7 +183,7 @@ mod upload_command_tests {
         }));
         assert!(unwound.is_err(), "the panic must have been caught");
         let pid = rx.recv().expect("the spawn reported its pid");
-        let alive = std::process::Command::new("kill")
+        let alive = multitop_spawn::command("kill")
             .arg("-0")
             .arg(pid.to_string())
             .status()

@@ -204,7 +204,7 @@ mod tests {
 
     impl Agent {
         async fn cat(bytes: &[u8]) -> Self {
-            let mut child = tokio::process::Command::new("cat")
+            let mut child = multitop_spawn::tokio_command("cat")
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())

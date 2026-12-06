@@ -11,7 +11,7 @@
 #![cfg(test)]
 
 use std::io::{BufRead, BufReader, Write};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
@@ -51,7 +51,7 @@ impl Drop for Server {
 
 impl Server {
     fn start() -> Result<Self, String> {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_multitop-agent"))
+        let mut child = multitop_spawn::command(env!("CARGO_BIN_EXE_multitop-agent"))
             .arg("mcp")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

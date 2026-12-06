@@ -34,7 +34,7 @@ cd "$ROOT"
 # The crates that carry `version.workspace = true`: the only lockfile entries a bump moves. The vault
 # has a version of its own and registry crates are not ours, so neither is matched by number.
 # tests/test_ship_release.py holds this list to the crates' own manifests.
-WORKSPACE_CRATES="multitop multitop-agent multitop-testassert"
+WORKSPACE_CRATES="multitop multitop-agent multitop-spawn multitop-testassert"
 
 VERSION="${1:-}"
 VERSION="${VERSION#v}"

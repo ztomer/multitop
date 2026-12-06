@@ -276,7 +276,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn get_client_rss_mib() -> f64 {
     let pid = std::process::id();
-    let output = std::process::Command::new("ps")
+    let output = multitop_spawn::command("ps")
         .args(["-o", "rss=", "-p", &pid.to_string()])
         .output();
     if let Ok(out) = output {

@@ -277,7 +277,7 @@ mod tests {
             "{}::restore_reports_into_a_dead_stderr",
             module_path!().split_once("::").map_or("", |(_, rest)| rest)
         );
-        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+        let mut child = multitop_spawn::command(std::env::current_exe().unwrap())
             .args([name.as_str(), "--exact", "--nocapture", "--test-threads=1"])
             .env(DEAD_STDERR_CHILD, "1")
             .stdin(std::process::Stdio::null())
@@ -346,7 +346,7 @@ mod tests {
             ("-CONT", SignalAction::Resumed),
             ("-HUP", SignalAction::Quit),
         ] {
-            let sent = std::process::Command::new("kill")
+            let sent = multitop_spawn::command("kill")
                 .arg(arg)
                 .arg(std::process::id().to_string())
                 .status()

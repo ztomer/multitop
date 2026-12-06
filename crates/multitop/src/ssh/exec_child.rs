@@ -61,7 +61,7 @@ impl Drop for ExecChild {
         };
         // `kill(1)`, not `libc::kill`: this crate denies `unsafe_code`. The pid
         // cannot be reused yet, since `child` is not reaped until below.
-        let termed = std::process::Command::new("kill")
+        let termed = multitop_spawn::command("kill")
             .args(["-TERM", &pid.to_string()])
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())

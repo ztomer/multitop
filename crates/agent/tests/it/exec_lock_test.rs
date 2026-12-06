@@ -8,7 +8,7 @@
 
 use multitop_agent::exec::lock::{acquire, Denied};
 use std::fs;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 fn lock_in(dir: &tempfile::TempDir) -> std::path::PathBuf {
     dir.path().join("locks").join("upgrade.lock")
@@ -16,7 +16,10 @@ fn lock_in(dir: &tempfile::TempDir) -> std::path::PathBuf {
 
 /// A pid no process holds: a child that has already been reaped.
 fn dead_pid() -> u32 {
-    let mut child = Command::new("true").stdin(Stdio::null()).spawn().unwrap();
+    let mut child = multitop_spawn::command("true")
+        .stdin(Stdio::null())
+        .spawn()
+        .unwrap();
     let pid = child.id();
     child.wait().unwrap();
     pid

@@ -11,7 +11,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use tokio::io::AsyncReadExt;
-use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+use tokio::process::{Child, ChildStdin, ChildStdout};
 use tokio::task::JoinHandle;
 
 use super::catalogue;
@@ -91,7 +91,7 @@ pub async fn open(
             c
         }
         Source::Command(command) if ssh::is_local(server) => {
-            let mut c = ssh::detached(Command::new("sh"));
+            let mut c = ssh::detached(multitop_spawn::tokio_command("sh"));
             c.arg("-c").arg(command);
             c
         }

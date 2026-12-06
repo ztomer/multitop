@@ -41,7 +41,7 @@ impl Write for Vanishing {
 }
 
 fn holders(token: &str) -> Vec<i32> {
-    let out = std::process::Command::new("pgrep")
+    let out = multitop_spawn::command("pgrep")
         .args(["-f", token])
         .output()
         .expect("pgrep runs");
@@ -58,7 +58,7 @@ impl Drop for ReapOnDrop {
     fn drop(&mut self) {
         // `kill(1)` rather than `libc::kill`: no `unsafe` in a test file.
         for pid in holders(&self.0) {
-            let _ = std::process::Command::new("kill")
+            let _ = multitop_spawn::command("kill")
                 .args(["-9", &pid.to_string()])
                 .status();
         }

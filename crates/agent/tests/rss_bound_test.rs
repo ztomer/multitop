@@ -27,7 +27,7 @@
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use multitop_agent::monitor::Monitor;
@@ -138,7 +138,7 @@ impl Churn {
     fn spawn(&mut self) {
         let link = &self.links[self.next % self.links.len()];
         self.next += 1;
-        let child = Command::new(link)
+        let child = multitop_spawn::command(link)
             .arg(CHILD_LIFETIME_SECS)
             .stdin(Stdio::null())
             .stdout(Stdio::null())

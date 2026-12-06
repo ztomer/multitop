@@ -287,6 +287,6 @@ def test_the_real_lockfiles_agree_with_the_manifest_for_every_crate_the_kit_rewr
     version = re.search(r'\[workspace\.package\]\nversion = "([^"]+)"', (REPO / "Cargo.toml").read_text())[1]
     for lock in (REPO / "Cargo.lock", REPO / "fuzz" / "Cargo.lock"):
         found = _versions(lock)
-        for name in ("multitop", "multitop-agent", "multitop-testassert"):
+        for name in ("multitop", "multitop-agent", "multitop-spawn", "multitop-testassert"):
             if name in found:
                 assert found[name] == version, f"{lock.relative_to(REPO)} names {name} {found[name]}, not {version}"  # noqa: S101

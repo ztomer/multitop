@@ -1,0 +1,23 @@
+[package]
+name = "multitop-spawn"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Every process this workspace starts, by absolute path: one in-process PATH walk per spawn"
+
+[lints]
+workspace = true
+
+[dependencies]
+# The PATH walk's engine (house rule 19: maintained package before a part): `which_in` over the
+# absolute prefix of the PATH the child gets. The policy around it -- what is resolved at all,
+# relative entries as a barrier, an unfound name left bare, argv[0] kept -- is ours (src/lib.rs).
+which = { version = "8.0.7", default-features = false, features = ["real-sys"] }
+# Only multitop starts processes under tokio; the agent and vault never pull tokio's process half.
+tokio = { version = "1", default-features = false, features = ["process"], optional = true }
+
+[features]
+tokio = ["dep:tokio"]
+
+[dev-dependencies]
+tempfile = "3"

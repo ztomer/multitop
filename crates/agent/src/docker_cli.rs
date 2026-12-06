@@ -1,11 +1,10 @@
 //! Docker CLI fallback helper for system docker command invocations.
 
 use std::collections::HashMap;
-use std::process::Command;
 
 #[must_use]
 pub fn docker_cli(args: &[&str]) -> Option<String> {
-    let out = Command::new("docker").args(args).output().ok()?;
+    let out = multitop_spawn::command("docker").args(args).output().ok()?;
     if !out.status.success() {
         return None;
     }
