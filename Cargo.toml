@@ -47,6 +47,16 @@ inherits = "release"
 lto = "thin"
 codegen-units = 16
 
+# Every vault test derives an Argon2id key (t=1, 32 MiB): at dev's opt-level 0 one derivation took
+# 0.5-1 s and the vault crate's tests spent 40 CPU-s, at 3 about 20 (MON.TAUDARGONDEV). `test`
+# inherits these, so goh's coverage build (cargo test under llvm-cov show-env) gets them too; the
+# parameters the tests assert are untouched. tests/test_kdf_dev_profile.py.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
+
 # The agent is uploaded to every monitored host on first connect, so it is
 # tuned for size. Its work is a few hundred microseconds of /proc parsing;
 # opt-level "s" costs nothing measurable and saves ~40% of the transfer.
