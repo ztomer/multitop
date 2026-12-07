@@ -1,7 +1,10 @@
 # Deprecations the Android build prints that no code in this repo can fix, each
-# held with its reason (tools/android_deprecations.py). One per line:
-#   <substring of the printed line> | <why it may stand, and what retires it>
-# An entry whose line stops printing fails the gate until it is deleted.
-Configuration.setVisible(boolean) method has been deprecated | AGP 9.4.1 calls it (BasePlugin.createAndroidJdkImageConfiguration); retires with the AGP release that stops
-A terminally deprecated method in sun.misc.Unsafe has been called | the JVM (24+) warning that ktlint 1.8.0's embedded kotlin-compiler-embeddable 2.2.21 calls sun.misc.Unsafe::objectFieldOffset; retires with the ktlint release that embeds a compiler past it
-The Task.getAnt() method has been deprecated | Gradle 9.9.0: kover 0.9.11 (the newest release) calls it in koverCachedVerify; retires with the kover release that stops
+# held by its caller, with its reason (tools/android_deprecations.py). One per line:
+#   <substring of the printed line> @ <caller: a class or package prefix> | <why it may stand, and what retires it>
+# The caller is the first non-platform frame of the stack Gradle prints under
+# the line (tools/android_gate.sh runs it with --stacktrace), or the class the
+# JVM names as having called. An entry whose line stops printing fails the gate
+# until it is deleted.
+Configuration.setVisible(boolean) method has been deprecated @ kotlinx.kover | Kover 0.9.11 (the newest release) calls it in ConfigurationsKt and PrepareKover; fixed upstream (Kotlin/kotlinx-kover#838, issue #836), retires with the next Kover release
+A terminally deprecated method in sun.misc.Unsafe has been called @ org.jetbrains.kotlin.com.intellij | the JVM (24+) warning that ktlint 1.8.0's embedded kotlin-compiler-embeddable 2.2.21 calls sun.misc.Unsafe::objectFieldOffset; retires with the ktlint release that embeds a compiler past it
+The Task.getAnt() method has been deprecated @ kotlinx.kover | Gradle 9.9.0: kover 0.9.11 (the newest release) calls it in koverCachedVerify; retires with the kover release that stops

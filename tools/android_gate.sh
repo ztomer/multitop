@@ -6,8 +6,8 @@
 # one whole number, read by the Gradle build and recorded in docs/roadmap.md A2.2) --
 # then two checks Gradle cannot make itself:
 #
-#   * every deprecation the build prints is held, with its reason, in
-#     android/gradle_deprecations.txt (tools/android_deprecations.py, a ratchet:
+#   * every deprecation the build prints is held, by its caller and with its
+#     reason, in android/gradle_deprecations.txt (tools/android_deprecations.py, a ratchet:
 #     a new one fails, and an entry that stopped firing fails until deleted);
 #   * the APK packages 64-bit ABIs only.
 #
@@ -97,12 +97,14 @@ trap 'rm -f "$log"' EXIT
 section "android companion"
 # `clean` first: a task Gradle skips as up to date prints none of its warnings,
 # so the deprecation ratchet below would see a different log on every run.
+# --stacktrace: every deprecation prints the stack that names its caller, and
+# the ratchet holds each one by caller, never by message alone.
 floor="$(tr -d '[:space:]' <tools/android_coverage_floor.txt)"
 case "$floor" in
     '' | *[!0-9]*) die "tools/android_coverage_floor.txt must hold one whole number, found '$floor'" ;;
 esac
 info "ktlint, lint, unit tests, a ${floor}% line-coverage floor and a debug build from clean (warnings are errors)"
-if ! (cd android && ./gradlew --no-daemon --console=plain \
+if ! (cd android && ./gradlew --no-daemon --console=plain --stacktrace \
     clean ktlintCheck lintDebug testDebugUnitTest koverVerify assembleDebug) >"$log" 2>&1 </dev/null; then
     python3 "$GOH/lib/fail_lines.py" "$log" >&2 || true
     tail -60 "$log" >&2

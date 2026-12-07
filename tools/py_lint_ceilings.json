@@ -18,7 +18,7 @@
   "tests/test_tmux_harness.py": 9,
   "tests/tmux_harness.py": 16,
   "tools/_doc_paths_probe.py": 6,
-  "tools/android_deprecations.py": 3,
+  "tools/android_deprecations.py": 1,
   "tools/bench_check.py": 8,
   "tools/check_agent_version.py": 1,
   "tools/check_codesign.py": 12,

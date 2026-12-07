@@ -9,6 +9,20 @@ document for anything before this point.
 
 ## Unreleased
 
+### Changed — AGP 9.5.3, and the Android deprecation ratchet holds each one by caller (MON.GRADLESETVISIBLE)
+
+Gradle 9.9.3 prints `Configuration.setVisible(boolean) method has been deprecated` (removed in
+Gradle 11) while configuring the app. Run with `--stacktrace`, the 55 calls came from two
+callers: AGP 9.4.1 (51) and Kover 0.9.11 (4). AGP 9.5.3, the newest stable, makes none of them;
+Kover's four are fixed upstream (Kotlin/kotlinx-kover#838) and retire with its next release. The
+ratchet held the message alone, under the reason "AGP 9.4.1 calls it", so it never saw Kover and
+would not have seen AGP call it again. `tools/android_gate.sh` now runs Gradle with
+`--stacktrace`, and `tools/android_deprecations.py` names each finding's caller (the first
+non-platform frame, or the class the JVM says made the call): an entry is
+`<substring> @ <caller prefix> | <reason>`, holds only that caller, and a finding with no caller
+printed cannot be held. On AGP 9.4.1 the ratchet now reports eight new `com.android.build`
+callers; on 9.5.3 the gate is green.
+
 ### Changed — every process starts by absolute path, resolved in process (MON.SPAWNPATHPROBE)
 
 `Command::new("ps")` hands a bare name to `posix_spawnp`, which on macOS creates one failed
