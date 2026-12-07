@@ -9,6 +9,19 @@ document for anything before this point.
 
 ## Unreleased
 
+### Changed — the Configuration panel's key sweep walks distinct states, 18 s to 2 s (MON.TAUDSWEEP)
+
+`every_short_key_sequence_in_the_panel_renders` drove all 4,096 three-key sequences from the open
+panel, each through a fresh harness with a draw after every press: 18 to 21 s alone, the slowest
+test in the workspace. Most sequences re-reached a state an earlier prefix had already drawn. The
+sweep now walks breadth-first over distinct states: each state is copied and pressed once with
+each of the same 16 keys to the same depth, and a child already seen is drawn but not expanded.
+A state is the whole rendered frame and cursor, every app, panel and password-manager field, the
+files in the config directory and the credential store. A one-off run against the per-sequence
+walk drew exactly the same set of 469 distinct frames (505 states, 864 children instead of
+16,384 presses); alone it takes 1.8 to 2.0 s. A render panic planted in a state only three
+presses deep still fails it, and so does a state key that stops telling states apart.
+
 ### Changed — AGP 9.5.3, and the Android deprecation ratchet holds each one by caller (MON.GRADLESETVISIBLE)
 
 Gradle 9.9.3 prints `Configuration.setVisible(boolean) method has been deprecated` (removed in

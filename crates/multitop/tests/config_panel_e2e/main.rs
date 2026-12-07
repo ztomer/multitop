@@ -226,4 +226,5 @@ async fn setup() -> tokio::sync::MutexGuard<'static, ()> {
 
 mod password_editor;
 mod render_and_sweep;
+mod state_walk;
 mod vault_creation;

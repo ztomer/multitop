@@ -65,33 +65,30 @@ const DEPTH: usize = 3;
 ///
 /// The class is "a state the panel can reach that the renderer cannot draw",
 /// and only walking the reachable states rules it out.
+///
+/// The walk is over distinct STATES, not over the 16^3 sequences. It ran one
+/// fresh harness per sequence, 4,096 of them, and most re-reached a state an
+/// earlier prefix had already drawn: 18 s alone, the slowest test in the
+/// workspace. Breadth-first, each state is expanded once, by every key, from a
+/// copy of it ([`Harness::fork`]); a child equal to a state already seen at the
+/// same or a shallower depth is drawn but not expanded, since everything below
+/// it was or will be drawn from that first sighting. What "equal" means is
+/// [`StateKey`]: the whole rendered buffer, the cursor, every field of the app,
+/// its panels and the password manager, the config file on disk and the
+/// credential store. Measured 2026-12-07 against the per-sequence walk: 505
+/// distinct states, 864 children of which 16 are replayed because their parent
+/// holds a running task, instead of 4,096 harnesses and 16,384 presses, and
+/// exactly the same set of 469 distinct frames.
 #[tokio::test]
 async fn every_short_key_sequence_in_the_panel_renders() {
     let _guard = setup().await;
-
-    let mut sequence = [0usize; DEPTH];
-    let total = SWEEP_KEYS.len().pow(u32::try_from(DEPTH).unwrap());
-    for n in 0..total {
-        let mut rest = n;
-        for slot in &mut sequence {
-            *slot = rest % SWEEP_KEYS.len();
-            rest /= SWEEP_KEYS.len();
-        }
-
-        let mut h = Harness::new(&["host-a", "host-b"]);
-        h.press(KeyCode::Char('e'));
-        for &index in &sequence {
-            h.press(SWEEP_KEYS[index]);
-            // Answering the vault-creation prompt runs Argon2id sized to a
-            // quarter of system RAM. It is covered on its own above; here it
-            // would turn a sweep into an out-of-memory hazard, so the offer is
-            // declined the moment it appears. Declining is a real key path.
-            if h.app.vault_creating() {
-                h.app.cancel_vault_creation();
-                h.draw();
-            }
-        }
-    }
+    let states = state_walk::walk_distinct_states(SWEEP_KEYS, DEPTH);
+    // A key that stopped telling states apart would collapse the walk to the
+    // root's children and still pass; the panel has far more than that.
+    assert!(
+        states > SWEEP_KEYS.len() * DEPTH,
+        "only {states} distinct states: the state key has stopped seeing the panel"
+    );
 }
 
 /// The credential state and the way out must survive every width.
