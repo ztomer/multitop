@@ -8,8 +8,9 @@ Every line of the Gradle log that says "deprecated" is a finding, and each
 finding names its CALLER: the first frame of the stack Gradle prints under it
 (tools/android_gate.sh runs Gradle with --stacktrace) whose class is not the
 platform's own (Gradle, the JDK, Kotlin's or Groovy's runtime, Guava), or the
-class the JVM names in its "has been called by" line. Every finding must be
-matched by an entry of the ratchet file, and every entry must match a finding.
+class the JVM names in the "has been called by" line of the warning's block.
+Every finding must be matched by an entry of the ratchet file, and every entry
+must match a finding.
 An entry is one line, `<substring> @ <caller prefix> | <reason>`: it holds a
 finding whose line contains the substring and whose caller is the prefix or
 lies under it (`kotlinx.kover` holds `kotlinx.kover.gradle...`, never
@@ -41,8 +42,12 @@ from pathlib import Path
 # optionally behind a module (`java.base@25/java.lang.Thread.run(...)`).
 _FRAME = re.compile(r"^\s+at\s+(?:\S+/)?([\w$.]+)\(")
 # The JVM's own deprecation warnings (sun.misc.Unsafe, JDK 24+) print no stack:
-# the line after the warning names the class that made the call.
-_CALLED_BY = re.compile(r"has been called by ([\w$.]+)")
+# a later line of the same block names the class that made the call. Workers
+# (ktlint runs three) print their blocks at once, so on a loaded machine the
+# blocks interleave and a header's "called by" line need not be the next one:
+# the k-th header of a class is paired with the k-th "called by" line of it.
+_JVM_HEADER = re.compile(r"terminally deprecated method in ([\w$.]+) has been called")
+_CALLED_BY = re.compile(r"([\w$.]+)::\S+ has been called by ([\w$.]+)")
 # Frames of the platform a plugin runs on, never the caller of a deprecation.
 PLATFORM = (
     "org.gradle",
@@ -94,16 +99,25 @@ def _caller(lines: list[str]) -> str:
         frames.append(m.group(1))
     if frames:
         return next((f for f in frames if not any(under(f, p) for p in PLATFORM)), frames[0])
-    m = _CALLED_BY.search(lines[0]) if lines else None
-    return m.group(1) if m else NO_CALLER
+    return NO_CALLER
 
 
 def findings(log: str) -> list[tuple[str, str]]:
     lines = log.splitlines()
+    called_by: dict[str, list[str]] = {}
+    for line in lines:
+        if m := _CALLED_BY.search(line):
+            called_by.setdefault(m.group(1), []).append(m.group(2))
     out = set()
     for i, line in enumerate(lines):
-        if "deprecated" in line.lower() and not _FRAME.match(line):
-            out.add((line.strip(), _caller(lines[i + 1 :])))
+        if "deprecated" not in line.lower() or _FRAME.match(line):
+            continue
+        if m := _JVM_HEADER.search(line):
+            queue = called_by.get(m.group(1), [])
+            caller = queue.pop(0) if queue else NO_CALLER
+        else:
+            caller = _caller(lines[i + 1 :])
+        out.add((line.strip(), caller))
     return sorted(out)
 
 

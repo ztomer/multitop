@@ -163,3 +163,23 @@ def test_the_ratchet_file_parses():
 
 def test_the_self_test_passes():
     _same(DEP.self_test(), 0)
+
+
+def test_interleaved_jvm_warnings_from_parallel_workers_keep_their_caller():
+    # ktlint's three Gradle workers each print the JVM's four-line block; on a
+    # loaded push gate the blocks interleave, so a header is followed by another
+    # header or a task line before its "has been called by" line (2026-12-06).
+    header, called_by, *rest = UNSAFE.splitlines(keepends=True)
+    log = header + header + "> Task :app:generateDebugRFile\n" + called_by + "".join(rest) + called_by + "".join(rest)
+    held = [("terminally deprecated method in sun.misc.Unsafe", "org.jetbrains.kotlin.com.intellij", "ktlint")]
+    _same(DEP.problems(log, held), [])
+
+
+def test_a_jvm_warning_whose_caller_line_never_comes_cannot_be_held():
+    header, called_by, *rest = UNSAFE.splitlines(keepends=True)
+    log = header + header + called_by + "".join(rest)
+    held = [("terminally deprecated method in sun.misc.Unsafe", "org.jetbrains.kotlin.com.intellij", "ktlint")]
+    _same(
+        DEP.problems(log, held),
+        [f"{NEW}{header.strip()} @ (no caller printed)"],
+    )

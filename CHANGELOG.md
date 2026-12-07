@@ -20,8 +20,12 @@ would not have seen AGP call it again. `tools/android_gate.sh` now runs Gradle w
 `--stacktrace`, and `tools/android_deprecations.py` names each finding's caller (the first
 non-platform frame, or the class the JVM says made the call): an entry is
 `<substring> @ <caller prefix> | <reason>`, holds only that caller, and a finding with no caller
-printed cannot be held. On AGP 9.4.1 the ratchet now reports eight new `com.android.build`
-callers; on 9.5.3 the gate is green.
+printed cannot be held. The JVM's `sun.misc.Unsafe` warning (ktlint 1.8.0, the newest release,
+whose embedded kotlin-compiler-embeddable 2.2.21 makes the call) prints its caller on a later
+line of a four-line block; ktlint's three workers print their blocks at once, which interleave
+on a loaded push gate, so each header pairs with the class's next "has been called by" line
+rather than the line after it. On AGP 9.4.1 the ratchet now reports eight new
+`com.android.build` callers; on 9.5.3 the gate is green.
 
 ### Changed — every process starts by absolute path, resolved in process (MON.SPAWNPATHPROBE)
 

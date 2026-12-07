@@ -114,8 +114,12 @@ ok "ktlint, lint, unit tests, coverage floor ${floor}% and build"
 
 python3 tools/android_deprecations.py --self-test >/dev/null ||
     die "android_deprecations.py's self-test failed -- it cannot be trusted"
-python3 tools/android_deprecations.py "$log" android/gradle_deprecations.txt ||
+if ! python3 tools/android_deprecations.py "$log" android/gradle_deprecations.txt; then
+    # The log is deleted on exit: show the lines the ratchet read, so a
+    # mismatch seen only on the push gate can be diagnosed from its output.
+    grep -n -i -A3 -e deprecated -e 'has been called by' "$log" | grep -v -e '^[0-9]*-.at org\.gradle' >&2 || true
     die "the build's deprecations do not match android/gradle_deprecations.txt"
+fi
 ok "deprecations held by the ratchet, none new"
 
 apk=android/app/build/outputs/apk/debug/app-debug.apk
