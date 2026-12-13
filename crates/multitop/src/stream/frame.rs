@@ -97,3 +97,7 @@ where
 
     Ok(interpret_packet(&full_packet, header[5], len, errbuf))
 }
+
+#[cfg(test)]
+#[path = "frame_tests.rs"]
+mod frame_tests;
