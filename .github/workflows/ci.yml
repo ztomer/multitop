@@ -147,6 +147,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable branch, 2026-10-16
+        with:
+          # tests/test_target_platform.py compiles the platform gate for each target it names,
+          # both the accepted and the refused ones (MON.WINDOWS).
+          targets: aarch64-apple-darwin, aarch64-unknown-linux-musl, x86_64-pc-windows-msvc, aarch64-pc-windows-msvc, i686-pc-windows-msvc, x86_64-apple-darwin, i686-unknown-linux-gnu
       - uses: Swatinem/rust-cache@v2.9.3
       - uses: ./.github/actions/system-deps
 

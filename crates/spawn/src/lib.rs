@@ -23,7 +23,9 @@
 //! exemption), so a new bare spawn is a clippy error, not a habit.
 
 use std::ffi::OsStr;
+#[cfg(unix)]
 use std::os::unix::ffi::OsStrExt;
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
@@ -42,10 +44,17 @@ pub fn command_in(program: impl AsRef<OsStr>, path: Option<&OsStr>) -> Command {
     let resolved = resolve_in(program, path);
     // spawn-ok(SP1): the resolver itself; `resolved` is the absolute path `resolve_in` walked
     // PATH for by stat, bare only where no entry ahead of a relative one holds it.
-    let mut cmd = Command::new(&resolved);
-    if resolved.as_os_str() != program {
-        cmd.arg0(program);
-    }
+    let cmd = Command::new(&resolved);
+    // Windows has no argv[0] separate from the image path (MON.WINDOWS): the child sees the
+    // resolved path, which is what a Windows program sees from CreateProcess anyway.
+    #[cfg(unix)]
+    let cmd = {
+        let mut cmd = cmd;
+        if resolved.as_os_str() != program {
+            cmd.arg0(program);
+        }
+        cmd
+    };
     cmd
 }
 
@@ -65,6 +74,7 @@ pub fn resolve(program: impl AsRef<OsStr>) -> PathBuf {
 
 /// `program`'s absolute path under `path`, or `program` itself when it names a path, `path`
 /// is unset, or no entry ahead of the first relative one holds it.
+#[cfg(unix)]
 #[must_use]
 pub fn resolve_in(program: &OsStr, path: Option<&OsStr>) -> PathBuf {
     let bare = PathBuf::from(program);
@@ -88,7 +98,25 @@ pub fn resolve_in(program: &OsStr, path: Option<&OsStr>) -> PathBuf {
     which::which_in(program, Some(searched), "/").unwrap_or(bare)
 }
 
+/// Windows (MON.WINDOWS, best effort, untested): `which` walks `path` with PATHEXT, so
+/// `ssh` finds `ssh.exe`; a name nothing holds, or one naming a path, stays as given and std's
+/// own `CreateProcess` search applies, exactly as a bare `Command::new` would.
+#[cfg(windows)]
+#[must_use]
+pub fn resolve_in(program: &OsStr, path: Option<&OsStr>) -> PathBuf {
+    let bare = PathBuf::from(program);
+    if program.is_empty() || bare.components().count() > 1 {
+        return bare;
+    }
+    let Some(path) = path else {
+        return bare;
+    };
+    let cwd = std::env::current_dir().unwrap_or_default();
+    which::which_in(program, Some(path), cwd).unwrap_or(bare)
+}
+
 #[cfg(test)]
+#[cfg(unix)]
 mod tests {
     use super::{command_in, resolve, resolve_in};
     use std::ffi::{OsStr, OsString};

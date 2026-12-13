@@ -125,6 +125,26 @@ pub fn read_comm(pid: u32) -> ProcName {
     ProcName::new(if name.is_empty() { "unknown" } else { name })
 }
 
+/// `sysconf`'s tick rate and page size; non-positive means "not known" to the caller.
+#[cfg(unix)]
+fn clock_and_page() -> (i64, i64) {
+    // SAFETY: `sysconf` takes an integer name and touches no memory of ours.
+    // `c_long` is `i64` on every 64-bit Unix, the only kind this builds for.
+    unsafe {
+        (
+            libc::sysconf(libc::_SC_CLK_TCK),
+            libc::sysconf(libc::_SC_PAGESIZE),
+        )
+    }
+}
+
+/// Windows (MON.WINDOWS, best effort, untested): the sampler never runs there (the agent
+/// refuses to sample a Windows host, see `run_agent`), so "not known" picks the defaults.
+#[cfg(windows)]
+const fn clock_and_page() -> (i64, i64) {
+    (0, 0)
+}
+
 pub struct ProcSampler {
     pub prev: HashMap<u32, PidSample>,
     pub clk_tck: f64,
@@ -145,8 +165,7 @@ impl Default for ProcSampler {
 impl ProcSampler {
     #[must_use]
     pub fn new() -> Self {
-        let clk_tck = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
-        let page_size = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
+        let (clk_tck, page_size) = clock_and_page();
         Self {
             prev: HashMap::new(),
             clk_tck: if clk_tck > 0 { signed(clk_tck) } else { 100.0 },
@@ -169,6 +188,13 @@ impl ProcSampler {
     /// which allocates two strings per entry -- the per-process churn the
     /// static agent's allocator kept (roadmap M1). `scanned` itself grows only
     /// when the host runs more processes than it has held before.
+    #[cfg(windows)]
+    pub fn scan(&mut self) {
+        // MON.WINDOWS: no /proc and no Mach; an empty scan, never a guess.
+        self.scanned.clear();
+    }
+
+    #[cfg(unix)]
     pub fn scan(&mut self) {
         self.scanned.clear();
         // SAFETY: a NUL-terminated literal path; a null return is handled.

@@ -9,6 +9,21 @@ document for anything before this point.
 
 ## Unreleased
 
+### Added — a Windows x86_64 build, best effort and untested (MON.WINDOWS)
+
+Owner ruling 1027 (from ztomer/multitop#1): Windows x86_64 builds, as best effort. A new workflow
+(`.github/workflows/windows.yml`) builds `multitop.exe` on a Windows runner with both Linux agents
+embedded, runs `--version` and `--help`, and attaches `multitop-windows-x86_64.exe` to each
+published release. **Windows builds are best effort and untested**; README and every release's
+notes (`tools/release_notes.py`) say so. The Unix-only code sits behind `cfg` seams whose Windows
+half is implemented (`VirtualLock` for the vault's mlock, the console's close/logoff/shutdown
+events for SIGHUP/SIGTERM, `CREATE_NO_WINDOW` for detached children, `USERPROFILE` for `~`, the
+ops agent's hand-over as a child) or degraded with its reason (no local sampling: the agent says
+why and the local host is left out with a note; no SSH connection sharing; no SIGUSR dump; no
+OSC 11 probe). The platform policy is one const function (`crates/multitop/src/platform.rs`):
+Intel macOS, Windows on ARM and every 32-bit target are compile errors, proven per target by
+`tests/test_target_platform.py`.
+
 ### Changed — the release kit's tests build their git repository once a run (MON.SPAWNRELEASEFIXTURE)
 
 `tests/test_ship_release.py` built a repository (init, add, commit, tag) for each of its 13 cases.

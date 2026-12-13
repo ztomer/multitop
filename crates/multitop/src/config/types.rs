@@ -79,7 +79,19 @@ pub struct Config {
 }
 
 pub fn default_config_path() -> PathBuf {
-    std::env::var("HOME")
-        .map_or_else(|_| PathBuf::from("."), PathBuf::from)
+    home_var()
+        .map_or_else(|| PathBuf::from("."), PathBuf::from)
         .join(".config/multitop/config.toml")
+}
+
+/// The user's home directory from the environment: `HOME`, and on Windows, which does not set
+/// it, `USERPROFILE` (MON.WINDOWS, best effort, untested). Every `~` this program resolves
+/// reads it here, so the two platforms cannot disagree about where `~` is.
+#[must_use]
+pub fn home_var() -> Option<std::ffi::OsString> {
+    #[cfg(windows)]
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
+    #[cfg(unix)]
+    let home = std::env::var_os("HOME");
+    home
 }

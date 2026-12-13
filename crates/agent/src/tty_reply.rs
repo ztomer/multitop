@@ -15,21 +15,34 @@
 //! original probe shipped with). One byte per read, so nothing typed after the
 //! reply is consumed here: it belongs to the event loop.
 
+#[cfg(unix)]
 use std::io;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(unix)]
+use std::time::Instant;
 
 /// Read stdin until `done` says the bytes so far are a whole reply, or
 /// `timeout` passes. `None` on timeout, end of input, or a read error.
 ///
 /// Stdin must be a terminal in raw mode, or the reply waits for a newline the
 /// terminal never sends.
+#[cfg(unix)]
 pub fn read_reply(timeout: Duration, done: impl Fn(&[u8]) -> bool) -> Option<Vec<u8>> {
     read_reply_from(libc::STDIN_FILENO, timeout, done)
+}
+
+/// Windows (MON.WINDOWS, best effort, untested): no `poll(2)` on a console handle, so the
+/// query is not read and the answer is `None`, the same as a terminal that never replies;
+/// the caller's fallback (`COLORFGBG`, then the dark default) decides the background.
+#[cfg(windows)]
+pub fn read_reply(_timeout: Duration, _done: impl Fn(&[u8]) -> bool) -> Option<Vec<u8>> {
+    None
 }
 
 /// [`read_reply`] on any readable descriptor: stdin in the binary, a pipe in
 /// the tests, which is how the bounded wait, the one-byte reads and each `None`
 /// are exercised without a terminal.
+#[cfg(unix)]
 pub fn read_reply_from(
     fd: libc::c_int,
     timeout: Duration,

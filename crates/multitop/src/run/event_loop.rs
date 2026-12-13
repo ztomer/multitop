@@ -263,10 +263,7 @@ where
     let diag = crate::diag::Diag::new(crate::diag::Diag::default_dir());
     crate::diag::install(&diag);
 
-    #[cfg(unix)]
     let mut signals = TerminalSignals::install().ok();
-    #[cfg(not(unix))]
-    let mut signals: Option<()> = None;
 
     let mut app = boot_app(&servers, &config_path, initial_theme.as_deref(), clipboard);
     let (tx, mut rx) = mpsc::channel::<Msg>(512);

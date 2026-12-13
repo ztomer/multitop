@@ -2,11 +2,9 @@
 // Cargo.toml note and tools/check_unsafe_scope.py).
 #![deny(unsafe_code)]
 
-// macOS is Apple Silicon only. A compile error, not a runtime check, because
-// Homebrew builds from source on the user's machine. The agent's x86-64 target
-// is a different axis and is unaffected.
-#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
-compile_error!("multitop requires Apple Silicon on macOS; Intel Macs are not supported");
+// Which targets build at all: macOS Apple silicon, Linux 64-bit, Windows x86_64 (best effort,
+// MON.WINDOWS); every other one is a compile error raised in `platform`. The agent's own
+// cross-built targets are a different axis and are unaffected.
 
 pub mod ansi;
 pub mod app;
@@ -38,6 +36,7 @@ pub mod panel;
 pub mod password_actions;
 pub mod password_store;
 pub mod passwords;
+pub mod platform;
 pub mod prose;
 pub mod refit;
 pub mod render_payload;

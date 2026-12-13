@@ -314,6 +314,30 @@ pub fn usage() -> String {
     )
 }
 
+/// What the agent says when asked to sample a Windows host (MON.WINDOWS): its samplers read
+/// `/proc` or Mach and its exec needs a pty, so a Windows build is a client only.
+pub const WINDOWS_AGENT_REFUSAL: &str = "multitop-agent: sampling this host needs Linux or macOS; \
+a Windows build (best effort, untested) monitors remote hosts over SSH only";
+
+/// Windows (MON.WINDOWS, best effort, untested): `--help` and `--version` answer as on Unix;
+/// every sampling mode says why it cannot run instead of drawing zeros.
+#[cfg(windows)]
+pub fn run_agent<I: IntoIterator<Item = String>>(raw: I) {
+    use std::io::{self, Write};
+    let args = parse_args(raw);
+    let mut out = io::stdout().lock();
+    let _ = match args.tell {
+        Some(Tell::Usage) => write!(out, "{}", usage()),
+        Some(Tell::Version) => writeln!(out, "multitop-agent {}", crate::consts::AGENT_VERSION),
+        Some(Tell::Unknown(what)) => {
+            let _ = writeln!(io::stderr(), "multitop-agent: {what}\n");
+            write!(out, "{}", usage())
+        }
+        None => writeln!(io::stderr(), "{WINDOWS_AGENT_REFUSAL}"),
+    };
+}
+
+#[cfg(unix)]
 pub fn run_agent<I: IntoIterator<Item = String>>(raw: I) {
     use std::io::{self, IsTerminal, Write};
     use std::time::{Duration, Instant};

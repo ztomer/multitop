@@ -175,13 +175,9 @@ else
   info "creating the GitHub release ..."
   NOTES="$(mktemp)"
   trap 'rm -rf "${AGENTS}" "${NOTES}" "${DL:-}"' EXIT
-  python3 - "${VER}" CHANGELOG.md > "${NOTES}" <<'PY'
-import re, sys
-ver = sys.argv[1]
-text = open(sys.argv[2]).read()
-m = re.search(r'^## v%s\b.*?(?=^## v\d|\Z)' % re.escape(ver), text, re.M | re.S)
-sys.stdout.write(m.group(0).strip() if m else 'multitop %s' % ver)
-PY
+  # The CHANGELOG stanza and the Windows disclaimer (MON.WINDOWS); the .exe itself is attached
+  # by .github/workflows/windows.yml when this release is published.
+  python3 tools/release_notes.py "${VER}" CHANGELOG.md > "${NOTES}"
   gh release create "${TAG}" \
     "${AGENTS}/multitop-agent-x86_64-unknown-linux-musl" \
     "${AGENTS}/multitop-agent-aarch64-unknown-linux-musl" \

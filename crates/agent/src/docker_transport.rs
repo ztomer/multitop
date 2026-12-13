@@ -5,6 +5,7 @@
 
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
@@ -190,6 +191,7 @@ pub fn http_get_on(endpoint: &DockerEndpoint, path: &str) -> io::Result<Vec<u8>>
     let mut raw = Vec::with_capacity(crate::consts::HTTP_RESPONSE_CAPACITY);
 
     match endpoint {
+        #[cfg(unix)]
         DockerEndpoint::Unix(sock_path) => {
             let mut stream = UnixStream::connect(sock_path.as_str())?;
             stream.set_read_timeout(Some(IO_TIMEOUT))?;
@@ -197,6 +199,15 @@ pub fn http_get_on(endpoint: &DockerEndpoint, path: &str) -> io::Result<Vec<u8>>
             stream.write_all(req.as_bytes())?;
             stream.flush()?;
             stream.read_to_end(&mut raw)?;
+        }
+        // Windows (MON.WINDOWS, best effort, untested): std has no Unix-socket client there,
+        // and the caller already falls back to the CLI on any error.
+        #[cfg(windows)]
+        DockerEndpoint::Unix(sock_path) => {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                format!("unix://{sock_path}: Unix sockets are not reachable from a Windows build"),
+            ));
         }
         DockerEndpoint::Tcp(addr) => {
             let clean_addr = addr.trim_start_matches("tcp://");

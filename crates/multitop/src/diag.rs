@@ -226,7 +226,7 @@ impl Diag {
     }
 
     const fn sig_name(sig: i32) -> &'static str {
-        if sig == signal_hook::consts::SIGUSR2 {
+        if sig == signal::SIGUSR2 {
             "USR2"
         } else {
             "USR1"
@@ -331,36 +331,11 @@ pub fn install(diag: &Arc<Diag>) {
         let inner = Arc::clone(diag);
         let spawned = std::thread::Builder::new()
             .name("multitop-diag".into())
-            .spawn(move || signal_thread(&inner));
+            .spawn(move || signal::thread(&inner));
         if let Err(e) = spawned {
             report(&format!("diag: could not start the diagnostic thread: {e}"));
         }
     });
-}
-
-fn signal_thread(diag: &Diag) {
-    use signal_hook::consts::{SIGUSR1, SIGUSR2};
-    let mut sigs = match signal_hook::iterator::Signals::new([SIGUSR1, SIGUSR2]) {
-        Ok(s) => s,
-        Err(e) => {
-            report(&format!(
-                "diag: could not subscribe to SIGUSR1/SIGUSR2: {e}"
-            ));
-            return;
-        }
-    };
-    diag.ready.store(true, Ordering::Relaxed);
-    for sig in sigs.forever() {
-        let name = Diag::sig_name(sig);
-        diag.note_signal(sig);
-        let seq = diag.requested_seq.load(Ordering::Relaxed);
-        match diag.write_signal_tier(seq, name) {
-            Some(path) => report(&format!("diag: {name}: wrote {}", path.display())),
-            None => report(&format!(
-                "diag: {name}: dump requested but could not be written"
-            )),
-        }
-    }
 }
 
 /// Say something about a dump, but never onto a terminal we are drawing on.
@@ -490,6 +465,10 @@ fn render_snapshot(snapshot: &Snapshot) -> String {
 fn fmt_opt(t: Option<u64>) -> String {
     t.map_or_else(|| "none".to_string(), |v| v.to_string())
 }
+
+// The signal half, split out for length: Unix subscribes, Windows says why it cannot.
+#[path = "diag_signal.rs"]
+mod signal;
 
 #[cfg(test)]
 #[path = "diag_tests.rs"]

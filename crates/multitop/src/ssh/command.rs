@@ -196,12 +196,23 @@ pub fn parse_need_agent(line: &str) -> Option<&str> {
 ///
 /// One helper rather than a call at each spawn site: there are four, and the
 /// next one added would be the one that forgets.
+///
+/// Windows (MON.WINDOWS, best effort, untested) has no process groups that own a terminal;
+/// the console is the shared device there. `CREATE_NO_WINDOW` starts the child with no
+/// console at all, so a prompt it would draw on ours (`CONIN$`/`CONOUT$`) fails instead,
+/// the same outcome the group gives on Unix.
 #[must_use]
 pub fn detached(mut cmd: Command) -> Command {
     #[cfg(unix)]
     cmd.process_group(0);
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
     cmd
 }
+
+/// `CREATE_NO_WINDOW` from `winbase.h`: the child gets no console.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[must_use]
 pub fn ssh_command(server: &Server) -> Command {
@@ -234,4 +245,34 @@ pub fn ssh_command(server: &Server) -> Command {
 #[must_use]
 pub fn is_local(server: &Server) -> bool {
     server.host == "localhost" || server.host == "127.0.0.1" || server.port == 0
+}
+
+/// Whether this build's agent can sample the machine it runs on. A Windows build cannot
+/// (MON.WINDOWS, best effort, untested): the agent reads `/proc` or Mach.
+pub const LOCAL_SAMPLED: bool = cfg!(unix);
+
+/// `servers` less the local host when this build cannot sample it, with the reason it was
+/// left out. Zeros drawn as if they were a reading would be the dishonest alternative.
+#[must_use]
+pub fn samplable(
+    mut servers: Vec<Server>,
+    local_sampled: bool,
+) -> (Vec<Server>, Option<&'static str>) {
+    let before = servers.len();
+    if !local_sampled {
+        servers.retain(|s| !is_local(s));
+    }
+    let why = (servers.len() != before).then_some(multitop_agent::WINDOWS_AGENT_REFUSAL);
+    (servers, why)
+}
+
+/// [`samplable`] for this build, saying on stderr (before the TUI owns it) why a host was left
+/// out.
+#[must_use]
+pub fn keep_samplable(servers: Vec<Server>) -> Vec<Server> {
+    let (servers, why) = samplable(servers, LOCAL_SAMPLED);
+    if let Some(why) = why {
+        eprintln!("[Note] {why}");
+    }
+    servers
 }

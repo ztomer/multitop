@@ -6,6 +6,7 @@
 //! second credential cannot quietly get a weaker one than the first.
 
 use std::io::Write as _;
+#[cfg(unix)]
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _, PermissionsExt as _};
 use std::path::Path;
 
@@ -58,19 +59,20 @@ pub fn read_or_create(
         Err(e) => return Err(format!("cannot read {shown}: {e}")),
     }
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
+        let mut builder = std::fs::DirBuilder::new();
+        builder.recursive(true);
+        #[cfg(unix)]
+        builder.mode(0o700);
+        builder
             .create(dir)
             .map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     }
     let bytes = make()?;
-    let mut file = match std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path)
-    {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut file = match options.open(path) {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
             let meta = std::fs::metadata(path).map_err(|e| format!("cannot read {shown}: {e}"))?;
@@ -85,13 +87,20 @@ pub fn read_or_create(
 }
 
 fn read_existing(path: &Path, meta: &std::fs::Metadata) -> Result<Outcome, String> {
+    #[cfg(unix)]
     refuse_if_open(path, meta.permissions().mode())?;
+    // Windows (MON.WINDOWS, best effort, untested): no mode bits to read. A file under the
+    // user's profile inherits an ACL that admits that user, SYSTEM and Administrators only,
+    // and this build does not inspect ACLs, so it trusts the profile's default.
+    #[cfg(windows)]
+    let _ = meta;
     std::fs::read(path)
         .map(Outcome::Existing)
         .map_err(|e| format!("cannot read {}: {e}", path.display()))
 }
 
 #[cfg(test)]
+#[cfg(unix)]
 mod tests {
     use super::*;
 

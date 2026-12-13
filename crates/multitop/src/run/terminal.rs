@@ -93,9 +93,40 @@ pub(super) async fn next_terminal_signal(signals: &mut Option<TerminalSignals>) 
     }
 }
 
-#[cfg(not(unix))]
-pub(super) async fn next_terminal_signal(_signals: &mut Option<()>) -> SignalAction {
-    std::future::pending().await
+/// Windows (MON.WINDOWS, best effort, untested): no job control, so nothing stops or resumes
+/// the process; the console's close, logoff and shutdown events are its SIGHUP/SIGTERM, and
+/// end the loop the same way. Ctrl+C reaches the loop as a key in raw mode, as on Unix.
+#[cfg(windows)]
+pub(super) struct TerminalSignals {
+    close: tokio::signal::windows::CtrlClose,
+    logoff: tokio::signal::windows::CtrlLogoff,
+    shutdown: tokio::signal::windows::CtrlShutdown,
+}
+
+#[cfg(windows)]
+impl TerminalSignals {
+    pub(super) fn install() -> std::io::Result<Self> {
+        use tokio::signal::windows::{ctrl_close, ctrl_logoff, ctrl_shutdown};
+        Ok(Self {
+            close: ctrl_close()?,
+            logoff: ctrl_logoff()?,
+            shutdown: ctrl_shutdown()?,
+        })
+    }
+}
+
+#[cfg(windows)]
+pub(super) async fn next_terminal_signal(signals: &mut Option<TerminalSignals>) -> SignalAction {
+    match signals.as_mut() {
+        Some(s) => {
+            tokio::select! {
+                _ = s.close.recv() => SignalAction::Quit,
+                _ = s.logoff.recv() => SignalAction::Quit,
+                _ = s.shutdown.recv() => SignalAction::Quit,
+            }
+        }
+        None => std::future::pending().await,
+    }
 }
 
 /// Every terminal mode multitop turns on beyond the two `ratatui` knows
@@ -153,8 +184,8 @@ pub(super) fn reclaim_terminal() {
     let _ = enter_terminal_modes(&mut std::io::stdout());
 }
 
-#[cfg(not(unix))]
-pub(super) fn reclaim_terminal() {}
+#[cfg(windows)]
+pub(super) const fn reclaim_terminal() {}
 
 /// Put the terminal back, and say on `report` if that failed.
 ///

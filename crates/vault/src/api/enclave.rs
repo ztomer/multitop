@@ -17,7 +17,9 @@
 //! which door to offer the user -- is `Vault::biometric_available`, and it
 //! stays in `unlock.rs` where the gate measures it.
 
-use crate::crypto::{self, WrapperType};
+use crate::crypto;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use crate::crypto::WrapperType;
 use crate::format;
 // Only used by the Linux arm below. The enclave split lost this import: it is
 // invisible on macOS, where the arm that needs it is compiled out, so nothing

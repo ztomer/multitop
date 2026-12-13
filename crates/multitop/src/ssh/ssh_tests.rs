@@ -233,3 +233,47 @@ mod upload_command_tests {
         let _ = std::fs::remove_dir_all(&home);
     }
 }
+
+#[cfg(test)]
+mod samplable_tests {
+    use crate::config::Server;
+    use crate::ssh::samplable;
+
+    fn server(host: &str, port: u16) -> Server {
+        Server {
+            host: host.into(),
+            port,
+            user: String::new(),
+            name: None,
+            upgrade_cmd: None,
+            custom_command: None,
+            mcp: None,
+        }
+    }
+
+    #[test]
+    fn a_build_that_samples_its_host_keeps_every_server() {
+        let (kept, why) = samplable(vec![server("localhost", 0), server("db", 22)], true);
+        assert_eq!(kept.len(), 2);
+        assert_eq!(why, None);
+    }
+
+    #[test]
+    fn a_build_that_cannot_drops_the_local_host_and_says_why() {
+        // MON.WINDOWS: the agent cannot sample a Windows host, so the panel would show zeros
+        // dressed as a reading; the host is left out and the reason printed instead.
+        let (kept, why) = samplable(vec![server("localhost", 0), server("db", 22)], false);
+        assert_eq!(
+            kept.iter().map(|s| s.host.as_str()).collect::<Vec<_>>(),
+            ["db"]
+        );
+        assert_eq!(why, Some(multitop_agent::WINDOWS_AGENT_REFUSAL));
+    }
+
+    #[test]
+    fn nothing_to_drop_says_nothing() {
+        let (kept, why) = samplable(vec![server("db", 22)], false);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(why, None);
+    }
+}

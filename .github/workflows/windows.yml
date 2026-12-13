@@ -1,0 +1,75 @@
+name: Windows (best effort)
+
+# Windows x86_64 is a BEST-EFFORT target (owner ruling 1027, 2026-12-13, MON.WINDOWS): this job
+# builds it and runs `--version` and `--help`, nothing more. Nobody runs the Windows build
+# against a real host before a release, and README and the release notes say so.
+#
+# It depends on nothing private: no gates_of_heck checkout (goh is private, and this repo is
+# public), only the toolchain and this tree. On a published release it attaches the .exe to that
+# release; on a push or pull request it only proves the build.
+#
+# The .exe embeds the two Linux agents it uploads to monitored hosts, as every multitop does
+# (crates/multitop/build.rs, MULTITOP_AGENT_*). They are built here from the same tree for the
+# musl targets with rust-lld, the linker the toolchain ships: the musl targets are
+# self-contained and the agent links no C, so no cross toolchain is needed on a Windows runner.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+  CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+
+jobs:
+  windows:
+    name: build multitop.exe (x86_64, untested)
+    runs-on: windows-2025
+    permissions:
+      # `gh release upload` on a published release; nothing else writes.
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Pinned by commit like every other job here: dtolnay/rust-toolchain publishes no
+      # releases, its `stable` is a branch (ci.yml says why).
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable branch, 2026-10-16
+        with:
+          targets: x86_64-pc-windows-msvc, x86_64-unknown-linux-musl, aarch64-unknown-linux-musl
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Build the Linux agents the .exe embeds
+        run: |
+          for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
+            cargo build --release --locked -p multitop-agent --target "$t"
+          done
+
+      - name: Build multitop.exe
+        env:
+          MULTITOP_AGENT_X86_64: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/release/multitop-agent
+          MULTITOP_AGENT_AARCH64: ${{ github.workspace }}/target/aarch64-unknown-linux-musl/release/multitop-agent
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p multitop
+
+      - name: Smoke (--version, --help)
+        run: |
+          exe=target/x86_64-pc-windows-msvc/release/multitop.exe
+          "$exe" --version
+          "$exe" --help > /dev/null
+          cp "$exe" multitop-windows-x86_64.exe
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" multitop-windows-x86_64.exe --clobber --repo "$GITHUB_REPOSITORY"

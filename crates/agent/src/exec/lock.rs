@@ -151,6 +151,15 @@ fn age(dir: &Path) -> Option<Duration> {
 /// `EPERM` counts as alive: the process is there, this user simply may not
 /// signal it. Reading that as dead would break the lock of a run started by
 /// another account on the same host.
+#[cfg(windows)]
+const fn alive(pid: i32) -> bool {
+    // Windows (MON.WINDOWS, best effort, untested): no `kill(pid, 0)`, and a Windows build
+    // never serves exec, so it never holds this lock. A holder it cannot ask about is taken
+    // as alive, the safe reading: the lock still breaks once it is STALE_AFTER old.
+    pid > 0
+}
+
+#[cfg(unix)]
 fn alive(pid: i32) -> bool {
     if pid <= 0 {
         return false;

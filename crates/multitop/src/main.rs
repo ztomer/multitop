@@ -179,10 +179,11 @@ fn parse_cli<I: IntoIterator<Item = String>>(argv: I) -> Startup {
 }
 
 /// `ssh` is invoked by name; a missing binary should be reported up front
-/// rather than as an identical failure on every panel.
+/// rather than as an identical failure on every panel. `ssh.exe` on Windows.
+const SSH_FILE: &str = if cfg!(windows) { "ssh.exe" } else { "ssh" };
 fn require_ssh() -> Result<(), String> {
     let path = std::env::var_os("PATH").unwrap_or_default();
-    let found = std::env::split_paths(&path).any(|dir| dir.join("ssh").is_file());
+    let found = std::env::split_paths(&path).any(|dir| dir.join(SSH_FILE).is_file());
     if found {
         Ok(())
     } else {
@@ -248,6 +249,7 @@ fn resolve_servers(
         }
     });
 
+    let servers = ssh::keep_samplable(servers);
     if servers.is_empty() {
         return Err("No servers to monitor.".to_string());
     }

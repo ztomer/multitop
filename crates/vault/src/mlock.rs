@@ -6,8 +6,35 @@
 //! This module contains unsafe code for calling mlock/munlock system calls.
 //! The unsafe blocks are reviewed and contain only standard system call wrappers.
 
+#[cfg(unix)]
 use libc::{mlock, munlock};
 use zeroize::Zeroize;
+
+// Windows (MON.WINDOWS, best effort, untested): `VirtualLock`/`VirtualUnlock` are the
+// page-locking calls. They return nonzero on success, the inverse of mlock's 0, so each is
+// wrapped to mlock's convention and the callers below stay one code path.
+#[cfg(windows)]
+unsafe fn mlock(ptr: *const core::ffi::c_void, len: usize) -> i32 {
+    i32::from(unsafe { windows_sys::Win32::System::Memory::VirtualLock(ptr, len) } == 0)
+}
+
+#[cfg(windows)]
+unsafe fn munlock(ptr: *const core::ffi::c_void, len: usize) -> i32 {
+    i32::from(unsafe { windows_sys::Win32::System::Memory::VirtualUnlock(ptr, len) } == 0)
+}
+
+/// The OS errors that mean "this process may not lock pages": best effort, never fatal.
+/// Windows reports a full working-set quota as `ERROR_WORKING_SET_QUOTA` (1453) and a lock
+/// it may not take as `ERROR_NOT_ENOUGH_QUOTA` (1816) or `ERROR_PRIVILEGE_NOT_HELD` (1314).
+#[cfg(unix)]
+const fn best_effort_error(code: i32) -> bool {
+    matches!(code, libc::ENOMEM | libc::EPERM)
+}
+
+#[cfg(windows)]
+const fn best_effort_error(code: i32) -> bool {
+    matches!(code, 1453 | 1816 | 1314)
+}
 
 /// Lock the given memory range to prevent swapping.
 /// Returns Ok(()) on success, or logs a warning and returns Ok(()) on failure
@@ -18,13 +45,13 @@ use zeroize::Zeroize;
 /// Returns an error only if the `mlock` system call fails with an error other
 /// than `ENOMEM` or `EPERM` (which are treated as best-effort failures).
 pub fn mlock_memory(ptr: *const u8, len: usize) -> Result<(), std::io::Error> {
-    let ret = unsafe { mlock(ptr.cast::<libc::c_void>(), len) };
+    let ret = unsafe { mlock(ptr.cast(), len) };
     if ret == 0 {
         Ok(())
     } else {
         let err = std::io::Error::last_os_error();
         match err.raw_os_error() {
-            Some(libc::ENOMEM | libc::EPERM) => {
+            Some(code) if best_effort_error(code) => {
                 // Silent: a stray stderr write lands on top of the TUI. This is a
                 // best-effort lock and the vault works without it.
                 let _ = &err;
@@ -41,7 +68,7 @@ pub fn mlock_memory(ptr: *const u8, len: usize) -> Result<(), std::io::Error> {
 ///
 /// Returns an error if the `munlock` system call fails.
 pub fn munlock_memory(ptr: *const u8, len: usize) -> Result<(), std::io::Error> {
-    let ret = unsafe { munlock(ptr.cast::<libc::c_void>(), len) };
+    let ret = unsafe { munlock(ptr.cast(), len) };
     if ret == 0 {
         Ok(())
     } else {
@@ -115,6 +142,7 @@ impl Drop for LockedMemory {
 // nothing and hands the veto back to the compiler.
 
 #[cfg(test)]
+#[cfg(unix)]
 mod tests {
 
     use super::*;

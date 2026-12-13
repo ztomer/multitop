@@ -32,14 +32,24 @@
 //! upgrade log exists to show what the remote tool printed; a transport that
 //! changes what it prints has failed at the one job it has.
 
+// The pty, the session and the pump are the HOST side of exec: they run inside the agent on
+// a Linux or macOS host. A Windows build is a client only (MON.WINDOWS, best effort,
+// untested), which needs this module's frame types and the lock's path, never a pty.
 pub mod lock;
+#[cfg(unix)]
 pub mod pty;
+#[cfg(unix)]
 pub mod pump;
+#[cfg(unix)]
 pub mod run;
+#[cfg(unix)]
 pub mod script;
+#[cfg(unix)]
 pub mod serve;
+#[cfg(unix)]
 pub mod session;
 pub mod sieve;
+#[cfg(unix)]
 mod stdout_phase;
 
 /// Printed by the sudo preamble once it has turned echo off and is ready to

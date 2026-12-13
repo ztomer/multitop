@@ -64,7 +64,7 @@ pub fn enable_spill() {
     SPILL.get_or_init(|| {
         dir_for(
             crate::password_store::is_mock_enabled(),
-            std::env::var_os("HOME"),
+            crate::config::home_var(),
         )
     });
 }

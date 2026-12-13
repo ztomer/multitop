@@ -441,6 +441,17 @@ pub fn hostname() -> String {
     if !from_proc.is_empty() {
         return from_proc;
     }
+    hostname_from_os()
+}
+
+/// Windows (MON.WINDOWS, best effort, untested): the name the OS keeps in `COMPUTERNAME`.
+#[cfg(windows)]
+fn hostname_from_os() -> String {
+    std::env::var("COMPUTERNAME").unwrap_or_else(|_| "unknown".to_string())
+}
+
+#[cfg(unix)]
+fn hostname_from_os() -> String {
     let mut buf = vec![0u8; crate::consts::SYSCTL_BUF];
     // SAFETY: buf is a valid writable allocation of the length we pass.
     let rc = unsafe { libc::gethostname(buf.as_mut_ptr().cast::<libc::c_char>(), buf.len()) };

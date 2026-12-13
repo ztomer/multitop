@@ -75,12 +75,12 @@ pub const CONTROL_PREFIX: &str = "multitop-";
 /// worth not having to remember -- an early probe of this defect set a fake
 /// `HOME`, watched the connection succeed, and concluded there was no defect,
 /// because the path it thought it was changing had not changed.
+#[cfg(unix)]
 #[must_use]
 pub fn multiplex_opts(home: &std::path::Path) -> Option<Vec<String>> {
     let dir = home.join(CONTROL_DIR);
     if !dir.is_dir() {
         std::fs::create_dir_all(&dir).ok()?;
-        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             // Owner-only, which is the whole reason the socket lives here. A
@@ -98,6 +98,15 @@ pub fn multiplex_opts(home: &std::path::Path) -> Option<Vec<String>> {
         "-o".to_string(),
         "ControlPersist=30s".to_string(),
     ])
+}
+
+/// Windows (MON.WINDOWS, best effort, untested): the OpenSSH that ships with Windows has no
+/// connection sharing (its `ControlMaster` needs a Unix socket), so the answer is always
+/// `None` there: every connection stands on its own, the slower path described above.
+#[cfg(windows)]
+#[must_use]
+pub const fn multiplex_opts(_home: &std::path::Path) -> Option<Vec<String>> {
+    None
 }
 
 /// Where the socket would go, and whether `ssh` would accept the path.
@@ -148,7 +157,7 @@ pub const CONTROL_HASH_LEN: usize = 40;
 pub fn active_multiplex_opts() -> &'static [String] {
     static OPTS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     OPTS.get_or_init(|| {
-        std::env::var_os("HOME")
+        crate::config::home_var()
             .map(std::path::PathBuf::from)
             .and_then(|home| multiplex_opts(&home))
             .unwrap_or_default()

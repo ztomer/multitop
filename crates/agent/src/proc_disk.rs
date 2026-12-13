@@ -11,6 +11,7 @@ use crate::proc::Usage;
 
 /// `(total, available)` bytes of the filesystem holding `path`. A `CStr`, so
 /// asking costs no allocation: the root is asked every tick.
+#[cfg(unix)]
 #[must_use]
 pub fn statvfs_bytes(path: &std::ffi::CStr) -> Option<(u64, u64)> {
     unsafe {
@@ -27,6 +28,14 @@ pub fn statvfs_bytes(path: &std::ffi::CStr) -> Option<(u64, u64)> {
         let (blocks, bavail) = (st.f_blocks, st.f_bavail);
         Some((blocks * frsize, bavail * frsize))
     }
+}
+
+/// Windows (MON.WINDOWS, best effort, untested): no `statvfs`; the agent never samples a
+/// Windows host, so "unknown" is the honest answer.
+#[cfg(windows)]
+#[must_use]
+pub const fn statvfs_bytes(_path: &std::ffi::CStr) -> Option<(u64, u64)> {
+    None
 }
 
 #[must_use]

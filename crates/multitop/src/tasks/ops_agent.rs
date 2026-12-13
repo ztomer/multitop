@@ -28,6 +28,7 @@
 
 use std::future::Future;
 use std::ops::DerefMut;
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::ExitCode;
@@ -178,6 +179,22 @@ pub fn replaced(binary: &Path, started: Option<SystemTime>) -> bool {
 /// the estate is read by the new binary from the next tick. `exec` only
 /// returns when it failed - and then the agent cannot go on as the thing
 /// the operator installed, so it says so and lets launchd try again.
+/// Windows (MON.WINDOWS, best effort, untested) has no `exec`: the new binary runs as a
+/// child and this process exits with its status, so whatever supervises it still sees one
+/// agent that ends when the installed one ends.
+#[cfg(windows)]
+fn hand_over(binary: &Path) -> ExitCode {
+    match multitop_spawn::command(binary).arg("--ops-agent").status() {
+        Ok(status) if status.success() => ExitCode::SUCCESS,
+        Ok(_) => ExitCode::FAILURE,
+        Err(err) => {
+            eprintln!("[Error] the new binary could not be run: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(unix)]
 fn hand_over(binary: &Path) -> ExitCode {
     let err = multitop_spawn::command(binary).arg("--ops-agent").exec();
     eprintln!("[Error] the new binary could not be run: {err}");

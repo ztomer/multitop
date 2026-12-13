@@ -5,7 +5,7 @@ pub fn ssh_config_path() -> Option<std::path::PathBuf> {
     if let Ok(p) = std::env::var("MULTITOP_SSH_CONFIG") {
         return Some(std::path::PathBuf::from(p));
     }
-    std::env::var_os("HOME").map(|home| {
+    crate::config::home_var().map(|home| {
         let mut p = std::path::PathBuf::from(home);
         p.push(".ssh");
         p.push("config");

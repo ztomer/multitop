@@ -12,9 +12,6 @@ workspace = true
 # Every process starts by absolute path through it (MON.SPAWNPATHPROBE; clippy.toml disallows Command::new).
 multitop-spawn = { path = "../spawn", features = ["tokio"] }
 crossterm = { version = "0.29", features = ["event-stream"] }
-# Already in the tree as a dependency of crossterm's event-stream; a direct
-# dependency is what lets the SIGUSR1/SIGUSR2 diagnostic dump use it.
-signal-hook = "0.3"
 keyring = { version = "4", default-features = true }
 ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "sync", "time", "signal"] }
@@ -23,7 +20,6 @@ tokio-stream = { version = "0.1.19", default-features = false }
 # (owner ruling OW.60, queue MCP.MON): the 2026-07-28 stateless lifecycle,
 # framing and id matching are upstream's.
 rmcp = { version = "3.9", default-features = false, features = ["client", "transport-async-rw"] }
-libc = "0.2"
 # Shell quoting for every value that reaches a remote or child shell
 # (MT.SHLEX): try_quote refuses a NUL byte and handles interactive `!`/`^`.
 shlex = "2.0.1"
@@ -64,6 +60,14 @@ sha2 = "0.11"
 base64 = "0.23"
 # The pairing string as a terminal QR code; no image backend.
 qrcode = { version = "0.15.0", default-features = false }
+
+# Already in the tree as a dependency of crossterm's event-stream; a direct
+# dependency is what lets the SIGUSR1/SIGUSR2 diagnostic dump use it. Unix only: Windows has
+# no SIGUSR1/SIGUSR2, and diag.rs says so there instead (MON.WINDOWS).
+[target.'cfg(unix)'.dependencies]
+signal-hook = "0.3"
+# The job-control signal numbers in run/terminal.rs (SIGTTIN/SIGTTOU/SIGCONT differ by OS).
+libc = "0.2"
 
 [[bench]]
 name = "client_bench"

@@ -9,8 +9,6 @@ description = "Encrypted sudo password vault with biometric unlock"
 workspace = true
 
 [dependencies]
-# Every process starts by absolute path through it (MON.SPAWNPATHPROBE; clippy.toml disallows Command::new).
-multitop-spawn = { path = "../spawn" }
 # Crypto
 #
 # One RustCrypto generation for everything THIS CRATE declares. `sha2` was
@@ -50,7 +48,6 @@ dirs = "7.0"
 thiserror = "2.0"
 hex = "0.4"
 fs2 = "0.4"
-libc = "0.2"
 
 # Keychain (unified on keyring 4 with multitop; one major per workspace)
 keyring = { version = "4", default-features = true }
@@ -95,6 +92,18 @@ tokio = { version = "1", features = ["time"] }
 # Sealing the vault key to this machine's TPM. Linux only: there is no
 # tpm2-tss on macOS, which has the Secure Enclave instead.
 tss-esapi = "7.7"
+
+# multitop-spawn (secure_enclave's bioutil probe) and libc (mlock.rs) have Unix-only users:
+# declared for Windows they are unused dependencies (MON.WINDOWS).
+[target.'cfg(unix)'.dependencies]
+# Every process starts by absolute path through it (MON.SPAWNPATHPROBE; clippy.toml disallows Command::new).
+multitop-spawn = { path = "../spawn" }
+libc = "0.2"
+
+# Windows (MON.WINDOWS, best effort, untested): VirtualLock/VirtualUnlock for mlock.rs.
+# 0.61 is the version tokio and the rest of the tree already resolve to.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Memory"] }
 
 [dev-dependencies]
 # The async tests (`#[tokio::test]`, the durability test's runtime).
