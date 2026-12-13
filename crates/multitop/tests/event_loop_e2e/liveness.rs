@@ -13,6 +13,7 @@ fn the_outcome_carries_both_the_error_and_the_killed_hosts() {
     let outcome = multitop::run::LoopOutcome {
         killed: vec!["db-02".to_string()],
         error: Some(std::io::Error::other("terminal went away")),
+        agent_restarts: 0,
     };
     assert_eq!(outcome.killed, vec!["db-02".to_string()]);
     assert!(outcome.error.is_some());

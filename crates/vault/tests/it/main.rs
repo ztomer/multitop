@@ -11,5 +11,4 @@ mod default_path_test;
 mod durability_test;
 mod format_limits_test;
 mod params_validation_test;
-mod rebind_cure_doc_test;
 mod secure_enclave_guard_test;

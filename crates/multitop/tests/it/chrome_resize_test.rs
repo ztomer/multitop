@@ -247,44 +247,70 @@ async fn monitor_loop_re_reads_dims_each_frame() {
 }
 
 // ---------------------------------------------------------------------------
-// Structural test: the only caller of restart_all_agents is handle_key,
-// which only fires it for C/M sort keys. Resize events must NEVER reach it.
+// A resize never restarts the agents: only a sort change or an edited server
+// list does. Driven through the real event loop, counted by the loop itself.
+// (This replaced a grep of the source that had gone blind: the sort-key call
+// it looked for had moved to another file.)
 // ---------------------------------------------------------------------------
 
-#[test]
-fn resize_path_must_not_call_restart_all_agents() {
-    // restart_all_agents lives in event_loop.rs; the resize path must not call it.
-    let event_loop_source = include_str!("../../src/run/event_loop.rs");
-    let handle_key_source = include_str!("../../src/run/handle_key.rs");
-    let combined = format!("{event_loop_source}\n{handle_key_source}");
-
-    let restart_call_lines: Vec<usize> = combined
-        .lines()
-        .enumerate()
-        .filter(|(_, l)| l.contains("restart_all_agents"))
-        .map(|(i, _)| i + 1)
-        .collect();
-
-    assert!(
-        restart_call_lines.len() >= 2,
-        "expected at least 2 calls (C and M key handlers), found {} \
-         — if you renamed or removed it, check the resize path isn't calling it",
-        restart_call_lines.len()
-    );
-
-    for line_no in &restart_call_lines {
-        let start = line_no.saturating_sub(3);
-        let end = (*line_no + 2).min(combined.lines().count());
-        let context: Vec<&str> = combined.lines().skip(start).take(end - start).collect();
-        let ctx_block = context.join("\n");
-        // Matched against the terminal-resize machinery specifically, not the
-        // bare word: `Tasks::fit_to` used to be called `resize`, and its call
-        // beside a legitimate restart tripped this on a substring alone.
-        assert!(
-            !ctx_block.contains("Event::Resize") && !ctx_block.contains("resize_at"),
-            "restart_all_agents at line {line_no} sits in the terminal-resize path:\n{ctx_block}"
-        );
+/// Run the real event loop over `events`, quit it, and say how many times it
+/// restarted every agent. The quit key follows the script after 100 ms of a
+/// paused clock, so the 30 ms resize debounce has fired by then at no cost in
+/// wall time.
+async fn agent_restarts_after(events: Vec<crossterm::event::Event>) -> u32 {
+    use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+    let _g = multitop::password_store::lock_for_test_async().await;
+    multitop::password_store::enable_mock_store();
+    multitop::password_store::clear_mock_store();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (dims_tx, _dims_rx) = watch::channel((0u16, 0u16));
+    let (ev_tx, ev_rx) = mpsc::unbounded_channel::<std::io::Result<Event>>();
+    for event in events {
+        ev_tx.send(Ok(event)).expect("script queued");
     }
+    let quitter = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let q =
+            KeyEvent::new_with_kind(KeyCode::Char('q'), KeyModifiers::NONE, KeyEventKind::Press);
+        let _ = ev_tx.send(Ok(Event::Key(q)));
+        std::future::pending::<()>().await;
+    });
+    let mut stream = tokio_stream::wrappers::UnboundedReceiverStream::new(ev_rx);
+    let mut terminal =
+        ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).expect("terminal");
+    let server = multitop::config::Server {
+        host: "resize-host.example".to_string(),
+        user: "admin".to_string(),
+        ..multitop::config::Server::default()
+    };
+    let outcome = tokio::time::timeout(
+        Duration::from_secs(20),
+        multitop::run::event_loop(
+            &mut terminal,
+            &mut stream,
+            dims_tx,
+            vec![server],
+            dir.path().join("config.toml"),
+            None,
+        ),
+    )
+    .await
+    .expect("the loop must quit on `q`");
+    quitter.abort();
+    outcome.agent_restarts
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_terminal_resize_never_restarts_the_agents() {
+    use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+    assert_eq!(
+        agent_restarts_after(vec![Event::Resize(120, 40), Event::Resize(90, 20)]).await,
+        0,
+        "a resize re-renders at the new size; restarting every agent drops their streams"
+    );
+    // The count can see a restart: a sort change is one.
+    let sort = KeyEvent::new_with_kind(KeyCode::Char('m'), KeyModifiers::NONE, KeyEventKind::Press);
+    assert_eq!(agent_restarts_after(vec![Event::Key(sort)]).await, 1);
 }
 
 // ---------------------------------------------------------------------------

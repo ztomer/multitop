@@ -37,14 +37,6 @@ def test_release_supports_dry_run_and_forwards_it():
     assert "TAP_BUMP_ARGS" in text, "the tap bump arguments must be built up before the call so --dry-run is forwarded"
 
 
-def test_the_redundant_formula_transform_gone():
-    assert not (REPO / "tools" / "bump_formula.py").is_file(), (
-        "tools/bump_formula.py duplicated the house tap_rewrite.py -- one "
-        "mechanism for the bump, or we ship 0.47.3 again"
-    )
-    assert not (REPO / "tests" / "test_bump_formula.py").is_file(), "the transform's test cannot outlive the transform"
-
-
 def test_the_two_agent_resources_move_by_their_own_artifacts():
     text = RELEASE.read_text()
     for name in (

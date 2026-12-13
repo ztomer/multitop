@@ -47,6 +47,9 @@ pub struct Tasks {
     process_runner: Arc<dyn ProcessRunner>,
     /// How many vault creations (an Argon2id initialise) this loop started.
     vault_creations: u32,
+    /// How many times every agent was restarted (a sort change, an edited
+    /// server list).
+    agent_restarts: u32,
 }
 
 impl Tasks {
@@ -60,12 +63,24 @@ impl Tasks {
             dims: None,
             process_runner: Arc::new(RealProcessRunner),
             vault_creations: 0,
+            agent_restarts: 0,
         }
     }
 
     /// Count a vault creation started from the creation prompt.
     pub(super) const fn note_vault_creation(&mut self) {
         self.vault_creations += 1;
+    }
+
+    /// Count one restart of every agent.
+    pub(super) const fn note_agent_restart(&mut self) {
+        self.agent_restarts += 1;
+    }
+
+    /// How many times this loop restarted every agent.
+    #[must_use]
+    pub const fn agent_restarts(&self) -> u32 {
+        self.agent_restarts
     }
 
     /// How many vault creations this loop has started.

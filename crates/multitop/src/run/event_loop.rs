@@ -38,6 +38,9 @@ pub struct LoopOutcome {
     pub killed: Vec<String>,
     /// The terminal failure that ended the loop, if it was not a clean quit.
     pub error: Option<std::io::Error>,
+    /// How many times the loop restarted every agent: a sort change or an
+    /// edited server list is one, a terminal resize never is.
+    pub agent_restarts: u32,
 }
 
 /// One task per panel at startup: a custom `[[panels]] command` runs every
@@ -376,12 +379,18 @@ where
         }
     }
 
+    finish(&mut app, &mut tasks, fatal)
+}
+
+/// Stop every task and say why the loop ended and what it killed.
+fn finish(app: &mut App, tasks: &mut Tasks, error: Option<std::io::Error>) -> LoopOutcome {
     // Named before `abort_all` flips the STARTED flags to DONE.
     let killed = app.running_upgrade_hosts();
-    tasks.abort_all(&mut app);
+    tasks.abort_all(app);
     LoopOutcome {
         killed,
-        error: fatal,
+        error,
+        agent_restarts: tasks.agent_restarts(),
     }
 }
 
@@ -416,6 +425,7 @@ pub(super) fn restart_all_agents(
     tx: &Sender<Msg>,
     tasks: &mut Tasks,
 ) {
+    tasks.note_agent_restart();
     // Sized from the panel list here rather than trusted to have been sized
     // elsewhere, and iterated over the panels rather than a caller's copy of
     // them: the two are the same list, and only one of them cannot go stale.
