@@ -21,7 +21,7 @@ use multitop_agent::proto::{decode_packet, Payload};
 /// Length-driven, exactly as a client's reader is: if the framing were wrong
 /// this would desynchronise here rather than quietly return plausible frames,
 /// which is the property the whole change exists to buy.
-fn frames(bytes: &[u8]) -> Result<Vec<ExecFrame>, String> {
+pub(crate) fn frames(bytes: &[u8]) -> Result<Vec<ExecFrame>, String> {
     let mut out = Vec::new();
     let mut pos = 0;
     while pos + 8 <= bytes.len() {
@@ -105,6 +105,7 @@ fn exec_full(
         rows: 24,
         host: "test-host",
         lock_path,
+        alive_every: multitop_agent::exec::pump::ALIVE_EVERY,
     };
     let code = run(&req, &mut buf);
     Ok(Ran {
@@ -201,6 +202,7 @@ fn the_child_is_told_the_window_size() {
         rows: 51,
         host: "h",
         lock_path: None,
+        alive_every: multitop_agent::exec::pump::ALIVE_EVERY,
     };
     run(&req, &mut buf);
     let r = Ran {
@@ -390,6 +392,7 @@ fn output_before_the_start_marker_is_released_if_it_never_arrives() {
         rows: 24,
         host: "h",
         lock_path: None,
+        alive_every: multitop_agent::exec::pump::ALIVE_EVERY,
     };
     // A command that runs normally still ends up with its marker; the property
     // under test is the fallback, so it is exercised through the sieve-free
@@ -417,20 +420,6 @@ fn even_a_command_that_cannot_run_ends_in_exit() {
         matches!(r.frames.last(), Some(ExecFrame::Exit { .. })),
         "the run did not end in Exit"
     );
-}
-
-/// A long run says it is alive, so a client can tell a slow compile from a
-/// wedge without a timeout that has no upper bound to be right about.
-#[test]
-fn a_long_run_emits_heartbeats() {
-    let r = exec("sleep 2; echo done").expect("the command ran");
-    let beats = r
-        .frames
-        .iter()
-        .filter(|f| matches!(f, ExecFrame::Alive { .. }))
-        .count();
-    assert!(beats >= 1, "no heartbeat in a two-second run");
-    assert!(r.text(Stream::Stdout).contains("done"));
 }
 
 /// The markers are the agent talking to the client. They must never reach the

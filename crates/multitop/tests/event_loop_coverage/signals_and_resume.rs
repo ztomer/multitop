@@ -1,5 +1,41 @@
 use super::*;
 
+/// `inner`, and word of the first time the loop asks it for an event.
+///
+/// The loop installs its signal handlers before anything else and asks for
+/// its first event only after, so that first ask is the handlers-installed
+/// event a self-signal has to wait for. This replaced a 300 ms sleep that
+/// guessed at it.
+struct FirstAsk<S> {
+    inner: S,
+    asked: Option<tokio::sync::oneshot::Sender<()>>,
+}
+
+fn first_ask<S>(inner: S) -> (FirstAsk<S>, tokio::sync::oneshot::Receiver<()>) {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    (
+        FirstAsk {
+            inner,
+            asked: Some(tx),
+        },
+        rx,
+    )
+}
+
+impl<S: tokio_stream::Stream + Unpin> tokio_stream::Stream for FirstAsk<S> {
+    type Item = S::Item;
+
+    fn poll_next(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Self::Item>> {
+        if let Some(asked) = self.asked.take() {
+            let _ = asked.send(());
+        }
+        std::pin::Pin::new(&mut self.inner).poll_next(cx)
+    }
+}
+
 // -------------------------------------------------------------------- signals
 
 /// `SIGTERM` and `SIGHUP` end the process at their default disposition, so
@@ -13,13 +49,13 @@ async fn a_termination_signal_leaves_through_the_normal_exit() {
     let (dims_tx, _rx) = tokio::sync::watch::channel((0, 0));
 
     // No scripted events: the only thing that can end this loop is the signal.
-    let mut stream = tokio_stream::pending::<std::io::Result<Event>>();
+    let (mut stream, asked) = first_ask(tokio_stream::pending::<std::io::Result<Event>>());
     let backend = TestBackend::new(100, 30);
     let mut terminal = ratatui::Terminal::new(backend).expect("terminal");
 
     let signaller = tokio::spawn(async {
-        // Long enough for the loop to have installed its handlers.
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        // The loop has installed its handlers once it asks for an event.
+        asked.await.expect("the loop asked for an event");
         let _ = multitop_spawn::command("kill")
             .arg("-TERM")
             .arg(std::process::id().to_string())
@@ -56,13 +92,14 @@ async fn a_resume_redraws_rather_than_leaving_the_shell_s_output_on_screen() {
     let config_path = dir.path().join("config.toml");
     let (dims_tx, _rx) = tokio::sync::watch::channel((0, 0));
 
-    let mut stream =
-        tokio_stream::iter(vec![Ok(key(KeyCode::Char('q')))]).chain(tokio_stream::pending());
+    let (mut stream, asked) = first_ask(
+        tokio_stream::iter(vec![Ok(key(KeyCode::Char('q')))]).chain(tokio_stream::pending()),
+    );
     let backend = TestBackend::new(100, 30);
     let mut terminal = ratatui::Terminal::new(backend).expect("terminal");
 
     let signaller = tokio::spawn(async {
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        asked.await.expect("the loop asked for an event");
         let _ = multitop_spawn::command("kill")
             .arg("-CONT")
             .arg(std::process::id().to_string())

@@ -91,7 +91,7 @@ fn watching_stdin_for_a_hangup_is_safe_wherever_stdin_came_from() {
     //
     // What must hold on every host is that asking is safe. Reading it back
     // proves the returned handle is usable, which is the whole contract.
-    let _ = gone.load(std::sync::atomic::Ordering::Relaxed);
+    let _ = gone.wait_timeout(std::time::Duration::ZERO);
 }
 
 #[test]

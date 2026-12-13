@@ -35,6 +35,9 @@ pub struct Request<'a> {
     /// operator's real lock -- and so two tests running at once cannot block
     /// one another on it. `None` means [`lock::default_path`].
     pub lock_path: Option<&'a std::path::Path>,
+    /// How often a heartbeat goes out while the child runs:
+    /// [`super::pump::ALIVE_EVERY`] for every real run.
+    pub alive_every: std::time::Duration,
 }
 
 /// Write one frame. Errors are dropped: the only failure is the client having

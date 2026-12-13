@@ -16,8 +16,9 @@
 //! its script from the same stdin.
 
 use std::io::Read;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::time::Duration;
 
 use crate::consts::STDIN_WATCH_BUF;
 
@@ -82,8 +83,38 @@ pub fn read_commands(input: impl Read, size: &PanelSize) {
     });
 }
 
+/// The news that stdin has reached its end, and a wait that wakes the moment
+/// it does.
+///
+/// A flag alone made the monitor loop sleep its whole interval before looking
+/// at it, so an agent whose client had gone kept running up to two seconds --
+/// and every test of monitor mode paid those seconds to watch it leave.
+#[derive(Clone, Debug, Default)]
+pub struct StdinGone(Arc<(Mutex<bool>, Condvar)>);
+
+impl StdinGone {
+    /// Say that stdin has reached its end, waking every waiter.
+    pub fn set(&self) {
+        let (gone, woken) = &*self.0;
+        *gone.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        woken.notify_all();
+    }
+
+    /// Wait up to `interval`, returning early when stdin ends; `true` when it
+    /// has ended.
+    #[must_use]
+    pub fn wait_timeout(&self, interval: Duration) -> bool {
+        let (gone, woken) = &*self.0;
+        let guard = gone.lock().unwrap_or_else(PoisonError::into_inner);
+        let (guard, _) = woken
+            .wait_timeout_while(guard, interval, |gone| !*gone)
+            .unwrap_or_else(PoisonError::into_inner);
+        *guard
+    }
+}
+
 /// Watch stdin: record the sizes the client states in `size`, and return the
-/// flag that goes up when stdin reaches EOF, which is how the agent learns its
+/// news that goes up when stdin reaches EOF, which is how the agent learns its
 /// reader is gone.
 ///
 /// Every stdin but a terminal's is the client's. A terminal's belongs to the
@@ -93,15 +124,15 @@ pub fn read_commands(input: impl Read, size: &PanelSize) {
 /// no client can speak on (`/dev/null` reaches its end at once) has nobody to
 /// stream for, and a monitor kept alive by it used to sample forever.
 #[must_use]
-pub fn stdin_watcher(size: &PanelSize) -> Arc<AtomicBool> {
+pub fn stdin_watcher(size: &PanelSize) -> StdinGone {
     use std::io::{self, IsTerminal};
 
-    let stdin_gone = Arc::new(AtomicBool::new(false));
+    let stdin_gone = StdinGone::default();
     if !io::stdin().is_terminal() {
         let (sig, size) = (stdin_gone.clone(), size.clone());
         std::thread::spawn(move || {
             read_commands(io::stdin(), &size);
-            sig.store(true, Ordering::Relaxed);
+            sig.set();
         });
     }
     stdin_gone

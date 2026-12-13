@@ -10,6 +10,7 @@ mod binary_modes_test;
 mod docker_test;
 mod docker_transport_test;
 mod exec_drain_test;
+mod exec_heartbeat_test;
 mod exec_lock_test;
 mod exec_proto_test;
 mod exec_rc_test;

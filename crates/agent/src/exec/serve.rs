@@ -71,6 +71,7 @@ pub fn serve<W: Write>(host: &str, cols: usize, lines: usize, out: &mut W) {
         },
         host,
         lock_path: None,
+        alive_every: super::pump::ALIVE_EVERY,
     };
     // Only now: a stop before the request is read needs no teardown, and the
     // default disposition ending the agent is the right answer to it.

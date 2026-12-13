@@ -14,8 +14,10 @@ use super::{ExecFrame, MarkerKind, Stream};
 /// latency of a heartbeat, and of noticing a child that has exited without
 /// closing its pty.
 const POLL_MS: i32 = 100;
-/// How often a heartbeat goes out while the child is alive.
-const ALIVE_EVERY: Duration = Duration::from_secs(1);
+/// How often a heartbeat goes out while the child is alive: the interval every
+/// real run uses ([`super::serve`] sets it). A test names a shorter one in its
+/// [`Request`] so it can see a beat without a second-long child.
+pub const ALIVE_EVERY: Duration = Duration::from_secs(1);
 /// One read from either descriptor.
 const READ_BUF: usize = 8192;
 /// How much output may be held back waiting for the shell to say it has
@@ -105,7 +107,7 @@ pub fn pump<W: Write>(
             break;
         }
 
-        if last_alive.elapsed() >= ALIVE_EVERY {
+        if last_alive.elapsed() >= req.alive_every {
             last_alive = Instant::now();
             send(
                 out,

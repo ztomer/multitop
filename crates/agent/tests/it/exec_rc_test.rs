@@ -74,6 +74,7 @@ fn stdout_of(command: &str) -> String {
         rows: 24,
         host: "test-host",
         lock_path: None,
+        alive_every: multitop_agent::exec::pump::ALIVE_EVERY,
     };
     let mut buf = Vec::new();
     run(&req, &mut buf);

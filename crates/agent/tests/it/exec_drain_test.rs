@@ -106,6 +106,7 @@ fn stderr_still_queued_when_the_child_is_reaped_is_delivered_whole() {
         rows: 24,
         host: "drain-test",
         lock_path: None,
+        alive_every: multitop_agent::exec::pump::ALIVE_EVERY,
     };
     let mut sent = Vec::new();
     let mut seq = 0;

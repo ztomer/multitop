@@ -54,7 +54,7 @@ pub mod tty_reply;
 // Re-exported so the split is invisible to callers.
 use emit::emit_hello;
 pub use emit::{emit_docker, emit_fetch, emit_monitor, FrameBuf};
-pub use stdin_watch::{stdin_watcher, PanelSize};
+pub use stdin_watch::{stdin_watcher, PanelSize, StdinGone};
 
 /// Frame delimiter on the wire between agent and TUI.
 pub const FRAME_MARKER: &str = "===MONITOR===";
@@ -316,7 +316,6 @@ pub fn usage() -> String {
 
 pub fn run_agent<I: IntoIterator<Item = String>>(raw: I) {
     use std::io::{self, IsTerminal, Write};
-    use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
 
     let args = parse_args(raw);
@@ -370,8 +369,9 @@ pub fn run_agent<I: IntoIterator<Item = String>>(raw: I) {
             let mut monitor = monitor::Monitor::new(host);
             let mut last = Instant::now();
             let mut next_tick = move || {
-                std::thread::sleep(interval);
-                if stdin_gone.load(Ordering::Relaxed) {
+                // Woken by the client leaving, not left to find out an
+                // interval later.
+                if stdin_gone.wait_timeout(interval) {
                     return None;
                 }
                 let elapsed = last.elapsed().as_secs_f64();

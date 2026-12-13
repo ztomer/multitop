@@ -85,6 +85,7 @@ fn a_run_whose_client_is_gone_ends_its_whole_session() {
         rows: 24,
         host: "test",
         lock_path: None,
+        alive_every: multitop_agent::exec::pump::ALIVE_EVERY,
     };
     let mut out = Vanishing {
         seen: Vec::new(),
@@ -139,6 +140,7 @@ fn the_shell_dies_when_its_foreground_job_holds_the_terminal() {
         rows: 24,
         host: "test",
         lock_path: None,
+        alive_every: multitop_agent::exec::pump::ALIVE_EVERY,
     };
     let mut out = Vanishing {
         seen: Vec::new(),

@@ -62,14 +62,37 @@ fn the_scan_reads_every_process_this_user_owns() {
 /// must divide by that same page size: Apple silicon pages are 16 KiB, and a
 /// 4096 constant made every RSS 4x too large (M.PAGESIZE). Compared against
 /// `ps -o rss=` (KiB) for one live, idle child.
+/// Wait until `pid` is `sleep` itself, done loading, as `ps` sees it.
+///
+/// Right after the fork the pid is still a copy of this test, and while the
+/// exec'd `sleep` loads its libraries its RSS grows, so a scan taken then and a
+/// `ps` taken a moment later compare two different processes. This used to be
+/// a 300 ms sleep guessing the child had settled; it now asks `ps` until the
+/// command is `sleep` and two readings of its RSS agree.
+fn settled_sleep(pid: u32) {
+    let mut last = String::new();
+    for _ in 0..500 {
+        let now = multitop_spawn::command("ps")
+            .args(["-o", "rss=,comm=", "-p", &pid.to_string()])
+            .output()
+            .expect("ps runs");
+        let now = String::from_utf8_lossy(&now.stdout).trim().to_string();
+        if now.ends_with("sleep") && now == last {
+            return;
+        }
+        last = now;
+    }
+    panic!("pid {pid} never settled as `sleep`: last ps said {last:?}");
+}
+
 #[test]
 fn rss_matches_ps_for_a_live_process() {
     let mut child = multitop_spawn::command("sleep")
         .arg("30")
         .spawn()
         .expect("sleep spawns");
-    std::thread::sleep(std::time::Duration::from_millis(300));
     let pid = child.id();
+    settled_sleep(pid);
     let mut out = Vec::new();
     let mut pids = Vec::new();
     scan_macos(&mut out, &mut pids);

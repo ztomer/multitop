@@ -266,3 +266,28 @@ fn only_a_well_formed_size_line_is_a_size() {
     assert_eq!(panel.get(), Some((80, 24)));
     assert_eq!(PanelSize::default().get(), None);
 }
+
+/// The monitor loop's wait between frames ends the moment the client leaves.
+///
+/// It used to sleep its whole interval and only then look, so an agent whose
+/// client had gone ran on for up to two seconds. The wait here is far longer
+/// than anything the wake needs: only waking on the event returns before it.
+#[test]
+fn a_wait_for_the_client_wakes_the_moment_stdin_ends() {
+    let patience = std::time::Duration::from_secs(30);
+    let gone = multitop_agent::StdinGone::default();
+    assert!(
+        !gone.wait_timeout(std::time::Duration::ZERO),
+        "nothing has ended yet"
+    );
+    let setter = gone.clone();
+    let started = std::time::Instant::now();
+    let hangup = std::thread::spawn(move || setter.set());
+    assert!(gone.wait_timeout(patience), "the end was not reported");
+    assert!(
+        started.elapsed() < patience,
+        "the wait ran its whole interval instead of waking on the hang-up"
+    );
+    hangup.join().unwrap();
+    assert!(gone.wait_timeout(std::time::Duration::ZERO));
+}
