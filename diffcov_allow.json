@@ -29,6 +29,16 @@
       "file": "crates/multitop/src/tasks/ops_agent.rs",
       "text": "let err = multitop_spawn::command(binary).arg(\"--ops-agent\").exec();",
       "reason": "hand_over's exec REPLACES the process (the launchd ops agent handing over to a newly installed binary): a test reaching it would become that binary; MON.SPAWNPATHPROBE only moved the line onto multitop_spawn::command"
+    },
+    {
+      "file": "crates/vault/src/api/rewrap.rs",
+      "text": "return Err(refused(\"built with other parameters or signature\"));",
+      "reason": "check_rewrapped's guard on the header try_rewrap built itself (MON.VAULTKDFSTD): the exact-bytes check just before it has passed, so only a construction bug in try_rewrap reaches it; the damaged-temp, forged-key and crash tests cover the refusals disk trouble and forgery reach"
+    },
+    {
+      "file": "crates/vault/src/api/rewrap.rs",
+      "text": "return Err(refused(\"built around another key\"));",
+      "reason": "check_rewrapped's guard on the header try_rewrap built itself (MON.VAULTKDFSTD): the exact-bytes check just before it has passed, so only a construction bug in try_rewrap reaches it; the damaged-temp, forged-key and crash tests cover the refusals disk trouble and forgery reach"
     }
   ]
 }

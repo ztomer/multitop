@@ -171,3 +171,59 @@ fn a_vault_saved_over_during_the_rewrap_is_left_as_saved() {
         "the re-wrap overwrote a newer save"
     );
 }
+
+#[test]
+fn a_temp_file_damaged_before_the_rename_is_refused_and_the_old_vault_kept() {
+    let dir = TempDir::new().unwrap();
+    let path = written_at_old_parameters(&dir);
+    let bytes_before = std::fs::read(&path).unwrap();
+    let damage = |tmp: &std::path::Path| {
+        let mut b = std::fs::read(tmp).unwrap();
+        let last = b.len() - 1;
+        b[last] ^= 1;
+        std::fs::write(tmp, b).unwrap();
+        Ok(())
+    };
+    let vault = Vault::new(standard(path.clone()));
+    assert!(vault.unlock_with_password_then(PASSWORD, &damage).is_ok());
+    assert_eq!(std::fs::read(&path).unwrap(), bytes_before);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_vault_is_opened_but_not_rewrapped() {
+    let dir = TempDir::new().unwrap();
+    let real = written_at_old_parameters(&dir);
+    let link = dir.path().join("link.bin");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let vault = Vault::new(standard(link.clone()));
+    assert!(vault.unlock_with_password(PASSWORD).is_ok());
+    assert!(std::fs::symlink_metadata(&link)
+        .unwrap()
+        .file_type()
+        .is_symlink());
+    assert_eq!(stored(&real), (8, 131_072, 4));
+}
+
+#[test]
+fn a_header_signed_by_another_key_is_never_resigned_by_the_vault_key() {
+    // The header's signature is checked against the key the header names, so
+    // a forger can re-sign it under a key of their own. Re-wrapping it would
+    // put the vault key's signature on their header.
+    let dir = TempDir::new().unwrap();
+    let path = written_at_old_parameters(&dir);
+    let mut f = read_vault_file(&path).unwrap();
+    let forger = crate::crypto::VaultKey::new();
+    f.header.ed25519_pk = crate::crypto::Ed25519PublicKey(forger.derive_verifying_key().to_bytes());
+    f.header.signature = crate::crypto::sign_vault(&forger, &f.header.signed_data(&f.ciphertext));
+    let tampered = [f.header.to_bytes(), f.ciphertext.clone()].concat();
+    std::fs::write(&path, &tampered).unwrap();
+
+    let vault = Vault::new(standard(path.clone()));
+    let _ = vault.unlock_with_password(PASSWORD);
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        tampered,
+        "the forged header was re-signed"
+    );
+}

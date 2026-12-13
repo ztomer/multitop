@@ -100,15 +100,18 @@ impl Vault {
         let mut intended = header.to_bytes();
         intended.extend_from_slice(&opened.ciphertext);
         format::atomic_write_vault_checked(path, &header, &opened.ciphertext, |tmp| {
-            self.check_rewrapped(tmp, &intended, key, password)?;
             before_rename(tmp)?;
+            self.check_rewrapped(tmp, &intended, key, password)?;
             still_the_opened_vault(path, opened)
         })?;
         Ok(header)
     }
 
-    /// The written temp file opens with `password` to `key` at the target
-    /// parameters, and is exactly the bytes intended.
+    /// The written temp file is exactly the bytes intended, and opens with
+    /// `password` to `key` at the target parameters.
+    ///
+    /// The first check is the one disk trouble trips. The rest hold whenever
+    /// the header built above is right, so they guard that construction.
     fn check_rewrapped(
         &self,
         tmp: &Path,
@@ -116,41 +119,30 @@ impl Vault {
         key: &crypto::VaultKey,
         password: &str,
     ) -> Result<(), VaultError> {
+        let refused = |what: &str| VaultError::Corrupted(format!("re-wrapped file: {what}"));
         if std::fs::read(tmp).map_err(VaultError::Io)? != intended {
-            return Err(VaultError::Corrupted(
-                "re-wrapped file differs from what was written".into(),
-            ));
+            return Err(refused("differs from what was written"));
         }
         let file = format::read_vault_file(tmp)?;
-        if file.header.argon2_params != Argon2Params::RFC9106_SECOND {
-            return Err(VaultError::Corrupted(
-                "re-wrapped file has other parameters".into(),
-            ));
-        }
-        crypto::verify_vault_signature(
-            &file.header.ed25519_pk,
-            &file.header.signed_data(&file.ciphertext),
-            &file.header.signature,
+        let h = &file.header;
+        let signed = crypto::verify_vault_signature(
+            &h.ed25519_pk,
+            &h.signed_data(&file.ciphertext),
+            &h.signature,
         )
-        .map_err(|_| VaultError::Corrupted("re-wrapped file signature".into()))?;
-        let wrapper = file
-            .header
+        .is_ok();
+        if !signed || h.argon2_params != Argon2Params::RFC9106_SECOND {
+            return Err(refused("built with other parameters or signature"));
+        }
+        // An absent wrapper unwraps as empty data, which is refused as too short.
+        let wrapped = h
             .get_wrapper(WrapperType::Argon2id)
-            .ok_or_else(|| {
-                VaultError::Corrupted("re-wrapped file has no Argon2id wrapper".into())
-            })?;
-        let unwrapped = crypto::unwrap_argon2id(
-            &wrapper.data,
-            password,
-            &file.header.salt,
-            &file.header.argon2_params,
-        )?;
+            .map_or(&[][..], |w| w.data.as_slice());
+        let unwrapped = crypto::unwrap_argon2id(wrapped, password, &h.salt, &h.argon2_params)?;
         // Compared by the public key each derives: equal keys, equal outputs,
         // and no secret bytes compared.
         if unwrapped.derive_verifying_key() != key.derive_verifying_key() {
-            return Err(VaultError::Corrupted(
-                "re-wrapped file holds another key".into(),
-            ));
+            return Err(refused("built around another key"));
         }
         // Decrypts and checks the canary; the handle is dropped at once.
         self.decrypt_and_load(unwrapped, &file).map(drop)

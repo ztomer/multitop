@@ -9,7 +9,7 @@ document for anything before this point.
 
 ## Unreleased
 
-## v0.70.0 — the AVX-512 scalar multiplication advisory _(2026-12-12)_
+## v0.70.0 — no wrong-password delay; the vault at RFC 9106 Argon2id _(2026-12-12)_
 
 ### Changed — the vault's Argon2id is RFC 9106's second option, and older vaults are re-wrapped at it (MON.VAULTKDFSTD)
 
