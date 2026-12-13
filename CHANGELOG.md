@@ -9,6 +9,8 @@ document for anything before this point.
 
 ## Unreleased
 
+## v0.70.2 — the vault's rollback anchor pins its key, a re-wrap moves it, and Touch ID reports a tampered vault _(2026-12-12)_
+
 ### Fixed — a tampered vault says so on the Touch ID path (MON.VAULTBIOMETRICMSG)
 
 Biometric unlock reported every failure as a failed touch, so a vault that failed its signature,
