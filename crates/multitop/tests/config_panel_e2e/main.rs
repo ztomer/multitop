@@ -155,19 +155,23 @@ impl Harness {
     /// action or decision, and the parity assertions built on this count mean
     /// "no duplicate vault attempt", never "exactly one message total".
     ///
-    /// The wait is bounded: one attempt that produces nothing is the answer to
-    /// "did a second attempt start?", so it must not hang waiting for one.
+    /// Waits up to `patience` for the first message, then delivers what is
+    /// already queued and stops. It never waits to learn that nothing else
+    /// is coming: "no second vault attempt" is answered by
+    /// `Tasks::vault_creations_started` the moment the key is handled.
     async fn pump(&mut self, patience: std::time::Duration) -> usize {
         let mut delivered = 0;
-        // A duplicate attempt is queued behind the first on this runtime, so
-        // the grace has to cover one more Argon2id run at test parameters
-        // (tens of milliseconds) with room to spare -- otherwise "no second
-        // attempt" would just mean "did not wait for it".
-        let grace = std::time::Duration::from_secs(3);
         loop {
-            let wait = if delivered == 0 { patience } else { grace };
-            let Ok(Some(msg)) = tokio::time::timeout(wait, self.rx.recv()).await else {
-                break;
+            let msg = if delivered == 0 {
+                match tokio::time::timeout(patience, self.rx.recv()).await {
+                    Ok(Some(msg)) => msg,
+                    _ => break,
+                }
+            } else {
+                match self.rx.try_recv() {
+                    Ok(msg) => msg,
+                    Err(_) => break,
+                }
             };
             if !matches!(&msg, Msg::CredentialLoaded { .. }) {
                 delivered += 1;

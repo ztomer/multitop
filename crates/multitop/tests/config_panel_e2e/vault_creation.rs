@@ -14,6 +14,11 @@ async fn create_a_vault(h: &mut Harness, master: &str) -> usize {
     assert!(h.app.vault_creating(), "the first password offers a vault");
     h.type_str(master);
     h.press(KeyCode::Enter);
+    assert_eq!(
+        h.tasks.vault_creations_started(),
+        1,
+        "one Enter, one attempt"
+    );
     h.pump(std::time::Duration::from_secs(10)).await
 }
 
@@ -96,6 +101,11 @@ async fn a_second_enter_cannot_start_a_second_vault_creation() {
     h.press(KeyCode::Enter);
     h.type_str("master-once");
     h.press(KeyCode::Enter);
+    assert_eq!(
+        h.tasks.vault_creations_started(),
+        1,
+        "one Enter, one attempt -- extra presses must not initialise the vault again"
+    );
 
     let delivered = h.pump(std::time::Duration::from_secs(10)).await;
     assert_eq!(

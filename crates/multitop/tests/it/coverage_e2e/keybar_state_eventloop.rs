@@ -132,13 +132,21 @@ async fn state_load_missing_file_is_first_run() {
 // Event loop integration — drives run.rs body via scripted events
 // ===========================================================================
 
-/// Drive the real event loop with scripted events and a way to stop it.
+/// Drive the real event loop with scripted events, then quit it.
 /// Returns the terminal backend so we can inspect what was drawn.
+///
+/// The script is delivered at once and the quit key follows it after
+/// `QUIT_AFTER` of the runtime's clock. Callers run on a paused clock
+/// (`start_paused`), so that wait is virtual: it costs no wall time, yet a
+/// timer the script armed (the resize debounce, 30 ms) still fires before the
+/// quit. The loop used to run over a pending stream under a 2 s timeout, so
+/// every call burned 2 s of wall clock to find out nothing.
 async fn drive_event_loop(
     servers: Vec<Server>,
     size: (u16, u16),
     events: Vec<Event>,
 ) -> ratatui::Terminal<ratatui::backend::TestBackend> {
+    const QUIT_AFTER: Duration = Duration::from_millis(100);
     let _g = password_store::lock_for_test_async().await;
     password_store::enable_mock_store();
     password_store::clear_mock_store();
@@ -146,16 +154,30 @@ async fn drive_event_loop(
     let config_path = dir.path().join("config.toml");
     let (dims_tx, _dims_rx) = watch::channel((0u16, 0u16));
 
-    // Event stream: scripted events followed by pending.
-    let mut stream = tokio_stream::iter(events.into_iter().map(Ok)).chain(tokio_stream::pending());
+    let (ev_tx, ev_rx) = tokio::sync::mpsc::unbounded_channel::<std::io::Result<Event>>();
+    for event in events {
+        ev_tx.send(Ok(event)).expect("script queued");
+    }
+    let quitter = tokio::spawn(async move {
+        tokio::time::sleep(QUIT_AFTER).await;
+        let _ = ev_tx.send(Ok(Event::Key(KeyEvent::new_with_kind(
+            KeyCode::Char('q'),
+            KeyModifiers::NONE,
+            KeyEventKind::Press,
+        ))));
+        // Hold the sender so the stream stays open: an ended stream is a
+        // quit of its own, which would hide a loop that ignores `q`.
+        std::future::pending::<()>().await;
+    });
+    let mut stream = tokio_stream::wrappers::UnboundedReceiverStream::new(ev_rx);
 
     let backend = TestBackend::new(size.0, size.1);
     let mut terminal = ratatui::Terminal::new(backend).expect("terminal");
 
-    // Run the loop with a timeout — it will process scripted events then
-    // block on pending(). The timeout ensures we can inspect state.
-    let _ = tokio::time::timeout(
-        Duration::from_secs(2),
+    // Twenty seconds is the deadlock guard, not a wait: the loop returns as
+    // soon as it reads the quit key.
+    tokio::time::timeout(
+        Duration::from_secs(20),
         multitop::run::event_loop(
             &mut terminal,
             &mut stream,
@@ -165,7 +187,9 @@ async fn drive_event_loop(
             None,
         ),
     )
-    .await;
+    .await
+    .expect("the loop must quit on `q`");
+    quitter.abort();
 
     terminal
 }
@@ -178,7 +202,7 @@ fn event_loop_test_server(port_offset: u16) -> Server {
     }
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn event_loop_processes_key_events() {
     let servers = vec![event_loop_test_server(1)];
 
@@ -213,7 +237,7 @@ async fn event_loop_processes_key_events() {
     assert_ne!(buffer.content, [] as [ratatui::buffer::Cell; 0]);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn event_loop_handles_resize() {
     let servers = vec![event_loop_test_server(1)];
 
@@ -223,7 +247,7 @@ async fn event_loop_handles_resize() {
     assert_eq!(backend.buffer().area.width, 100); // Original size (resize is debounced)
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn event_loop_filter_and_quit() {
     let servers = vec![event_loop_test_server(1)];
 

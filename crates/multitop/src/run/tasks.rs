@@ -45,6 +45,8 @@ pub struct Tasks {
     /// Who carries out a confirmed kill, journal or renice: the real one
     /// unless a test hands in a fake ([`Tasks::with_process_runner`]).
     process_runner: Arc<dyn ProcessRunner>,
+    /// How many vault creations (an Argon2id initialise) this loop started.
+    vault_creations: u32,
 }
 
 impl Tasks {
@@ -57,7 +59,24 @@ impl Tasks {
             ops: (0..n).map(|_| None).collect(),
             dims: None,
             process_runner: Arc::new(RealProcessRunner),
+            vault_creations: 0,
         }
+    }
+
+    /// Count a vault creation started from the creation prompt.
+    pub(super) const fn note_vault_creation(&mut self) {
+        self.vault_creations += 1;
+    }
+
+    /// How many vault creations this loop has started.
+    ///
+    /// The answer to "did a second Enter start a second creation?" the moment
+    /// the key is handled, with no wait for an attempt that never comes.
+    #[must_use]
+    // reachability: read by the config panel e2e harness, which counts the
+    // creations a key sequence started (MON.TAUDWALLWAIT).
+    pub const fn vault_creations_started(&self) -> u32 {
+        self.vault_creations
     }
 
     /// Start an Ops poll on `idx`, superseding the one there.

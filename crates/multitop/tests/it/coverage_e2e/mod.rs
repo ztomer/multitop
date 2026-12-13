@@ -33,7 +33,6 @@ use multitop::password_store;
 use ratatui::layout::{Rect, Size};
 use tokio::sync::mpsc;
 use tokio::sync::watch;
-use tokio_stream::StreamExt;
 
 use multitop::modals::Waiting;
 use multitop::password_actions::apply;

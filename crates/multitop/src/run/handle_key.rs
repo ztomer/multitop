@@ -255,9 +255,8 @@ fn vault_and_password_keys(
                 tokio::spawn(async move {
                     let vault = multitop_vault::Vault::new(vault_config);
                     let msg = match vault.initialize(&master) {
-                        // Unlock with the same password we just set, so the
-                        // vault is immediately usable and can take the password
-                        // whose save started all this.
+                        // Unlock with the password just set: the vault is usable at
+                        // once and can take the password whose save started this.
                         Ok(()) => match vault.unlock_with_password(&master) {
                             Ok(unlocked) => Msg::VaultCreated {
                                 epoch,
@@ -275,6 +274,7 @@ fn vault_and_password_keys(
                     };
                     let _ = tx2.send(msg).await;
                 });
+                tasks.note_vault_creation();
             }
             KeyCode::Esc => {
                 // Declining leaves the password in the OS credential store,
