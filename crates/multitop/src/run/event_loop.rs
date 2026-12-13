@@ -460,3 +460,7 @@ pub(super) fn restart_all_agents(
 #[cfg(test)]
 #[path = "event_loop_mouse_tests.rs"]
 mod mouse_tests;
+
+#[cfg(test)]
+#[path = "event_loop_drain_tests.rs"]
+mod drain_tests;
