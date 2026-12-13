@@ -12,6 +12,9 @@ The cases run the REAL script in a throwaway repository whose `release.sh` is a 
 
 from __future__ import annotations
 
+import fcntl
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -94,6 +97,14 @@ RECORDER = """#!/usr/bin/env bash
 echo "$@" > "$(dirname "$0")/tools/.release-args"
 """
 
+# The Unreleased of nothing, and an Unreleased whose stanza is already cut by hand.
+EMPTY_UNRELEASED = CHANGELOG.replace(
+    "### Fixed\n- The thing that was wrong is right now, so a release has something to say.\n\n", ""
+)
+HAND_CUT = CHANGELOG.replace(
+    "## Unreleased\n", "## Unreleased\n\n## v0.1.1 — by hand _(2026-01-02)_\n- x.\n", 1
+).replace("### Fixed\n- The thing that was wrong is right now, so a release has something to say.\n", "")
+
 
 def _run(cwd: Path, *argv: str, env: dict[str, str] | None = None, check: bool = True) -> subprocess.CompletedProcess:
     # A hook that runs this suite binds git to ITS repository (GIT_DIR, GIT_INDEX_FILE ...): drop it.
@@ -108,8 +119,7 @@ def _run(cwd: Path, *argv: str, env: dict[str, str] | None = None, check: bool =
     return done
 
 
-def _fixture(tmp: Path, *, tree_v: str = "0.1.0", changelog: str = CHANGELOG) -> Path:
-    repo = tmp / "repo"
+def _seed_files(repo: Path, changelog: str) -> None:
     (repo / "tools").mkdir(parents=True)
     (repo / "fuzz").mkdir()
     shutil.copy(KIT, repo / "tools" / "ship_release.sh")
@@ -118,14 +128,90 @@ def _fixture(tmp: Path, *, tree_v: str = "0.1.0", changelog: str = CHANGELOG) ->
     (repo / "release.sh").chmod(0o755)
     (repo / "build.sh").write_text(BUILDER)
     (repo / "build.sh").chmod(0o755)
-    (repo / "Cargo.toml").write_text(MANIFEST.format(v=tree_v))
-    (repo / "Cargo.lock").write_text(LOCK.format(v=tree_v))
-    (repo / "fuzz" / "Cargo.lock").write_text(FUZZ_LOCK.format(v=tree_v))
+    (repo / "Cargo.toml").write_text(MANIFEST.format(v="0.1.0"))
+    (repo / "Cargo.lock").write_text(LOCK.format(v="0.1.0"))
+    (repo / "fuzz" / "Cargo.lock").write_text(FUZZ_LOCK.format(v="0.1.0"))
     (repo / "CHANGELOG.md").write_text(changelog)
+
+
+def _variants() -> tuple[str, ...]:
+    """Every CHANGELOG a case seeds its repository with; the template holds one commit of each."""
+    return (CHANGELOG, EMPTY_UNRELEASED, HAND_CUT, FEATURED, PROSE_ONLY, UNTITLED_STANZA)
+
+
+def _template_key() -> str:
+    h = hashlib.sha256()
+    for part in (KIT.read_bytes(), TITLER.read_bytes(), RECORDER, BUILDER, MANIFEST, LOCK, FUZZ_LOCK, *_variants()):
+        h.update(part if isinstance(part, bytes) else part.encode())
+        h.update(b"\0")
+    return h.hexdigest()[:16]
+
+
+def _build_template(root: Path) -> None:
+    """The one fixture build of a run (MON.SPAWNRELEASEFIXTURE): `repo/` is the seed commit, tagged
+    v0.1.0, with the default CHANGELOG; each other CHANGELOG is a commit on top of it (one
+    fast-import) with its own index (`idx/N`), so a case swaps its ref, index and file in process."""
+    repo = root / "repo"
+    _seed_files(repo, CHANGELOG)
+    git = ("git", "-c", "maintenance.auto=false", "-c", "commit.gpgsign=false")
     _run(repo, "git", "init", "-q", "-b", "main")
-    _run(repo, "git", "add", "-A")
-    _run(repo, "git", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "seed", "--no-verify")
-    _run(repo, "git", "tag", "-a", "v0.1.0", "-m", "v0.1.0")
+    _run(repo, *git, "add", "-A")
+    _run(repo, *git, "commit", "-q", "-m", "seed", "--no-verify")
+    _run(repo, *git, "tag", "-a", "v0.1.0", "-m", "v0.1.0")
+    seed = (repo / ".git" / "refs" / "heads" / "main").read_text().strip()
+    stream = []
+    for n, text in enumerate(_variants()[1:], 1):
+        data = text.encode()
+        stream += [
+            f"commit refs/variants/{n}\ncommitter t <t@t> 0 +0000\ndata 4\nseed\nfrom {seed}\n".encode(),
+            f"M 100644 inline CHANGELOG.md\ndata {len(data)}\n".encode() + data + b"\n\n",
+        ]
+    stream.append(b"done\n")
+    full = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    subprocess.run(
+        ["git", "fast-import", "--quiet", "--done"],  # noqa: S607
+        cwd=repo, env=full, input=b"".join(stream), capture_output=True, check=True,
+    )  # fmt: skip
+    (root / "idx").mkdir()
+    shas = {}
+    for n in range(1, len(_variants())):
+        ref = f"refs/variants/{n}"
+        shas[n] = (repo / ".git" / ref).read_text().strip()
+        _run(repo, "git", "read-tree", f"--index-output={root / 'idx' / str(n)}", ref)
+    (root / "shas.json").write_text(json.dumps(shas))
+
+
+def _template(tmp: Path) -> Path:
+    """The run's template, built once behind a lock: xdist's workers share the run's base dir."""
+    base = tmp.parent.parent if os.environ.get("PYTEST_XDIST_WORKER") else tmp.parent
+    root = base / f"ship-release-template-{_template_key()}"
+    with (base / "ship-release-template.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not (root / "done").exists():
+            shutil.rmtree(root, ignore_errors=True)
+            _build_template(root)
+            (root / "done").write_text("")
+    return root
+
+
+_UNSEEDED = "seed the template with this CHANGELOG: add it to _variants()"
+
+
+def _fixture(tmp: Path, *, changelog: str = CHANGELOG) -> Path:
+    """A repository of its own for one case: the template's copy, on the commit of `changelog`. The
+    copy holds no path of the template (no origin, alternates, worktrees or hooks name it)."""
+    variants = _variants()
+    if changelog not in variants:
+        raise AssertionError(_UNSEEDED)
+    root = _template(tmp)
+    repo = tmp / "repo"
+    shutil.copytree(root / "repo", repo, symlinks=True)
+    n = variants.index(changelog)
+    if n:
+        sha = json.loads((root / "shas.json").read_text())[str(n)]
+        (repo / ".git" / "refs" / "heads" / "main").write_text(sha + "\n")
+        shutil.copyfile(root / "idx" / str(n), repo / ".git" / "index")
+        (repo / "CHANGELOG.md").write_text(changelog)
     return repo
 
 
@@ -190,10 +276,7 @@ def test_a_tree_that_already_declares_another_new_version_is_refused_untouched(t
 
 
 def test_an_empty_unreleased_refuses_and_leaves_the_checkout_as_it_was(tmp_path: Path) -> None:
-    bare = CHANGELOG.replace(
-        "### Fixed\n- The thing that was wrong is right now, so a release has something to say.\n\n", ""
-    )
-    repo = _fixture(tmp_path, changelog=bare)
+    repo = _fixture(tmp_path, changelog=EMPTY_UNRELEASED)
     done = _kit(repo, "0.1.1")
     assert done.returncode != 0  # noqa: S101
     assert _run(repo, "git", "status", "--porcelain", "--untracked-files=no").stdout == ""  # noqa: S101
@@ -203,11 +286,7 @@ def test_an_empty_unreleased_refuses_and_leaves_the_checkout_as_it_was(tmp_path:
 
 
 def test_an_already_bumped_tree_with_its_stanza_goes_straight_to_release_sh(tmp_path: Path) -> None:
-    done_log = CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n## v0.1.1 — by hand _(2026-01-02)_\n- x.\n", 1)
-    done_log = done_log.replace(
-        "### Fixed\n- The thing that was wrong is right now, so a release has something to say.\n", ""
-    )
-    repo = _fixture(tmp_path, changelog=done_log)
+    repo = _fixture(tmp_path, changelog=HAND_CUT)
     _run(repo, "sed", "-i.bak", 's/^version = "0.1.0"/version = "0.1.1"/', "Cargo.toml")
     (repo / "Cargo.toml.bak").unlink()
     _run(repo, "git", "-c", "commit.gpgsign=false", "commit", "-q", "-am", "bump", "--no-verify")
@@ -276,6 +355,11 @@ A panel's rows can be written to a CSV file from the command line.
 - It exists.
 """
 
+PROSE_ONLY = FEATURED.replace("### Security — a dependency moved past an advisory (MON.OLDADVISORY)\n", "").replace(
+    "- The AVX-512 scalar multiplication advisory covers code this build never runs.\n", ""
+)
+UNTITLED_STANZA = FEATURED.replace("## Unreleased\n", "## Unreleased\n\n## v0.1.1\n", 1)
+
 
 def test_the_title_names_the_releases_own_headline_not_an_unrelated_older_entry(tmp_path: Path) -> None:
     repo = _fixture(tmp_path, changelog=FEATURED)
@@ -289,9 +373,7 @@ def test_the_title_names_the_releases_own_headline_not_an_unrelated_older_entry(
 
 
 def test_an_unreleased_of_prose_sections_only_is_titled_from_its_headlines(tmp_path: Path) -> None:
-    prose = FEATURED.replace("### Security — a dependency moved past an advisory (MON.OLDADVISORY)\n", "")
-    prose = prose.replace("- The AVX-512 scalar multiplication advisory covers code this build never runs.\n", "")
-    repo = _fixture(tmp_path, changelog=prose)
+    repo = _fixture(tmp_path, changelog=PROSE_ONLY)
     done = _kit(repo, "0.1.1")
     assert done.returncode == 0, done.stdout + done.stderr  # noqa: S101
     head = _run(repo, "git", "log", "-1", "--format=%s").stdout.strip()
@@ -307,8 +389,7 @@ def test_a_generic_summary_gives_way_to_the_releases_own_headline(tmp_path: Path
 
 
 def test_a_hand_written_stanza_with_no_title_is_refused_and_nothing_is_committed(tmp_path: Path) -> None:
-    bare = FEATURED.replace("## Unreleased\n", "## Unreleased\n\n## v0.1.1\n", 1)
-    repo = _fixture(tmp_path, changelog=bare)
+    repo = _fixture(tmp_path, changelog=UNTITLED_STANZA)
     before = _run(repo, "git", "rev-parse", "HEAD").stdout
     done = _kit(repo, "0.1.1")
     assert done.returncode != 0, done.stdout + done.stderr  # noqa: S101

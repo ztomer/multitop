@@ -9,6 +9,13 @@ document for anything before this point.
 
 ## Unreleased
 
+### Changed — the release kit's tests build their git repository once a run (MON.SPAWNRELEASEFIXTURE)
+
+`tests/test_ship_release.py` built a repository (init, add, commit, tag) for each of its 13 cases.
+One template per run, behind a lock xdist's workers share, now holds the seed commit and one commit
+per CHANGELOG a case needs; each case copies it and moves its ref, index and file in process. Git
+started by the test process fell from 69 to 27 a run (eslogger, two runs each side).
+
 ### Changed — no process per value, per question or per own-binary start without a reason (MON.SPAWNGRACESITES)
 
 goh's spawn checks (spawn-rules, sh-values, test-subjects) warned of 53 sites here that turn red at
