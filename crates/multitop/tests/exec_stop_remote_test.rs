@@ -10,6 +10,10 @@
 //! The relay is `ssh`'s shape: the agent runs as a child that the client never
 //! signals, its stdout runs through a pipe the relay holds, and the relay dying
 //! closes that pipe.
+//!
+//! The binary is the one that points the agent seam (`MULTITOP_AGENT_EXE`)
+//! somewhere other than this build's `multitop`, so the monitor-session test
+//! that needs a fake agent lives here too; [`SEAM`] keeps the two apart.
 
 // A test crate, said where clippy reads it (see child_isolation_test.rs).
 #![cfg(test)]
@@ -20,8 +24,13 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use multitop::app::Msg;
 use multitop::ssh;
 use tokio::io::AsyncReadExt;
+
+/// Held by each test for as long as its value of the process-wide agent seam
+/// must stand.
+static SEAM: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// `(pid, ppid)` of every process whose command line contains `needle`.
 fn holders(needle: &str) -> Vec<(i32, i32)> {
@@ -71,6 +80,7 @@ fn install_relay(dir: &Path) {
 
 #[tokio::test]
 async fn a_remote_agent_ends_its_run_when_the_client_stops_the_relay() {
+    let _seam = SEAM.lock().await;
     // The server comes from the seam every test uses; the relay then replaces
     // the agent it names, so this test alone runs behind the relay.
     let server = common::local_server("localhost");
@@ -134,5 +144,67 @@ async fn a_remote_agent_ends_its_run_when_the_client_stops_the_relay() {
         left.is_empty(),
         "the remote agent's run outlived the client's stop by {:?}: {left:?}",
         ssh::STOP_GRACE + Duration::from_secs(5)
+    );
+}
+
+/// A monitor session that ends before its first packet says so, under the
+/// banner row (MON.RESIZECHECK).
+///
+/// The line went out as a one-row frame and the host banner, drawn over row 0,
+/// ate it: an unreachable host showed an empty box. This drives the real
+/// `spawn_monitor` against an agent that answers with the framing magic and
+/// then closes, which is the session `Connection to <host> closed` reports.
+#[tokio::test]
+async fn a_session_that_closes_before_any_packet_says_why_under_the_banner() {
+    let _seam = SEAM.lock().await;
+    let _g = multitop::password_store::lock_for_test_async().await;
+    multitop::password_store::enable_mock_store();
+    multitop::password_store::clear_mock_store();
+    let server = common::local_server("localhost");
+    // The resolver runs `<dir>/multitop-agent` as-is. The fake opens the
+    // stream with the magic, so `connect` accepts it, says why on stderr,
+    // and closes before a header is complete.
+    let dir = tempfile::tempdir().expect("tempdir");
+    let agent = dir.path().join("multitop-agent");
+    std::fs::write(
+        &agent,
+        "#!/bin/sh\nprintf MTOP\necho 'agent gave up: no procfs' >&2\n",
+    )
+    .expect("write fake agent");
+    std::fs::set_permissions(&agent, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    // A session that closes after the handshake is the subject; only a real child closes its pipes
+    std::env::set_var("MULTITOP_AGENT_EXE", &agent);
+
+    let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+    let (_dims_tx, dims_rx) = tokio::sync::watch::channel((80u16, 24u16));
+    let task = multitop::run::spawn::spawn_monitor(
+        0,
+        1,
+        7,
+        server,
+        std::sync::Arc::new(dims_rx),
+        multitop_agent::SortBy::Cpu,
+        tx,
+    );
+    let lines = loop {
+        if let Msg::Frame { lines, epoch, .. } =
+            rx.recv().await.expect("the task reports before it sleeps")
+        {
+            assert_eq!(epoch, 7, "stamped with its epoch");
+            break lines;
+        }
+    };
+    task.abort();
+
+    assert_eq!(
+        lines.len(),
+        2,
+        "row 0 for the banner, then the reason: {lines:?}"
+    );
+    assert!(lines[0].is_empty(), "row 0 is the banner's: {lines:?}");
+    let reason = multitop_agent::color::strip_ansi(&lines[1]);
+    assert!(
+        reason.contains("agent gave up: no procfs"),
+        "the agent's last stderr line, not a bare close: {reason}"
     );
 }
