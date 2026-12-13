@@ -8,7 +8,6 @@ pub mod crypto;
 pub mod format;
 pub mod fprintd;
 pub mod keychain;
-pub mod lockout;
 pub mod mlock;
 pub mod rollback;
 pub mod secure_enclave;
@@ -41,10 +40,10 @@ pub struct VaultConfig {
     pub vault_path: PathBuf,
     /// Argon2id parameters (auto-detected if None)
     pub argon2_params: Option<Argon2Params>,
-    /// Whether lockout state and the rollback counter may use the OS keychain.
+    /// Whether the rollback counter may use the OS keychain.
     ///
     /// This is a required field, deliberately. It used to be an ambient
-    /// decision made inside `lockout` and `rollback` from `cfg!(test)` and an
+    /// decision made inside the vault's keychain users from `cfg!(test)` and an
     /// environment variable, and the two disagreed: the rollback *read* skipped
     /// the keychain under test while the *write* did not. Every test vault save
     /// therefore wrote a real keychain item and, because the calling binary
@@ -210,9 +209,6 @@ pub enum VaultError {
 
     #[error("Other error: {0}")]
     Other(String),
-
-    #[error("Rate limited: {0} seconds remaining")]
-    RateLimited(u64),
 
     #[error("Rollback detected: expected counter {expected}, got {actual}")]
     RollbackDetected { expected: u32, actual: u32 },

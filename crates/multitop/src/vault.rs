@@ -24,7 +24,7 @@ pub enum VaultState {
 /// One place, because the two call sites disagreeing is a way to open a vault
 /// that cannot be unlocked. Both knobs follow `password_store::is_mock_enabled`:
 /// a test that has diverted the credential store must not have the vault reach
-/// the real keychain behind its back for lockout and rollback state, and must
+/// the real keychain behind its back for rollback state, and must
 /// not pay Argon2id at a quarter of system RAM to make a throwaway vault.
 #[must_use]
 pub fn config_for(vault_path: std::path::PathBuf) -> VaultConfig {
@@ -42,7 +42,7 @@ pub fn config_for(vault_path: std::path::PathBuf) -> VaultConfig {
                 TEST_ARGON2_LANES,
             )
         }),
-        // Real runs use the OS keychain for lockout and rollback state.
+        // Real runs use the OS keychain for rollback state.
         use_os_keychain: !mocked,
     }
 }

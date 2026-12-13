@@ -84,7 +84,7 @@ async fn test_vault_failed_unlock_shows_error() {
 // Bug b regressions: "Vault not working reliably (4 password attempts, 1
 // fingerprint)"
 // The TUI's `u` handler went straight to the password prompt, so every
-// upgrade run re-typed the vault password (accumulating lockout backoff) and
+// upgrade run re-typed the vault password and
 // Touch ID was never offered. Now the TUI tries biometrics first and only
 // falls back to the password prompt when biometrics are unavailable/cancelled.
 // ============================================================================
@@ -260,11 +260,10 @@ async fn test_vault_biometric_task_emits_fallback_on_unavailable() {
     );
 }
 
-/// Bug b: failed biometric attempts must not count as password failures.
-/// Otherwise Touch ID being unavailable would push the user toward the
-/// lockout backoff before they ever typed a password.
+/// Bug b: failed biometric attempts must not stand in the password's way.
+/// Touch ID being unavailable must leave the typed password working at once.
 #[tokio::test]
-async fn test_vault_biometric_failures_do_not_trigger_lockout() {
+async fn test_vault_biometric_failures_do_not_block_the_password() {
     let _keychain = isolate_keychain_async().await;
     let master_pw = "test-master";
     let (app, _temp_dir) = app_with_vault(test_servers(), master_pw, HashMap::new());
@@ -275,11 +274,11 @@ async fn test_vault_biometric_failures_do_not_trigger_lockout() {
         assert!(vault.unlock_biometric().await.is_err());
     }
 
-    // A correct password must still unlock immediately — no RateLimited error.
+    // A correct password must still unlock immediately.
     let unlocked = vault.unlock_with_password(master_pw);
     assert!(
         unlocked.is_ok(),
-        "biometric failures must not accumulate password lockout"
+        "biometric failures must not block the password"
     );
     drop(unlocked);
 }

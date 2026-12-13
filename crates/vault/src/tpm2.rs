@@ -16,7 +16,7 @@
 //!   bound to this TPM's storage seed and unseals nowhere else, so an attacker
 //!   who takes the file gets only the Argon2id wrapper and has to guess the
 //!   master password -- which is the property the file permissions and the
-//!   lockout limiter already exist to defend.
+//!   Argon2id cost already exist to defend.
 //! * **Not protected:** a local attacker already running as this user. They can
 //!   unseal exactly as this code does, without presenting a finger. The
 //!   fingerprint is a convenience gate, not a cryptographic one.

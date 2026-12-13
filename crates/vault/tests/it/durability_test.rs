@@ -158,51 +158,6 @@ fn a_vault_file_that_is_not_there_is_an_error_not_an_empty_vault() {
     assert!(read_vault_file(std::path::Path::new("/no/such/vault.bin")).is_err());
 }
 
-// ------------------------------------------------------------- the limiter
-
-#[test]
-fn the_limiter_uses_the_real_clock_unless_a_test_supplies_one() {
-    // `with_clock` exists for tests; `new` is what production runs, and it is
-    // the one that must anchor the backoff to the wall clock.
-    use multitop_vault::lockout::{LockoutGuard, LockoutState};
-    use std::sync::Mutex;
-
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("vault.bin");
-    let state = Mutex::new(LockoutState::new(false));
-
-    // Count the attempt the way the unlock path does — before the KDF runs, so
-    // dying mid-attempt leaves it counted rather than forgiven.
-    let before = multitop_vault::crypto::now_ms();
-    for _ in 0..4 {
-        state.lock().unwrap().on_attempt(&path, before);
-    }
-    {
-        // Dropped without `mark_success`: a failure, anchored to the real clock.
-        let _guard = LockoutGuard::new(&state, &path);
-    }
-    let failed = state.lock().unwrap().lockout_until_epoch_ms;
-    assert!(
-        failed >= before,
-        "the deadline was anchored before the attempt happened: {failed} < {before}"
-    );
-
-    // A success clears the count, which is what earns the short interval back.
-    {
-        let mut guard = LockoutGuard::new(&state, &path);
-        guard.mark_success();
-    }
-    // Read out and release, rather than asserting under the lock: a guard held
-    // across a failing assertion is a poisoned mutex, and the panic message
-    // then competes with the poisoning for the reader's attention.
-    let (attempts, deadline) = {
-        let after = state.lock().unwrap();
-        (after.failed_attempts, after.lockout_until_epoch_ms)
-    };
-    assert_eq!(attempts, 0, "a success left attempts counted");
-    assert_eq!(deadline, 0, "a success left a deadline standing");
-}
-
 // --------------------------------------------------------------- parameters
 
 #[test]

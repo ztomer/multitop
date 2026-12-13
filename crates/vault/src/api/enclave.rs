@@ -64,13 +64,8 @@ impl Vault {
     /// # Errors
     /// Returns `VaultError::BiometricFailed` if no biometric is available,
     /// the biometric verification fails, or the Secure Enclave key is invalidated.
-    /// # Rate limiting does not apply here, by design
-    ///
-    /// `unlock_with_password` is rate limited; this is not. A failed Touch ID
-    /// or fingerprint is not a password guess, and counting it would push a
-    /// user toward the lockout backoff simply because their sensor was
-    /// unavailable. `test_vault_biometric_failures_do_not_trigger_lockout`
-    /// pins this.
+    /// A failed Touch ID or fingerprint leaves the password path untouched:
+    /// `test_vault_biometric_failures_do_not_block_the_password` pins this.
     // `unused_async_trait_impl` landed on stable; the `unknown_lints` guard it
     // once needed was retired as a stale expectation on 2026-09-14.
     /// The vault file, with its signature verified BEFORE anything decrypts.
@@ -118,13 +113,9 @@ impl Vault {
                             // accepted in silence when they used Touch ID. The
                             // more convenient unlock skipped the defence.
                             //
-                            // It cannot simply move into `decrypt_and_load`,
-                            // which both paths share: that runs before
-                            // `guard.mark_success()`, so a rollback would once
-                            // again be recorded as a failed authentication
-                            // attempt and feed the lockout backoff. There is no
-                            // lockout guard on this path, so the check goes
-                            // here.
+                            // It stays out of `decrypt_and_load`, which both
+                            // paths share, so each path states its own order:
+                            // decrypt, then the rollback check.
                             crate::rollback::check_counter(
                                 &self.config.vault_path,
                                 unlocked.header.counter,

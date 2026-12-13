@@ -9,6 +9,16 @@ document for anything before this point.
 
 ## Unreleased
 
+### Removed — the wrong-password delay: no backoff, no hard stop (MON.VAULTNOLOCKOUT)
+
+Owner ruling 1011. `unlock_with_password` no longer counts failures: the doubling backoff from
+the third wrong password, the ten-attempt five-minute hard stop, their keychain and companion-file
+persistence and `VaultError::RateLimited` are gone, with the `lockout` module, `Vault::with_clock`
+and their tests. Ten wrong passwords in a row are each answered at once and the right one then
+unlocks (a test, red on the old code at the fourth attempt). The Argon2id cost is the only price
+of a guess. The old state (`vault.bin.lockout`, keychain service `multitop-vault-lockout`) is
+inert; it was deleted on the Mac by hand.
+
 ### Changed — the Configuration panel's key sweep walks distinct states, 18 s to 2 s (MON.TAUDSWEEP)
 
 `every_short_key_sequence_in_the_panel_renders` drove all 4,096 three-key sequences from the open

@@ -7,25 +7,6 @@ use secrecy::ExposeSecret;
 use secrecy::SecretString;
 use tempfile::TempDir;
 
-// A controllable clock for lockout tests. Thread-local because the test
-// harness gives each test its own thread, so tests cannot disturb one
-// another's time even when run in parallel.
-thread_local! {
-    static TEST_CLOCK_MS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
-
-fn test_clock() -> u64 {
-    TEST_CLOCK_MS.with(std::cell::Cell::get)
-}
-
-fn set_clock(ms: u64) {
-    TEST_CLOCK_MS.with(|c| c.set(ms));
-}
-
-fn advance_clock(ms: u64) {
-    TEST_CLOCK_MS.with(|c| c.set(c.get() + ms));
-}
-
 fn fast_vault_config(path: std::path::PathBuf) -> VaultConfig {
     VaultConfig {
         vault_path: path,
@@ -90,42 +71,29 @@ async fn test_vault_change_password() {
     assert!(unlocked.get_password("server1:22").is_none());
 }
 
+/// Owner ruling 1011: a wrong password is answered at once, every time.
+///
+/// There is no backoff and no hard stop. Ten wrong passwords in a row each get
+/// the plain wrong-password answer, and the right one then unlocks. The vault
+/// is built with `Vault::new`, the production constructor and its real clock,
+/// so a delay anywhere on the path shows up as a refusal here.
 #[tokio::test]
-async fn test_rate_limiting_lockout() {
+async fn ten_wrong_passwords_are_each_answered_at_once_and_the_right_one_unlocks() {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join("test_vault.bin");
-    let config = fast_vault_config(path);
-
-    // Drive time explicitly. A real attempt costs an Argon2 KDF plus a
-    // keychain write — together often more than the 1s first backoff tier —
-    // so a wall-clock version of this test races its own setup cost and
-    // flaps between "rate limited" and "window already expired".
-    let vault = Vault::with_clock(config, test_clock);
-    set_clock(1_000_000);
-
+    let vault = Vault::new(fast_vault_config(path));
     let password = "correct-password";
     vault.initialize(password).unwrap();
 
-    for _ in 0..3 {
-        assert!(vault.unlock_with_password("wrong").is_err());
+    for attempt in 1..=10 {
+        match vault.unlock_with_password("wrong") {
+            Err(VaultError::DecryptionFailed) => {}
+            Err(other) => panic!("wrong attempt {attempt} was refused, not answered: {other}"),
+            Ok(_) => panic!("wrong attempt {attempt} unlocked the vault"),
+        }
     }
-
-    // The third failure earns a 1s backoff; a retry inside it is refused.
-    assert!(matches!(
-        vault.unlock_with_password("wrong"),
-        Err(VaultError::RateLimited(_))
-    ));
-
-    // Past the backoff window, the correct password works again.
-    advance_clock(2000);
     let unlocked = vault.unlock_with_password(password).unwrap();
     assert!(unlocked.get_password("test").is_none());
-
-    // A success resets the counter, so the next failure is a plain
-    // wrong-password error rather than another rate limit.
-    let result = vault.unlock_with_password("wrong");
-    assert!(result.is_err());
-    assert!(!matches!(result, Err(VaultError::RateLimited(_))));
 }
 
 #[tokio::test]
@@ -216,13 +184,7 @@ fn the_vault_holds_no_second_copy_of_an_unlocked_one() {
     let vault = Vault::new(fast_vault_config(path));
     // Every field, spelled out: a cache added here would have to be added
     // to this list too, which is the point at which someone asks why.
-    let Vault {
-        config: _,
-        lockout: _,
-        lockout_init: _,
-        lockout_loaded: _,
-        clock: _,
-    } = vault;
+    let Vault { config: _ } = vault;
 }
 
 #[tokio::test]

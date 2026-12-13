@@ -11,11 +11,13 @@ use super::Vault;
 
 impl Vault {
     /// Check if vault file exists
+    #[must_use]
     pub fn exists(&self) -> bool {
         self.config.vault_path.exists()
     }
 
     /// Get vault path
+    #[must_use]
     pub const fn path(&self) -> &PathBuf {
         &self.config.vault_path
     }

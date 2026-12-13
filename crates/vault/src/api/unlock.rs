@@ -3,7 +3,6 @@
 
 use crate::crypto::{self, WrapperType};
 use crate::format;
-use crate::lockout::LockoutGuard;
 use crate::{VaultContents, VaultError};
 use zeroize::Zeroize;
 
@@ -44,7 +43,6 @@ impl Vault {
     ///
     /// # Errors
     /// Returns `VaultError::Corrupted` if signature verification fails,
-    /// `VaultError::LockedOut` if the vault is rate-limited,
     /// `VaultError::Argon2Error` if key unwrapping fails,
     /// `VaultError::DecryptionFailed` if decryption fails,
     /// `VaultError::Serialization` if contents cannot be parsed,
@@ -61,33 +59,8 @@ impl Vault {
         )
         .map_err(|_| VaultError::Corrupted("signature verification failed".into()))?;
 
-        // Check rate limiting before attempting password
-        self.ensure_lockout_loaded()?;
-        let now = (self.clock)();
-        {
-            let lockout = self
-                .lockout
-                .lock()
-                .map_err(|_| VaultError::Other("lockout mutex poisoned".into()))?;
-            lockout.check_lockout(now)?;
-        }
-
-        // Count this attempt BEFORE the KDF runs, and persist it now. If the
-        // process dies at any point after this -- including a SIGKILL aimed at
-        // dodging the limiter -- the attempt still stands.
-        {
-            let mut lockout = self
-                .lockout
-                .lock()
-                .map_err(|_| VaultError::Other("lockout mutex poisoned".into()))?;
-            lockout.on_attempt(&self.config.vault_path, now);
-        }
-
-        // The guard finalises the attempt: it anchors the backoff deadline on
-        // failure, or clears the counter on success.
-        let mut guard =
-            LockoutGuard::with_clock(&self.lockout, &self.config.vault_path, self.clock);
-
+        // A wrong password is answered at once, every time (owner ruling
+        // 1011). The Argon2id cost below is the only price of a guess.
         // Find Argon2id wrapper
         let argon2id_wrapper = vault_file
             .header
@@ -103,14 +76,6 @@ impl Vault {
         )?;
 
         let unlocked = self.decrypt_and_load(vault_key, &vault_file)?;
-
-        // The password was correct: decryption and the canary both passed.
-        // Mark success BEFORE the rollback check, because a rollback is not a
-        // failed authentication attempt. Recording it as one fed the
-        // exponential backoff and the ten-attempt hard lockout, so restoring a
-        // backup locked the user out while telling them they were being rate
-        // limited for guessing.
-        guard.mark_success();
 
         // Check rollback: ensure counter hasn't regressed.
         crate::rollback::check_counter(

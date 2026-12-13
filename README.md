@@ -231,7 +231,7 @@ has its own, kept inside.
 - **AES-256-GCM** encryption with **Ed25519** signature verification
 - **HKDF key separation** — distinct encryption and signing sub-keys
 - **Argon2id** key derivation (auto-tuned: RAM/4, clamped 64–1024 MiB)
-- **Rate limiting** — exponential backoff (1s, 2s, 4s… max 60s), hard lockout after 10 failures (5 min)
+- **No wrong-password delay** — a wrong password is answered at once; the Argon2id cost is the only price of a guess
 - **Rollback protection** — monotonic counter stored in OS keychain; rejects replaced/old vault files
 - **mlock** — vault key locked in RAM (best-effort on macOS/Linux)
 - **Keychain storage** — rollback counter stored in OS keychain (`multitop-vault-rollback`)
@@ -392,10 +392,10 @@ The test suite covers panel rendering across multiple terminal dimensions, windo
 │   │   ├── src/{color,consts,docker,fmt,lib,main,monitor,proc,render}.rs
 │   │   └── tests/it/         # every integration test, one binary (rss_bound_test.rs alone)
 │   ├── multitop/             # local TUI dashboard
-│   │   ├── src/{ansi,app,config,consts,lib,main,run,ssh,tasks,ui,vault,mlock,lockout,rollback,fprintd,secure_enclave}.rs
+│   │   ├── src/{ansi,app,config,consts,lib,main,run,ssh,tasks,ui,vault,mlock,rollback,fprintd,secure_enclave}.rs
 │   │   └── tests/it/         # one binary; process-mutating suites beside it
 │   └── vault/                # encrypted password vault (separate crate)
-│       ├── src/{api,crypto,format,lockout,mlock,rollback,fprintd,secure_enclave}.rs
+│       ├── src/{api,crypto,format,mlock,rollback,fprintd,secure_enclave}.rs
 │       └── tests/it/         # one binary
 ```
 
@@ -406,7 +406,6 @@ The vault implementation has undergone three rounds of security review. Key prop
 - **No plaintext secrets** in memory after lock — `zeroize` on drop
 - **Signature verification before decrypt** — prevents ciphertext malleability
 - **Canary in plaintext** — detects wrong password vs corruption
-- **Rate limiting** — persists across restarts via companion lockout file
 - **Rollback detection** — counter stored in system keychain, survives vault file replacement
 - **mlock best-effort** — prevents swapping vault key to disk (logs warning on EPERM/ENOMEM)
 - **Secure overwrite** — 3-pass on key rotation (random/zero/random); full-disk encryption recommended for true protection

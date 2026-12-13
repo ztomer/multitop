@@ -1,7 +1,7 @@
 //! `use_os_keychain: false` must keep tests off *all* real credential storage,
 //! including the Secure Enclave.
 //!
-//! The flag was honoured by the rollback counter and the lockout state but not
+//! The flag was honoured by the rollback counter and the attempt limiter but not
 //! by the Secure Enclave path, which sits in the login keychain and is just as
 //! real. Every test that initialised a vault on macOS therefore ran
 //! `SecureEnclave::generate_new`, and that function begins by calling

@@ -78,7 +78,7 @@ TEST_DIRS = ["crates/multitop/tests", "crates/vault/tests", "crates/agent/tests"
 #
 # multitop's own unit tests are safe by construction -- `mock_enabled_from`
 # takes `cfg!(test)`, which is true for anything compiled into the lib's test
-# binary. The vault's keychain use is NOT: `lockout.rs` and `rollback.rs` gate
+# binary. The vault's keychain use is NOT: `rollback.rs` gates
 # on a `use_keychain`/`use_os_keychain` flag carried in `VaultConfig`, so a
 # vault unit test that builds a config with the flag on reaches the real OS
 # keychain and the suite stops on a dialog nobody is there to dismiss.
@@ -94,24 +94,17 @@ SRC_DIRS = ["crates/vault/src"]
 # call graph.
 REACHES_VAULT_KEYCHAIN = re.compile(
     r"Vault::new\("
-    r"|LockoutState::"
     r"|RollbackAnchor"
     r"|load_or_default\("
 )
 
 # What proves a vault test cannot reach it: the flag is off.
 #
-# Both spellings of "off" count. `LockoutState` grew a `new(use_keychain)` and a
-# `load(path, use_keychain)` after this list was written, and every test that
-# used them was passing only because the body parser below used to run past the
-# end of a test and pick up a struct literal from a later one. Splitting the
-# file made the bodies exact and the whole set lit up at once -- the tests were
-# safe, the list was incomplete.
+# Both spellings of "off" count: the config's `use_os_keychain` and the
+# `use_keychain` a lower layer carries.
 VAULT_DIVERTS = re.compile(
     r"use_os_keychain:\s*false"
     r"|use_keychain:\s*false"
-    r"|LockoutState::new\(\s*false\s*\)"
-    r"|LockoutState::load\([^)]*,\s*false\s*\)"
     r"|fast_vault_config"
     r"|isolated"
     r"|without_keychain"

@@ -1,10 +1,9 @@
 //! The OS credential store, as an [`AnchorStore`].
 //!
-//! The vault keeps two records outside its own file, so that restoring or
-//! deleting that file cannot reset them: the rollback anchor (`rollback.rs`)
-//! and the rate limiter's attempt count (`lockout/state.rs`). Both decide what
-//! to read and write through [`AnchorStore`], and are tested over the
-//! in-memory store; this file is the one place either reaches the real
+//! The vault keeps one record outside its own file, so that restoring or
+//! deleting that file cannot reset it: the rollback anchor (`rollback.rs`). It
+//! decides what to read and write through [`AnchorStore`], and is tested over
+//! the in-memory store; this file is the one place it reaches the real
 //! keychain. It is excluded from the coverage floor (`tools/coverage_check.sh`)
 //! because running it writes real items and puts an authorization dialog in
 //! front of whoever is at the keyboard -- the same reason multitop's
@@ -12,7 +11,7 @@
 
 use crate::rollback::{AnchorRead, AnchorStore};
 
-/// One keychain service; each record kind has its own.
+/// One keychain service per record kind.
 pub struct KeychainAnchor {
     service: &'static str,
 }
@@ -21,10 +20,6 @@ impl KeychainAnchor {
     /// Where the rollback counter lives.
     pub const ROLLBACK: Self = Self {
         service: "multitop-vault-rollback",
-    };
-    /// Where the rate limiter's state lives.
-    pub const LOCKOUT: Self = Self {
-        service: "multitop-vault-lockout",
     };
 }
 
