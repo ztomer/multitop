@@ -22,33 +22,13 @@ fn ansi_strip_no_codes() {
 // fmt.rs — pure functions (public)
 // ===========================================================================
 
-#[test]
-fn fmt_helpers_produce_output() {
-    assert!(multitop::fmt::status_line("ready").contains("ready"));
-    assert!(multitop::fmt::error_line(String::from("failed")).contains("failed"));
-    assert!(multitop::fmt::header_line(String::from("Upgrade")).contains("Upgrade"));
-}
-
 // ===========================================================================
 // refit.rs — pure functions (public)
 // ===========================================================================
 
 #[test]
-fn refit_line_zero_width_returns_asis() {
-    assert_eq!(multitop::ui::refit_line("hello", 0), "hello");
-}
-
-#[test]
 fn refit_line_short_line_unchanged() {
     assert_eq!(multitop::ui::refit_line("hi", 10), "hi");
-}
-
-#[test]
-fn refit_line_rule_expands() {
-    // A line of box-drawing chars becomes a rule of the target width.
-    let line = "\u{2500}\u{2500}\u{2500}";
-    let fitted = multitop::ui::refit_line(line, 20);
-    assert!(fitted.chars().count() > 3);
 }
 
 #[test]
@@ -140,39 +120,6 @@ fn host_update_outcome_variants() {
         }
         .outcome(),
         Outcome::Failed
-    );
-}
-
-#[test]
-fn host_update_duration() {
-    use multitop::state::HostUpdate;
-    assert_eq!(
-        HostUpdate {
-            started_at: Some(100),
-            finished_at: Some(172),
-            success: true
-        }
-        .duration_secs(),
-        Some(72)
-    );
-    assert_eq!(
-        HostUpdate {
-            started_at: Some(100),
-            finished_at: None,
-            success: false
-        }
-        .duration_secs(),
-        None
-    );
-    // finished before start = None
-    assert_eq!(
-        HostUpdate {
-            started_at: Some(200),
-            finished_at: Some(100),
-            success: true
-        }
-        .duration_secs(),
-        None
     );
 }
 

@@ -1,7 +1,7 @@
 //! Additional coverage tests (2026-08-07)
 //!
 //! These tests exercise uncovered code paths. Kept separate from
-//! `coverage_pure.rs` because they call `App::new` which triggers the
+//! `coverage_e2e/pure/` because they call `App::new` which triggers the
 //! keychain-isolation gate for the whole file.
 
 // A test crate, said where clippy reads it: the restriction lints

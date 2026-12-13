@@ -79,15 +79,6 @@ fn regions_layout() {
 }
 
 #[test]
-fn regions_single_panel() {
-    use ratatui::layout::Rect;
-    let area = Rect::new(0, 0, 80, 24);
-    let (panels, _) = multitop::ui::regions(area, 1);
-    assert_eq!(panels.len(), 1);
-    assert_eq!(panels[0].width, 80);
-}
-
-#[test]
 fn regions_empty() {
     use ratatui::layout::Rect;
     let area = Rect::new(0, 0, 80, 24);
@@ -148,18 +139,6 @@ fn keybar_badges_shed() {
     let badges =
         multitop::ui::keybar_badges(SortBy::Cpu, &pal, label, key_hi, sort_label, Color::Yellow);
     assert_eq!(badges.len(), 5);
-}
-
-#[test]
-fn mode_pair_highlights_active() {
-    use multitop::app::Mode;
-    use multitop::ui::mode_pair;
-    use ratatui::style::{Color, Style};
-    let active = Style::default().fg(Color::Black);
-    let off = Style::default().fg(Color::White);
-    let (k, l) = mode_pair(Mode::Docker, Mode::Docker, active, off, off);
-    assert_eq!(k, active);
-    assert_eq!(l, active);
 }
 
 // ===========================================================================

@@ -18,6 +18,7 @@ mod handle_key;
 mod keybar_state_eventloop;
 mod packet_apply;
 mod panels_upgrade_themes;
+mod pure;
 mod small_units;
 mod spawn_upgrade;
 mod ui_layout_cache_auxline_vault;

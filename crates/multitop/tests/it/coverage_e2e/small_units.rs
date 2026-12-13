@@ -115,6 +115,20 @@ fn host_update_duration() {
         success: true,
     };
     assert_eq!(u.duration_secs(), Some(72));
+    // Not finished yet: no duration.
+    let running = HostUpdate {
+        started_at: Some(100),
+        finished_at: None,
+        success: false,
+    };
+    assert_eq!(running.duration_secs(), None);
+    // Finished before it started (a clock step): no duration, not a wrap.
+    let backwards = HostUpdate {
+        started_at: Some(200),
+        finished_at: Some(100),
+        success: true,
+    };
+    assert_eq!(backwards.duration_secs(), None);
 }
 
 // ===========================================================================

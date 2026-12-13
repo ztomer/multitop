@@ -78,13 +78,6 @@ fn regions_with_no_panels_still_yield_a_keybar() {
 }
 
 #[test]
-fn visible_shows_everything_when_it_fits() {
-    let lines: Vec<String> = (0..3).map(|i| i.to_string()).collect();
-    assert_eq!(visible(&lines, 10, 0, 0, 0).0.len(), 3);
-    assert_eq!(visible(&lines, 3, 0, 0, 0).0.len(), 3);
-}
-
-#[test]
 fn visible_preserves_header_and_tail_logs() {
     let lines: Vec<String> = vec![
         "HEADER".into(),
@@ -104,15 +97,6 @@ fn visible_preserves_header_and_tail_logs() {
     assert_eq!(shown[0], "HEADER");
     assert_eq!(shown[1], "p1");
     assert_eq!(shown[5], "p5");
-}
-
-#[test]
-fn visible_handles_zero_height() {
-    let lines: Vec<String> = (0..3).map(|i| i.to_string()).collect();
-    assert_eq!(
-        visible(&lines, 0, 0, 0, 0).0,
-        [] as [std::string::String; 0]
-    );
 }
 
 #[test]

@@ -37,17 +37,6 @@ fn ring_lines_get() {
 }
 
 #[test]
-fn ring_lines_set_cap_shrinks() {
-    let mut ring = multitop::panel::RingLines::new(10);
-    for i in 0..6 {
-        ring.push(format!("line{i}"));
-    }
-    ring.set_cap(2);
-    assert_eq!(ring.len(), 2);
-    assert_eq!(ring.get(0).map(String::as_str), Some("line4"));
-}
-
-#[test]
 fn ring_lines_slice() {
     let mut ring = multitop::panel::RingLines::new(5);
     for i in 0..5 {
@@ -79,55 +68,6 @@ fn panel_show_last_frame_with_cached_frame() {
         .view
         .iter()
         .any(|l| l.contains("cached") || l.contains("waiting")));
-}
-
-#[test]
-fn panel_note_dedup() {
-    let mut p = multitop::panel::Panel::new(multitop::config::Server {
-        name: None,
-        host: "h1".into(),
-        port: 22,
-        user: "admin".into(),
-        upgrade_cmd: None,
-        custom_command: None,
-        mcp: None,
-    });
-    p.note("hello".into());
-    p.note("hello".into()); // duplicate
-    assert_eq!(p.notes.iter().filter(|n| *n == "hello").count(), 1);
-}
-
-#[test]
-fn panel_note_bounded() {
-    let mut p = multitop::panel::Panel::new(multitop::config::Server {
-        name: None,
-        host: "h1".into(),
-        port: 22,
-        user: "admin".into(),
-        upgrade_cmd: None,
-        custom_command: None,
-        mcp: None,
-    });
-    for i in 0..10 {
-        p.note(format!("note{i}"));
-    }
-    assert!(p.notes.len() <= 4); // MAX_NOTES = 4
-}
-
-#[test]
-fn panel_show_body_reserves_row0() {
-    let mut p = multitop::panel::Panel::new(multitop::config::Server {
-        name: None,
-        host: "h1".into(),
-        port: 22,
-        user: "admin".into(),
-        upgrade_cmd: None,
-        custom_command: None,
-        mcp: None,
-    });
-    p.show_body(vec!["line1".into(), "line2".into()]);
-    assert_eq!(p.view[0], "");
-    assert_eq!(p.view[1], "line1");
 }
 
 #[test]

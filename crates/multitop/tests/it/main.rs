@@ -22,7 +22,6 @@ mod configuration_test;
 mod control_socket_test;
 mod coverage_e2e;
 mod coverage_extra;
-mod coverage_pure;
 mod draw_banner_test;
 mod e2e_password_upgrade_test;
 mod edge_cases_test;

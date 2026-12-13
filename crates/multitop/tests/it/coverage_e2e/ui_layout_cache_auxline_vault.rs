@@ -12,6 +12,8 @@ fn visible_shows_everything_when_it_fits() {
     let (out, badge) = visible(&lines, 10, 1, 80, 0);
     assert_eq!(out.len(), 3);
     assert_eq!(badge, 0);
+    // An exact fit shows everything too.
+    assert_eq!(visible(&lines, 3, 1, 80, 0).0.len(), 3);
 }
 
 #[test]
