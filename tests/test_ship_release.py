@@ -24,7 +24,7 @@ KIT = REPO / "tools" / "ship_release.sh"
 TITLER = REPO / "tools" / "release_title.py"
 GATESRC = REPO / ".gatesrc"
 
-_HOME_GOH = Path.home() / "Projects" / "gates_of_heck"
+_HOME_GOH = Path.home() / ".local" / "share" / "goh" / "root"
 _ENV_GOH = Path(os.environ.get("GOH_DIR", ""))
 GOH = _ENV_GOH if (_ENV_GOH / "gates" / "python.sh").is_file() else _HOME_GOH
 

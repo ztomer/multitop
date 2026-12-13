@@ -47,6 +47,8 @@ import subprocess
 import tempfile
 import time
 
+from proc_table import children_of as _children_of
+from proc_table import exe_of as _exe_of
 from tmux_sockets import remove_dead_sockets, unlink_quietly, watcher
 
 #: How long any `wait_for` will keep asking before giving up.
@@ -280,40 +282,16 @@ class TmuxSession:
             return None
         return screen
 
-    @staticmethod
-    def _ps(*args):
-        """`/bin/ps`, absolutely.
-
-        `ps` on `PATH` is not necessarily `ps`: on this machine it resolves to a
-        replacement that rejects `-p` and answers with a usage error, which read
-        as "the process is dead" and sent an afternoon chasing a signal handler
-        that was working perfectly well.
-        """
-        return subprocess.run(
-            ["/bin/ps", *args],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            stdin=subprocess.DEVNULL,
-            check=False,
-        ).stdout
-
     @classmethod
     def _is_multitop(cls, pid):
-        comm = cls._ps("-p", str(pid), "-o", "comm=").strip()
         # The exact binary, not a substring: "multitop-agent" contains
         # "multitop", and so does any path with the project directory in it.
-        return comm == "multitop" or comm.endswith("/multitop")
+        exe = _exe_of(pid)
+        return exe == "multitop" or exe.endswith("/multitop")
 
     @classmethod
     def _children(cls, parent):
-        out = cls._ps("-o", "pid=,ppid=", "-ax")
-        kids = []
-        for line in out.splitlines():
-            parts = line.split()
-            if len(parts) == 2 and parts[1] == str(parent) and parts[0].isdigit():
-                kids.append(int(parts[0]))
-        return kids
+        return _children_of(parent)
 
     def _tmux(self, *args, check=True):
         result = subprocess.run(

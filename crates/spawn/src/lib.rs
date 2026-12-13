@@ -40,6 +40,8 @@ pub fn command(program: impl AsRef<OsStr>) -> Command {
 pub fn command_in(program: impl AsRef<OsStr>, path: Option<&OsStr>) -> Command {
     let program = program.as_ref();
     let resolved = resolve_in(program, path);
+    // spawn-ok(SP1): the resolver itself; `resolved` is the absolute path `resolve_in` walked
+    // PATH for by stat, bare only where no entry ahead of a relative one holds it.
     let mut cmd = Command::new(&resolved);
     if resolved.as_os_str() != program {
         cmd.arg0(program);

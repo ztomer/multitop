@@ -12,7 +12,7 @@
 #      memory errors ASan exists for go undetected while the gate looks green.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-GOH="${GOH_DIR:-${GOH:-$HOME/Projects/gates_of_heck}}"
+GOH="${GOH_DIR:-${GOH:-$HOME/.local/share/goh/root}}"
 # shellcheck source=/dev/null # goh's tui/lib.sh: outside this repo; gates_of_heck lints it
 . "$GOH/tui/lib.sh"
 targets=(fuzz/fuzz_targets/*.rs)
@@ -49,7 +49,8 @@ cargo +"$nightly" fuzz --version >/dev/null 2>&1 \
 info "cargo +$nightly fuzz build (all ${#targets[@]} targets in one run)"
 if ! cargo +"$nightly" fuzz build >/dev/null 2>&1; then
     for t in "${targets[@]}"; do
-        name="$(basename "$t" .rs)"
+        name="${t##*/}"
+        name="${name%.rs}"
         info "cargo +$nightly fuzz build $name"
         cargo +"$nightly" fuzz build "$name" >/dev/null 2>&1 || die "fuzz target $name does not build under ASan ($nightly)"
     done

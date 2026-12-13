@@ -58,6 +58,7 @@ fn a_term_to_the_agent_reaps_a_command_that_ignores_the_hangup() {
     let ready = format!("ready-{secs}");
     let command = format!("trap '' HUP; echo {ready}; {needle}");
 
+    // spawn-ok(SP3 subject=a_term_to_the_agent_reaps_a_command_that_ignores_the_hangup): a SIGTERM to the agent reaping its foreground group is signal delivery between processes, only real ones show it
     let mut agent = multitop_spawn::command(env!("CARGO_BIN_EXE_multitop-agent"))
         .env(
             "HOME",

@@ -81,6 +81,7 @@ async fn p_polls_each_hosts_server_and_draws_what_it_says() {
         home.path().display(),
         home.path().display(),
         home.path().display(),
+        // spawn-ok(SP3 subject=p_polls_each_hosts_server_and_draws_what_it_says): the Ops view's poll of a real agent over MCP is the end-to-end contract this file exists for
         env!("CARGO_BIN_EXE_multitop"),
     );
     let mut app = App::new(vec![

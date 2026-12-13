@@ -10,8 +10,12 @@
 #      and, with MULTITOP_VIEWS_CELLS set, writes each frame's styled cells.
 #   2. tools/capture_png.py paints the 120x35 frames as PNGs, over a dark and a light terminal.
 set -euo pipefail
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GOH="${GOH_DIR:-${GOH:-$HOME/Projects/gates_of_heck}}"
+src="${BASH_SOURCE[0]}"
+case "$src" in */*) ;; *) src="./$src" ;; esac
+cd "${src%/*}/.."
+here="$PWD"
+cd "$OLDPWD"
+GOH="${GOH_DIR:-${GOH:-$HOME/.local/share/goh/root}}"
 # shellcheck source=/dev/null # goh's tui/lib.sh: outside this repo; gates_of_heck lints it
 . "$GOH/tui/lib.sh"
 out="${GOH_CAPTURE_OUT:-}"

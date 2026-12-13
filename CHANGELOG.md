@@ -9,6 +9,16 @@ document for anything before this point.
 
 ## Unreleased
 
+### Changed — no process per value, per question or per own-binary start without a reason (MON.SPAWNGRACESITES)
+
+goh's spawn checks (spawn-rules, sh-values, test-subjects) warned of 53 sites here that turn red at
+their grace end. The shell scripts read paths, names, the host and their own matches with bash
+builtins (`${p%/*}`, `${c##*/}`, `$UID`, `$HOSTTYPE`, `[[ =~ ]]`) and return a function's value
+with `printf -v`; the tmux harness asks libproc (or /proc) for a pane's process and its children
+instead of starting `ps`; Gradle's generated wrapper is excluded as generated; and each test that
+starts the repo's own binary or script because the process boundary is its subject says so with a
+`spawn-ok` marker naming the subject. The goh fallbacks name the goh pointer, not the old path.
+
 ### Changed — the Android gate starts no process per value (MON.GATESHVALUES)
 
 `tools/android_gate.sh` read the build host from two `uname` starts, the end-to-end binary's path from

@@ -64,7 +64,7 @@
 
 set -euo pipefail
 
-cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+if top="$(git rev-parse --show-toplevel 2>/dev/null)"; then cd "$top"; fi
 
 # The gate's environment, whoever runs this: goh's runner sources .gatesrc before every step,
 # and .gatesrc exports MULTITOP_MOCK_KEYCHAIN, which decides whether a spawned multitop reaches
@@ -74,7 +74,7 @@ cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 # shellcheck source=/dev/null
 . ./.gatesrc >/dev/null 2>&1 </dev/null
 
-GOH="${GOH_DIR:-$HOME/Projects/gates_of_heck}"
+GOH="${GOH_DIR:-$HOME/.local/share/goh/root}"
 
 # The uniform floor stays 95; tools/coverage_floors.json lowers ONE crate at a time to its honest
 # measured value (GOH.CRATEFLOOR) after goh v0.137.1 stopped forgiving spans (GOH.SPANFORGIVE,
@@ -109,7 +109,7 @@ python3 tools/coverage_per_crate.py --floor "$FLOOR" --floors-json "$FLOORS_JSON
 # holding without re-running anything.
 parts=("$PARTS_DIR"/part-*.info)
 if [ -e "${parts[0]}" ]; then
-    mkdir -p "$(dirname "$LCOV")"
+    case "$LCOV" in */*) mkdir -p "${LCOV%/*}" ;; esac
     : >"$LCOV"
     for p in "${parts[@]}"; do
         cat "$p" >>"$LCOV"

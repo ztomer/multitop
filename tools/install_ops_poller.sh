@@ -35,8 +35,7 @@
 # the defect the tick was raised about.
 set -euo pipefail
 
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GOH="${GOH_DIR:-$HOME/Projects/gates_of_heck}"
+GOH="${GOH_DIR:-$HOME/.local/share/goh/root}"
 if [ -f "$GOH/tui/lib.sh" ]; then
     # shellcheck source=/dev/null
     source "$GOH/tui/lib.sh"
@@ -58,7 +57,7 @@ log="$log_dir/multitop-ops-poll.log"
 # reads the estate. The tick - the rate the agent keeps - is the cadence
 # the estate publishes, read by the agent itself (servers ROADMAP E53).
 throttle=300
-domain="gui/$(id -u)"
+domain="gui/$UID"
 
 uninstall() {
     launchctl bootout "$domain/$label" 2>/dev/null || true

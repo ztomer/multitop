@@ -58,6 +58,8 @@ def _run(tmp_path: Path, *args: str) -> subprocess.CompletedProcess:
     env = dict(os.environ)
     env["HOME"] = str(home)
     env["PATH"] = f"{bindir}{os.pathsep}{env['PATH']}"
+    # spawn-ok(SP3 subject=_run): install_ops_poller.sh against a fake launchctl; a shell installer has no in-
+    # process entry
     return subprocess.run(
         ["bash", str(SCRIPT), *args],
         capture_output=True,

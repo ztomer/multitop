@@ -21,7 +21,7 @@
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
-GOH="${GOH_DIR:-${GOH:-$HOME/Projects/gates_of_heck}}"
+GOH="${GOH_DIR:-${GOH:-$HOME/.local/share/goh/root}}"
 export GOH_DIR="$GOH"
 # shellcheck source=/dev/null # goh's tui/lib.sh: outside this repo; gates_of_heck lints it
 . "$GOH/tui/lib.sh"

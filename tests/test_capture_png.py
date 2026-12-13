@@ -23,7 +23,7 @@ HIDDEN = 128
 
 
 def _goh() -> Path:
-    for candidate in (os.environ.get("GOH_DIR"), Path.home() / "Projects" / "gates_of_heck"):
+    for candidate in (os.environ.get("GOH_DIR"), Path.home() / ".local" / "share" / "goh" / "root"):
         if candidate and (Path(candidate) / "checks" / "_capture_ink.py").is_file():
             return Path(candidate)
     msg = "no gates_of_heck checkout (GOH_DIR) -- the capture judge lives in its checks/"

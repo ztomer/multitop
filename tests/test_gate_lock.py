@@ -29,6 +29,8 @@ def _git(cwd: Path, *args: str) -> str:
 
 
 def _lock(cwd: Path, action: str) -> subprocess.CompletedProcess:
+    # spawn-ok(SP3 subject=_lock): the lock's holder is the process that ran it; a lock held across processes
+    # is what the test proves
     return subprocess.run(
         ["python3", str(LOCK), action, str(os.getpid())],
         cwd=cwd,

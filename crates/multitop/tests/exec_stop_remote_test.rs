@@ -61,6 +61,7 @@ fn install_relay(dir: &Path) {
     let relay = dir.join("multitop-agent");
     let script = format!(
         "#!/bin/sh\n\"{}\" --agent \"$@\" | cat\n",
+        // spawn-ok(SP3 subject=install_relay): the relay's SIGTERM ending a pipeline as sshd does is the subject; only real processes carry the signal and the pipe
         env!("CARGO_BIN_EXE_multitop")
     );
     std::fs::write(&relay, script).expect("write relay");

@@ -28,6 +28,8 @@ def _env(**extra: str) -> dict[str, str]:
 
 
 def _bench(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    # spawn-ok(SP3 subject=_bench): the hosted Linux gate's bench step as CI runs it, by its exit code; the
+    # contract test of that entry point
     return subprocess.run(  # noqa: S603
         [sys.executable, str(ROOT / "tools" / "bench_check.py")],
         env=env,
@@ -87,7 +89,7 @@ exit 0
 """
     )
     docker.chmod(0o755)
-    goh = os.environ.get("GOH_DIR") or str(Path.home() / "Projects" / "gates_of_heck")
+    goh = os.environ.get("GOH_DIR") or str(Path.home() / ".local" / "share" / "goh" / "root")
     env = _env(
         DOCKER=str(docker),
         COLIMA=str(docker),
@@ -99,6 +101,8 @@ exit 0
         # concurrent run (xdist, tests/test_lint_linux.py) from truncating the sentinel away.
         TMPDIR=str(tmp_path),
     )
+    # spawn-ok(SP3 subject=_lint_platform): lint_linux.sh as the hosted gate runs it, against fake colima and
+    # docker; a shell script has no in-process entry
     return subprocess.run(  # noqa: S603
         ["bash", str(ROOT / "tools" / "lint_linux.sh")],  # noqa: S607
         env=env,

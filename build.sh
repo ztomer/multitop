@@ -12,7 +12,7 @@
 # Usage: ./build.sh [--backend zigbuild|docker] [--debug]
 set -euo pipefail
 
-cd "$(dirname "$0")"
+case "$0" in */*) cd "${0%/*}" ;; esac
 
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
     DIM=$'\033[2m'; BOLD=$'\033[1m'; RED=$'\033[0;31m'; GRN=$'\033[0;32m'
@@ -52,15 +52,15 @@ TARGET_DIR="$(cargo metadata --format-version 1 2>/dev/null | jq -r .target_dire
 
 detect_backend() {
     if command -v cargo-zigbuild >/dev/null 2>&1 && command -v rustup >/dev/null 2>&1; then
-        echo zigbuild
+        BACKEND=zigbuild
     elif docker info >/dev/null 2>&1; then
-        echo docker
+        BACKEND=docker
     else
-        echo none
+        BACKEND=none
     fi
 }
 
-[ -n "$BACKEND" ] || BACKEND="$(detect_backend)"
+[ -n "$BACKEND" ] || detect_backend
 
 if [ "$BACKEND" = none ]; then
     cat >&2 <<'EOF'
@@ -128,25 +128,28 @@ build_agent_docker() {
 }
 # <<< docker backend
 
+# agent_path VAR TARGET: the agent's path for TARGET, written into VAR (no subshell per value).
 agent_path() {
-    local target="$1" root="$TARGET_DIR"
+    local target="$2" root="$TARGET_DIR"
     # The docker backend builds in a named volume and copies the agent out to
     # the project-local target/docker, regardless of the host's target dir.
     [ "$BACKEND" = docker ] && root="$PWD/target/docker"
-    echo "$root/$target/$PROFILE/multitop-agent"
+    printf -v "$1" '%s' "$root/$target/$PROFILE/multitop-agent"
 }
 
+path=""
 for target in $TARGETS; do
     info "building agent for $target"
     "build_agent_$BACKEND" "$target"
-    path="$(agent_path "$target")"
+    agent_path path "$target"
     [ -f "$path" ] || die "agent missing at $path"
     size=$(wc -c < "$path" | tr -d ' ')
     ok "$target  $((size / 1024)) KiB"
 done
 
-export MULTITOP_AGENT_X86_64="$(agent_path x86_64-unknown-linux-musl)"
-export MULTITOP_AGENT_AARCH64="$(agent_path aarch64-unknown-linux-musl)"
+agent_path MULTITOP_AGENT_X86_64 x86_64-unknown-linux-musl
+agent_path MULTITOP_AGENT_AARCH64 aarch64-unknown-linux-musl
+export MULTITOP_AGENT_X86_64 MULTITOP_AGENT_AARCH64
 
 info "building multitop for the host"
 cargo build -p multitop $CARGO_PROFILE_FLAG

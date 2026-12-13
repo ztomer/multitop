@@ -41,8 +41,9 @@
 #   6. prove it: brew update the tap and fetch the formula
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "${SCRIPT_DIR}"
+src="${BASH_SOURCE[0]}"
+case "$src" in */*) ;; *) src="./$src" ;; esac
+cd "${src%/*}"
 
 DRY_RUN=0
 TAG=""
@@ -74,7 +75,7 @@ command -v cargo >/dev/null || die "cargo required"
 command -v rustup >/dev/null || die "rustup required (agents need musl targets)"
 installed_targets="$(rustup target list --installed 2>/dev/null || true)"
 for t in ${TRIPLES}; do
-  grep -qx "${t}" <<< "${installed_targets}" \
+  [[ $'\n'"${installed_targets}"$'\n' == *$'\n'"${t}"$'\n'* ]] \
     || die "musl target ${t} missing — run: rustup target add ${t}"
 done
 
@@ -120,7 +121,7 @@ step() {
 # string as the pre-push run, so the push that follows over this same clean
 # tree skips them rather than running the suite twice.
 # tests/test_release_test_set.py holds this list to GOH_CI_STEPS and CI.
-GOH="${GOH_DIR:-$HOME/Projects/gates_of_heck}"
+GOH="${GOH_DIR:-$HOME/.local/share/goh/root}"
 RELEASE_TEST_STEPS=(
   'bash tools/coverage_check.sh'
   'cargo test --workspace --all-features --doc'
@@ -136,7 +137,7 @@ ok "gates green"
 info "cross-compiling the agents ..."
 ./build.sh
 
-TARGET_DIR="$(cargo metadata --format-version 1 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')"
+TARGET_DIR="$(cargo metadata --format-version 1 2>/dev/null | jq -r .target_directory)"
 AGENTS="$(mktemp -d)"
 trap 'rm -rf "${AGENTS}"' EXIT
 for t in ${TRIPLES}; do
@@ -167,8 +168,8 @@ else
   }
   head_sha="$(git rev-parse HEAD)"
   remote="$(git ls-remote origin refs/heads/main "refs/tags/${TAG}^{}")"
-  grep -q "^${head_sha}[[:space:]]refs/heads/main$" <<< "${remote}" || die "origin's main is not ${head_sha}"
-  grep -q "^${head_sha}[[:space:]]refs/tags/${TAG}^{}$" <<< "${remote}" || die "origin's ${TAG} does not name ${head_sha}"
+  [[ $'\n'"${remote}"$'\n' == *$'\n'"${head_sha}"$'\t'"refs/heads/main"$'\n'* ]] || die "origin's main is not ${head_sha}"
+  [[ $'\n'"${remote}"$'\n' == *$'\n'"${head_sha}"$'\t'"refs/tags/${TAG}^{}"$'\n'* ]] || die "origin's ${TAG} does not name ${head_sha}"
   ok "pushed main and ${TAG} together; origin has both at ${head_sha}"
 
   info "creating the GitHub release ..."
@@ -209,16 +210,18 @@ else
     # silently produced empty shas once, which the transform then misdiagnosed as
     # a formula layout bug. Fail on the real cause: HTTP errors, empty bodies, or
     # a digest that is not 64 hex digits.
+    # fetch_sha VAR URL OUT: download URL to OUT and write its sha256 into VAR.
     fetch_sha() {
-        local url="$1" out="$2"
+        local url="$2" out="$3" sum _rest
         curl -fsSL --retry 3 --retry-delay 2 "${url}" -o "${out}" \
             || die "failed to download ${url}"
         [ -s "${out}" ] || die "downloaded ${url} is empty"
-        shasum -a 256 "${out}" | cut -d' ' -f1
+        read -r sum _rest < <(shasum -a 256 "${out}")
+        printf -v "$1" '%s' "${sum}"
     }
-    TARBALL_SHA="$(fetch_sha "https://github.com/${REPO}/archive/refs/tags/${TAG}.tar.gz" "${DL}/tarball.tar.gz")"
-    SHA_X64="$(fetch_sha "https://github.com/${REPO}/releases/download/${TAG}/multitop-agent-x86_64-unknown-linux-musl" "${DL}/agent-x64")"
-    SHA_ARM="$(fetch_sha "https://github.com/${REPO}/releases/download/${TAG}/multitop-agent-aarch64-unknown-linux-musl" "${DL}/agent-arm")"
+    fetch_sha TARBALL_SHA "https://github.com/${REPO}/archive/refs/tags/${TAG}.tar.gz" "${DL}/tarball.tar.gz"
+    fetch_sha SHA_X64 "https://github.com/${REPO}/releases/download/${TAG}/multitop-agent-x86_64-unknown-linux-musl" "${DL}/agent-x64"
+    fetch_sha SHA_ARM "https://github.com/${REPO}/releases/download/${TAG}/multitop-agent-aarch64-unknown-linux-musl" "${DL}/agent-arm"
     TARBALL="${DL}/tarball.tar.gz"
     AGENT_X64="${DL}/agent-x64"
     AGENT_ARM="${DL}/agent-arm"
@@ -243,7 +246,7 @@ TAP_BUMP_ARGS=(--tap "${TAP}" --formula multitop --tag "${TAG}"
 if [ "${DRY_RUN}" = 1 ]; then
   TAP_BUMP_ARGS+=(--dry-run)
 fi
-"${GOH_DIR:-$HOME/Projects/gates_of_heck}/tools/release-kit/tap_bump.sh" "${TAP_BUMP_ARGS[@]}"
+"${GOH_DIR:-$HOME/.local/share/goh/root}/tools/release-kit/tap_bump.sh" "${TAP_BUMP_ARGS[@]}"
 ok "formula bump handed to tap_bump.sh"
 
 if [ "${DRY_RUN}" = 1 ]; then

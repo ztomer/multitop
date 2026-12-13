@@ -1,6 +1,6 @@
 # gates_of_heck configuration. All keys optional; delete what you don't use.
 GOH_MAX_LINES=500                 # file-length cap; unset disables the check
-# GOH_EXCLUDE='vendor/|\.generated\.'   # shared vendor/generated exemption
+GOH_EXCLUDE='^android/gradlew(\.bat)?$'   # shared vendor/generated exemption: Gradle's generated wrapper, rewritten by `gradle wrapper` at each upgrade
 # GOH_ALLOW='<glyph>'                          # extra permitted characters (keep minimal)
 GOH_LINE_EXCLUDE='crates/multitop/src/diag\.rs|crates/multitop/src/run/handle_key\.rs|crates/multitop/src/run/event_loop\.rs|crates/multitop/src/server\.rs|crates/multitop/src/state\.rs|crates/multitop/src/ui/keybar\.rs'       # length-only alias — cohesive modules + handle_key palette + event_loop focus(501) + server companion(504) + state layout(580) + keybar H/y(523)
 GOH_LINE_BASELINE=tools/loc_baseline.txt   # ceilings for the LINE_EXCLUDE entries above
@@ -86,7 +86,7 @@ tools/check_unsafe_scope.py: run by tools/checkers.sh, which globs tools/check_*
 # .github/workflows/ci.yml are the other two places gates are named, and
 # tools/check_gate_parity.py holds all three to the glob.
 # Steps are COLON-separated; none may contain a colon.
-export GOH_DIR="${GOH_DIR:-$HOME/Projects/gates_of_heck}"
+export GOH_DIR="${GOH_DIR:-$HOME/.local/share/goh/root}"
 export MULTITOP_MOCK_KEYCHAIN=1   # the suites never reach the real keychain
 export CI=1
 export CARGO_INCREMENTAL=0

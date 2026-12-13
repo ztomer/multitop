@@ -15,6 +15,7 @@ use multitop_agent::proto::{encode_packet, Payload};
 
 /// Everything the agent printed for `request` (none: stdin closes unwritten).
 fn exec(args: &[&str], request: Option<(&str, u16, u16)>) -> String {
+    // spawn-ok(SP3 subject=exec): exec mode's pty and its stdin request are the subject; a pty window exists only for a real child
     let mut agent = multitop_spawn::command(env!("CARGO_BIN_EXE_multitop-agent"))
         .env(
             "HOME",
@@ -80,6 +81,7 @@ fn a_positional_window_past_u16_is_held_at_its_largest() {
 
 /// Everything the agent printed for raw stdin bytes, with `home` as `$HOME`.
 fn exec_raw(input: &[u8], home: Option<&std::path::Path>) -> String {
+    // spawn-ok(SP3 subject=exec_raw): exec mode's raw stdin parse and $HOME are read by the started process; the contract test of its input
     let mut cmd = multitop_spawn::command(env!("CARGO_BIN_EXE_multitop-agent"));
     cmd.env(
         "HOME",

@@ -26,8 +26,12 @@
 # rebuild what the push gate had already judged. tests/test_ship_release.py pins this file.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GOH="${GOH_DIR:-$HOME/Projects/gates_of_heck}"
+src="${BASH_SOURCE[0]}"
+case "$src" in */*) ;; *) src="./$src" ;; esac
+cd "${src%/*}/.."
+ROOT="$PWD"
+cd "$OLDPWD"
+GOH="${GOH_DIR:-$HOME/.local/share/goh/root}"
 # shellcheck source=/dev/null # goh's tui/lib.sh: outside this repo; gates_of_heck lints it
 source "$GOH/tui/lib.sh"
 cd "$ROOT"
@@ -43,8 +47,11 @@ VERSION="${VERSION#v}"
 [ -z "$(GIT_OPTIONAL_LOCKS=0 git status --porcelain --untracked-files=no)" ] || die "the tree has uncommitted changes; a release names a commit"
 
 TAGS="$(git tag --list 'v*' --sort=-v:refname)"
-TAG_V="$(grep -E -m 1 '^v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$TAGS" || true)"
-TAG_V="${TAG_V#v}"
+# The newest vX.Y.Z tag, read line by line in place (no grep started for one value).
+TAG_V=""
+while IFS= read -r t; do
+    [[ "$t" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] && { TAG_V="${BASH_REMATCH[1]}"; break; }
+done <<<"$TAGS"
 TREE_V="$(awk '/^\[workspace\.package\]/{p=1; next} /^\[/{p=0} p && /^version = "/{gsub(/"/, "", $3); print $3; exit}' Cargo.toml)"
 [ -n "$TREE_V" ] || die "no [workspace.package] version in Cargo.toml"
 

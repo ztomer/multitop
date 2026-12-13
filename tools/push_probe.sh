@@ -21,7 +21,10 @@ fail() {
 }
 
 origin_url="$(git remote get-url origin 2>/dev/null)" || fail "no origin remote"
-slug="$(printf '%s' "$origin_url" | sed -E 's#.*github\.com[:/]([^/]+/[^/]+)(\.git)?$#\1#;s#\.git$##')"
+slug="$origin_url"
+slug_re='github\.com[:/]([^/]+/[^/]+)$'
+[[ "$slug" =~ $slug_re ]] && slug="${BASH_REMATCH[1]}"
+slug="${slug%.git}"
 
 # 1. Reachability: anonymous ref discovery. Proves network + remote exists.
 if timeout 30 git ls-remote origin HEAD >/dev/null 2>&1; then

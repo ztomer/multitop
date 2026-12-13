@@ -1,6 +1,6 @@
 """Build the Android end-to-end test's multitop and print its path (tools/android_gate.sh).
 
-The end-to-end test (ServeEndToEndTest, ROADMAP A2.5) drives the REAL `multitop --serve` over
+The end-to-end test (ServeEndToEndTest) drives the REAL `multitop --serve` over
 pinned TLS, so the gate builds it and names it. It is a test build (MON.ANDROIDGATEGUARD): the
 `test-suite` feature makes a real kill, journal or renice refuse, and the build's own `e2e`
 profile keeps it out of target/debug/multitop, which a person runs by hand. The path and the

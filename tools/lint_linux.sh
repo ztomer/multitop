@@ -21,8 +21,12 @@
 # cannot fetch a different compiler at run time (rust:1.99.1 pulled 1.100 on every run). Raise it
 # with the host's stable (`rustc --version`), in its own commit.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GOH="${GOH_DIR:-$HOME/Projects/gates_of_heck}"
+src="${BASH_SOURCE[0]}"
+case "$src" in */*) ;; *) src="./$src" ;; esac
+cd "${src%/*}/.."
+ROOT="$PWD"
+cd "$OLDPWD"
+GOH="${GOH_DIR:-$HOME/.local/share/goh/root}"
 # shellcheck source=/dev/null # goh's tui/lib.sh: outside this repo; gates_of_heck lints it
 . "$GOH/tui/lib.sh"
 
@@ -52,10 +56,11 @@ trap 'exit 143' TERM
 # The container runs the HOST's architecture: arm64 on the owner's Apple-silicon Mac, amd64 on an
 # x86_64 Linux runner, which cannot exec an arm64 image (multitop run 42926394892: "exec format
 # error"). `ARCH` is the seam (house rule 3); a 32-bit or unknown host is refused, never guessed.
-case "${ARCH:-$(uname -m)}" in
+# $HOSTTYPE is bash's own machine name (no `uname` started for it): aarch64 or arm64 on Apple silicon.
+case "${ARCH:-$HOSTTYPE}" in
     arm64|aarch64) PLATFORM=linux/arm64 ;;
     x86_64|amd64) PLATFORM=linux/amd64 ;;
-    *) err "lint_linux: unsupported host architecture '${ARCH:-$(uname -m)}' (64-bit arm64 or x86_64 only)"; exit 2 ;;
+    *) err "lint_linux: unsupported host architecture '${ARCH:-$HOSTTYPE}' (64-bit arm64 or x86_64 only)"; exit 2 ;;
 esac
 goh_container_runtime_up "monitor lint_linux" || { err "lint_linux: FAILED -- no container runtime"; exit 1; }
 

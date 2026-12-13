@@ -13,6 +13,7 @@ use std::process::{Output, Stdio};
 /// client's pipe as a client leaving makes it: the monitor reads every stdin
 /// but a terminal's for its client leaving, so this is how a monitor run ends.
 fn agent(args: &[&str]) -> Output {
+    // spawn-ok(SP3 subject=agent): the shipped binary's exit codes and its end on a closed stdin are the subject; no in-process run has a process exit
     let mut child = multitop_spawn::command(env!("CARGO_BIN_EXE_multitop-agent"))
         .args(args)
         .env("NO_COLOR", "1")
@@ -80,6 +81,7 @@ fn monitor_mode_draws_and_leaves_when_its_stdin_closes() {
 /// a full pipe never stalls the child.
 fn monitor_with_stdin(stdin: Stdio, bound: std::time::Duration) -> Option<Vec<u8>> {
     use std::io::Read;
+    // spawn-ok(SP3 subject=monitor_with_stdin): monitor mode ending on its client's stdin closing is a process boundary; the contract test of that ending
     let mut child = multitop_spawn::command(env!("CARGO_BIN_EXE_multitop-agent"))
         .env("NO_COLOR", "1")
         .stdin(stdin)

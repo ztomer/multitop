@@ -13,7 +13,7 @@
 # (the helper is short-lived, so its own pid would read stale the instant it
 # exits), and the trap releases it on every exit path.
 set -euo pipefail
-GOH="${GOH_DIR:-${GOH:-$HOME/Projects/gates_of_heck}}"
+GOH="${GOH_DIR:-${GOH:-$HOME/.local/share/goh/root}}"
 root="$(git rev-parse --show-toplevel)"
 case "${1:-}" in
   --full)

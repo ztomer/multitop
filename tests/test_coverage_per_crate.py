@@ -58,6 +58,8 @@ printf '%s' '{"crates": {"agent": [940, 1000], "multitop": [9560, 10000]}}' >"$M
     summary = tmp_path / "summary.json"
     floors = tmp_path / "floors.json"
     floors.write_text('{"crate_floors": {}}')
+    # spawn-ok(SP3 subject=test_the_gate_prints_the_sliding_crate_and_fails): the coverage shim's exit status
+    # and the gate it calls are the subject; one contract test of the shim's failure path
     proc = subprocess.run(  # noqa: S603 -- the repo's own shim, a fixed argv
         ["bash", str(SHIM)],  # noqa: S607 -- bash from PATH, as the gate runner starts it
         cwd=ROOT,
@@ -93,6 +95,8 @@ def _run_shim(tmp_path: Path, gate_body: str, summary_json: str) -> tuple[subpro
     parts = tmp_path / "parts"
     parts.mkdir()
     (tmp_path / "summary-in.json").write_text(summary_json)
+    # spawn-ok(SP3 subject=_run_shim): the coverage shim run against a stub gate: its argv and exit code are
+    # the contract under test
     proc = subprocess.run(  # noqa: S603 -- the repo's own shim, a fixed argv
         ["bash", str(SHIM)],  # noqa: S607 -- bash from PATH, as the gate runner starts it
         cwd=ROOT,

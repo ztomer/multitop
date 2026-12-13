@@ -17,6 +17,8 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def _install(binary: Path, prefix: Path) -> subprocess.CompletedProcess:
+    # spawn-ok(SP5 subject=_install): install.sh replacing a running binary is the subject; an installer has
+    # no in-process entry
     return subprocess.run(
         ["bash", str(REPO / "install.sh"), "--bin", str(binary), "--prefix", str(prefix)],
         capture_output=True,

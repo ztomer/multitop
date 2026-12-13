@@ -7,7 +7,7 @@
 # behind the glob.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-GOH="${GOH_DIR:-${GOH:-$HOME/Projects/gates_of_heck}}"
+GOH="${GOH_DIR:-${GOH:-$HOME/.local/share/goh/root}}"
 # shellcheck source=/dev/null # goh's tui/lib.sh: outside this repo; gates_of_heck lints it
 . "$GOH/tui/lib.sh"
 log="$(mktemp "${TMPDIR:-/tmp}/multitop-checkers.XXXXXX")"
@@ -17,7 +17,8 @@ for f in tools/check_*.py; do
     [ "$f" = tools/check_gate_parity.py ] || checkers+=("$f")
 done
 for c in "${checkers[@]}"; do
-    name="$(basename "$c" .py)"
+    name="${c##*/}"
+    name="${name%.py}"
     if ! python3 "$c" --self-test >"$log" 2>&1; then
         cat "$log" >&2
         die "$name self-test failed -- it cannot be trusted to report clean"

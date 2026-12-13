@@ -22,6 +22,7 @@ use multitop::config::Server;
 /// this directly; everything else gets it through `local_server`.
 pub fn use_this_builds_agent() {
     static ONCE: Once = Once::new();
+    // spawn-ok(SP3 subject=use_this_builds_agent): names the built agent for tests whose subject is the remote agent over ssh-shaped pipes; the seam, not a per-test start
     ONCE.call_once(|| std::env::set_var("MULTITOP_AGENT_EXE", env!("CARGO_BIN_EXE_multitop")));
     // The local agent's exec shell boots no dotfiles of the developer's: its
     // `HOME` has no rc file (MON.SPAWNLOGINSHELL; ssh_e2e_test holds it).

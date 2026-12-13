@@ -51,6 +51,7 @@ impl Drop for Server {
 
 impl Server {
     fn start() -> Result<Self, String> {
+        // spawn-ok(SP3 subject=start): the MCP stdio framing over the binary's own stdin/stdout is the subject; the one contract test of that entry point
         let mut child = multitop_spawn::command(env!("CARGO_BIN_EXE_multitop-agent"))
             .arg("mcp")
             .stdin(Stdio::piped())

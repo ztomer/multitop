@@ -20,7 +20,11 @@ LINT_FAIL_EXIT = 101
 
 
 def _goh() -> str:
-    for candidate in (os.environ.get("GOH_DIR"), ROOT / ".gates_of_heck", Path.home() / "Projects" / "gates_of_heck"):
+    for candidate in (
+        os.environ.get("GOH_DIR"),
+        ROOT / ".gates_of_heck",
+        Path.home() / ".local" / "share" / "goh" / "root",
+    ):
         if candidate and (Path(candidate) / "tui" / "lib.sh").is_file():
             return str(candidate)
     msg = "no gates_of_heck checkout (GOH_DIR) -- the gate sources its tui/lib.sh"
@@ -133,6 +137,8 @@ esac
 
 
 def _run_lint(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    # spawn-ok(SP3 subject=_run_lint): lint_linux.sh's runtime choice and refusals against fake colima and
+    # docker; a shell script has no in-process entry
     return subprocess.run(  # noqa: S603
         ["bash", str(LINT_LINUX)],  # noqa: S607
         env=env,

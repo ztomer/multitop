@@ -66,7 +66,7 @@ RATCHET = "check_" + "baseline_ratchet.py"
 
 
 def goh() -> pathlib.Path:
-    return pathlib.Path(os.environ.get("GOH_DIR") or (pathlib.Path.home() / "Projects" / "gates_of_heck"))
+    return pathlib.Path(os.environ.get("GOH_DIR") or (pathlib.Path.home() / ".local" / "share" / "goh" / "root"))
 
 
 def current_command() -> str:

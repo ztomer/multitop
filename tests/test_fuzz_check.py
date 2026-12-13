@@ -36,7 +36,7 @@ exit 0
 
 
 def _goh() -> str:
-    for candidate in (os.environ.get("GOH_DIR"), Path.home() / "Projects" / "gates_of_heck"):
+    for candidate in (os.environ.get("GOH_DIR"), Path.home() / ".local" / "share" / "goh" / "root"):
         if candidate and (Path(candidate) / "tui" / "lib.sh").is_file():
             return str(candidate)
     raise AssertionError("no gates_of_heck checkout (GOH_DIR) -- the gate sources its tui/lib.sh")  # noqa: TRY003

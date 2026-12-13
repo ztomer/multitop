@@ -14,7 +14,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tmux_harness import built_from, newest_source_time, stale_reason
+from tmux_harness import _children_of, _exe_of, built_from, newest_source_time, stale_reason
 
 
 def make_tree(root, newest_src=1000000000):
@@ -112,3 +112,18 @@ def test_a_listed_source_that_is_gone_is_staleness(tmp_path):
     binary, lib, _ = dep_info_tree(str(tmp_path))
     os.remove(lib)
     assert "stale" in (stale_reason(binary) or "")
+
+
+def test_the_process_table_is_read_in_process():
+    """`_exe_of` and `_children_of` answer from the kernel (libproc, /proc), no `ps` started:
+    this process is its parent's child, its executable is a file, a dead pid has none."""
+    _NO_SUCH_PID = 2**22 + 7  # past both kernels' pid ceilings
+    checks = {
+        "this process is its parent's child": os.getpid() in _children_of(os.getppid()),
+        "this process is not its own child": os.getpid() not in _children_of(os.getpid()),
+        "its executable is a file": os.path.isfile(_exe_of(os.getpid())),
+        "a dead pid has no executable": _exe_of(_NO_SUCH_PID) == "",
+    }
+    failed = [name for name, ok in checks.items() if not ok]
+    if failed:
+        raise AssertionError(failed)
