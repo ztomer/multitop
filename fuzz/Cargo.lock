@@ -1521,7 +1521,7 @@ dependencies = [
 
 [[package]]
 name = "multitop"
-version = "0.70.2"
+version = "0.71.0"
 dependencies = [
  "axum",
  "base64",
@@ -1557,7 +1557,7 @@ dependencies = [
 
 [[package]]
 name = "multitop-agent"
-version = "0.70.2"
+version = "0.71.0"
 dependencies = [
  "libc",
  "mach2",
@@ -1581,7 +1581,7 @@ dependencies = [
 
 [[package]]
 name = "multitop-spawn"
-version = "0.70.2"
+version = "0.71.0"
 dependencies = [
  "tokio",
  "which",

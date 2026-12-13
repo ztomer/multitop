@@ -9,6 +9,8 @@ document for anything before this point.
 
 ## Unreleased
 
+## v0.71.0 — multitop: best-effort Windows x86_64 and aarch64 builds (MON.WINDOWS), untested _(2026-12-13)_
+
 ### Added — Windows x86_64 and aarch64 builds, best effort and untested (MON.WINDOWS)
 
 Owner rulings 1027, 1041 and 1044 (from ztomer/multitop#1): Windows x86_64 and aarch64 builds, as
