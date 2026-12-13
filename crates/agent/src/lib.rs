@@ -370,8 +370,9 @@ pub fn run_agent<I: IntoIterator<Item = String>>(raw: I) {
             let mut last = Instant::now();
             let mut next_tick = move || {
                 // Woken by the client leaving, not left to find out an
-                // interval later.
-                if stdin_gone.wait_timeout(interval) {
+                // interval later -- and by a new panel size, so a grown panel
+                // gets its rows on the next frame (MON.GROWSIZELAG).
+                if stdin_gone.wait_frame(interval) == stdin_watch::Wake::Gone {
                     return None;
                 }
                 let elapsed = last.elapsed().as_secs_f64();

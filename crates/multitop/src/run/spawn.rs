@@ -134,9 +134,17 @@ pub fn spawn_monitor(
                     let mut version_checked = false;
                     let mut hello_seen = false;
                     let mut mismatched = false;
-                    while let Ok(Some(payload)) =
-                        stream::next_packet(&mut stream, &mut errbuf).await
-                    {
+                    // Its own receiver, so a resize between packets is news
+                    // here (MON.GROWSIZELAG); `dims_rx` is only borrowed.
+                    let mut resizes = (*dims_rx).clone();
+                    loop {
+                        if hello_seen || version_checked {
+                            stream::await_output(&mut stream, &mut resizes, &mut errbuf).await;
+                        }
+                        let Ok(Some(payload)) = stream::next_packet(&mut stream, &mut errbuf).await
+                        else {
+                            break;
+                        };
                         let verdict = handshake_verdict(
                             &payload,
                             &server.host,

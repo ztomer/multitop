@@ -317,4 +317,121 @@ mod tell_size_tests {
         assert_eq!(heard, "size 80 24\nsize 120 40\nsize 80 24\n");
         let _ = stream.child.wait().await;
     }
+
+    /// A panel that grows while the agent is between frames is said at once,
+    /// not after the agent's next packet (MON.GROWSIZELAG): waiting for that
+    /// packet left a grown grid short of rows for 2.5-3.5 s. `cat` echoes what
+    /// it hears, so the wait for output ends only if the new size was said.
+    /// The timeout is a guard against a hang, not a wait the test needs.
+    #[tokio::test]
+    async fn a_resize_is_said_while_waiting_for_the_next_packet() {
+        let mut child = multitop_spawn::tokio_command("cat")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .expect("cat");
+        let stdout = BufReader::new(child.stdout.take().expect("stdout"));
+        let stderr = BufReader::new(child.stderr.take().expect("stderr")).lines();
+        let mut stream = PacketStream {
+            child: crate::ssh::ExecChild::closing_stdin(child),
+            stdout,
+            stderr,
+            pending_header: None,
+            preamble: None,
+            told: Some((60, 20)),
+        };
+        let (dims_tx, mut dims_rx) = tokio::sync::watch::channel((60u16, 20u16));
+        dims_rx.mark_unchanged();
+        dims_tx.send((90, 38)).expect("send");
+        tokio::time::timeout(
+            std::time::Duration::from_secs(30),
+            crate::stream::await_output(&mut stream, &mut dims_rx, &mut Vec::new()),
+        )
+        .await
+        .expect("the grown size was never said, so the agent had nothing to answer");
+        let mut heard = String::new();
+        stream
+            .stdout
+            .read_line(&mut heard)
+            .await
+            .expect("read back");
+        assert_eq!(heard, "size 90 38\n");
+        drop(stream.child.stdin.take());
+        let _ = stream.child.wait().await;
+    }
+
+    /// A stream over `sh -c script`, told `told` already.
+    fn sh_stream(script: &str) -> PacketStream {
+        let mut child = multitop_spawn::tokio_command("sh")
+            .args(["-c", script])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .expect("sh");
+        let stdout = BufReader::new(child.stdout.take().expect("stdout"));
+        let stderr = BufReader::new(child.stderr.take().expect("stderr")).lines();
+        PacketStream {
+            child: crate::ssh::ExecChild::closing_stdin(child),
+            stdout,
+            stderr,
+            pending_header: None,
+            preamble: None,
+            told: Some((60, 20)),
+        }
+    }
+
+    /// What the agent says on stderr between packets is kept for the panel's
+    /// reason (a blank one is not), as the packet reader keeps it, and reading it is what keeps a
+    /// chatty agent from filling its pipe. The line is written before the agent
+    /// can answer the resize, so it is read before the answer is.
+    #[tokio::test]
+    async fn stderr_between_packets_is_kept_while_waiting() {
+        let mut stream = sh_stream("echo >&2; echo trouble >&2; read x; echo \"$x\"");
+        let (dims_tx, mut dims_rx) = tokio::sync::watch::channel((60u16, 20u16));
+        dims_rx.mark_unchanged();
+        dims_tx.send((90, 38)).expect("send");
+        let mut errbuf = Vec::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(30),
+            crate::stream::await_output(&mut stream, &mut dims_rx, &mut errbuf),
+        )
+        .await
+        .expect("the agent never answered");
+        assert_eq!(errbuf, ["trouble"]);
+        let mut heard = String::new();
+        stream
+            .stdout
+            .read_line(&mut heard)
+            .await
+            .expect("read back");
+        assert_eq!(heard, "size 90 38\n");
+        let _ = stream.child.wait().await;
+    }
+
+    /// A panel that is gone has no sizes left to say; the wait still ends on
+    /// the agent's output, which is what ends the session.
+    #[tokio::test]
+    async fn a_closed_panel_still_waits_for_the_agent() {
+        let mut stream = sh_stream("echo out");
+        let (dims_tx, mut dims_rx) = tokio::sync::watch::channel((60u16, 20u16));
+        drop(dims_tx);
+        tokio::time::timeout(
+            std::time::Duration::from_secs(30),
+            crate::stream::await_output(&mut stream, &mut dims_rx, &mut Vec::new()),
+        )
+        .await
+        .expect("the agent's output never ended the wait");
+        let mut heard = String::new();
+        stream
+            .stdout
+            .read_line(&mut heard)
+            .await
+            .expect("read back");
+        assert_eq!(heard, "out\n");
+        let _ = stream.child.wait().await;
+    }
 }

@@ -277,17 +277,83 @@ fn a_wait_for_the_client_wakes_the_moment_stdin_ends() {
     let patience = std::time::Duration::from_secs(30);
     let gone = multitop_agent::StdinGone::default();
     assert!(
-        !gone.wait_timeout(std::time::Duration::ZERO),
+        gone.wait_frame(std::time::Duration::ZERO) != multitop_agent::stdin_watch::Wake::Gone,
         "nothing has ended yet"
     );
     let setter = gone.clone();
     let started = std::time::Instant::now();
     let hangup = std::thread::spawn(move || setter.set());
-    assert!(gone.wait_timeout(patience), "the end was not reported");
+    assert_eq!(
+        gone.wait_frame(patience),
+        multitop_agent::stdin_watch::Wake::Gone,
+        "the end was not reported"
+    );
     assert!(
         started.elapsed() < patience,
         "the wait ran its whole interval instead of waking on the hang-up"
     );
     hangup.join().unwrap();
-    assert!(gone.wait_timeout(std::time::Duration::ZERO));
+    assert_eq!(
+        gone.wait_frame(std::time::Duration::ZERO),
+        multitop_agent::stdin_watch::Wake::Gone
+    );
+}
+
+/// A grown panel gets its rows on the next frame, not an interval later.
+///
+/// Growing the terminal from 60 to 90 columns left the process grid 18 rows
+/// short for 2.5-3.5 s (MON.GROWSIZELAG, found by MON.RESIZECHECK): the agent
+/// read the new size only at its next tick. The wait between frames now
+/// wakes on a resize as it does on the client leaving. The interval here is
+/// zero and the elapsed seconds are injected: a wait that did not wake on the
+/// resize reports the interval, and the loop stops after one frame.
+#[test]
+fn a_grown_panel_gets_its_rows_on_the_next_frame() {
+    use multitop_agent::stdin_watch::{read_commands, Wake};
+    let panel = PanelSize::default();
+    let news = panel.news();
+    read_commands("size 60 20\n".as_bytes(), &panel);
+    // The first size is the one the first frame is drawn at.
+    let _ = news.wait_frame(std::time::Duration::ZERO);
+    let mut monitor = Monitor::new("h".into());
+    let mut out = Vec::new();
+    let mut grown = false;
+    let mut next = || {
+        if !grown {
+            grown = true;
+            read_commands("size 90 38\n".as_bytes(), &panel);
+        }
+        match news.wait_frame(std::time::Duration::ZERO) {
+            Wake::Resized => Some(0.05),
+            Wake::Interval | Wake::Gone => None,
+        }
+    };
+    monitor_loop(
+        &mut monitor,
+        &Args::default(),
+        false,
+        &pal(),
+        &panel,
+        &mut out,
+        &mut next,
+    );
+    let frames = monitor_frames(&out);
+    assert_eq!(
+        frames.len(),
+        2,
+        "the resize did not wake the wait: no frame at the new size"
+    );
+    let budget = |s: &Snapshot, cols, lines| {
+        multitop_agent::render::Chrome::of(s, cols, lines).proc_budget(lines)
+    };
+    // A host running fewer processes than the small panel holds has no more
+    // rows to send the big one.
+    if frames[0].procs.len() == budget(&frames[0], 60, 20) {
+        assert!(
+            frames[1].procs.len() > frames[0].procs.len(),
+            "the 90x38 panel got {} rows, no more than the 60x20 one's {}",
+            frames[1].procs.len(),
+            frames[0].procs.len()
+        );
+    }
 }

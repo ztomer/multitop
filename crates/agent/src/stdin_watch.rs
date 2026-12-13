@@ -25,8 +25,12 @@ use crate::consts::STDIN_WATCH_BUF;
 /// The size the client last said its panel is, shared with the watcher
 /// thread. Packed into one atomic so a reader never sees the columns of one
 /// size with the lines of another.
+///
+/// A new size is also news for the wait between frames ([`PanelSize::news`]):
+/// read only at the next tick, a grown panel drew the rows of the old one for
+/// up to two intervals (MON.GROWSIZELAG).
 #[derive(Clone, Debug, Default)]
-pub struct PanelSize(Arc<AtomicU32>);
+pub struct PanelSize(Arc<AtomicU32>, StdinGone);
 
 impl PanelSize {
     /// `(cols, lines)`, or `None` until the client has said.
@@ -36,9 +40,18 @@ impl PanelSize {
         (v != 0).then(|| (usize::from(hi(v)), usize::from(lo(v))))
     }
 
+    /// Record a size and wake the wait between frames, so the next frame is
+    /// sampled for it now rather than an interval later.
     pub fn set(&self, cols: u16, lines: u16) {
         self.0
             .store(u32::from(cols) << 16 | u32::from(lines), Ordering::Relaxed);
+        self.1.resized();
+    }
+
+    /// The news this panel's sizes and its stdin's end are told on.
+    #[must_use]
+    pub fn news(&self) -> StdinGone {
+        self.1.clone()
     }
 }
 
@@ -83,33 +96,64 @@ pub fn read_commands(input: impl Read, size: &PanelSize) {
     });
 }
 
-/// The news that stdin has reached its end, and a wait that wakes the moment
-/// it does.
+/// What ended a wait between frames.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wake {
+    /// Stdin has ended: the client is gone.
+    Gone,
+    /// The client said a new panel size.
+    Resized,
+    /// The interval ran out.
+    Interval,
+}
+
+#[derive(Debug, Default)]
+struct News {
+    gone: bool,
+    resized: bool,
+}
+
+/// The news that stdin has reached its end, or that the client said a new
+/// size, and a wait that wakes the moment either happens.
 ///
 /// A flag alone made the monitor loop sleep its whole interval before looking
 /// at it, so an agent whose client had gone kept running up to two seconds --
 /// and every test of monitor mode paid those seconds to watch it leave.
 #[derive(Clone, Debug, Default)]
-pub struct StdinGone(Arc<(Mutex<bool>, Condvar)>);
+pub struct StdinGone(Arc<(Mutex<News>, Condvar)>);
 
 impl StdinGone {
     /// Say that stdin has reached its end, waking every waiter.
     pub fn set(&self) {
-        let (gone, woken) = &*self.0;
-        *gone.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        let (news, woken) = &*self.0;
+        news.lock().unwrap_or_else(PoisonError::into_inner).gone = true;
         woken.notify_all();
     }
 
-    /// Wait up to `interval`, returning early when stdin ends; `true` when it
-    /// has ended.
+    /// Say that the panel has a new size, waking every waiter.
+    fn resized(&self) {
+        let (news, woken) = &*self.0;
+        news.lock().unwrap_or_else(PoisonError::into_inner).resized = true;
+        woken.notify_all();
+    }
+
+    /// The wait between two frames: up to `interval`, ended early by the
+    /// client leaving or saying a new size. A resize is consumed by the wait
+    /// it ends, so one resize is one early frame.
     #[must_use]
-    pub fn wait_timeout(&self, interval: Duration) -> bool {
-        let (gone, woken) = &*self.0;
-        let guard = gone.lock().unwrap_or_else(PoisonError::into_inner);
-        let (guard, _) = woken
-            .wait_timeout_while(guard, interval, |gone| !*gone)
+    pub fn wait_frame(&self, interval: Duration) -> Wake {
+        let (news, woken) = &*self.0;
+        let guard = news.lock().unwrap_or_else(PoisonError::into_inner);
+        let (mut guard, _) = woken
+            .wait_timeout_while(guard, interval, |n| !n.gone && !n.resized)
             .unwrap_or_else(PoisonError::into_inner);
-        *guard
+        if guard.gone {
+            Wake::Gone
+        } else if std::mem::take(&mut guard.resized) {
+            Wake::Resized
+        } else {
+            Wake::Interval
+        }
     }
 }
 
@@ -127,7 +171,7 @@ impl StdinGone {
 pub fn stdin_watcher(size: &PanelSize) -> StdinGone {
     use std::io::{self, IsTerminal};
 
-    let stdin_gone = StdinGone::default();
+    let stdin_gone = size.news();
     if !io::stdin().is_terminal() {
         let (sig, size) = (stdin_gone.clone(), size.clone());
         std::thread::spawn(move || {
