@@ -249,7 +249,7 @@ fn resolve_servers(
         }
     });
 
-    let servers = ssh::keep_samplable(servers);
+    let servers = ssh::keep_samplable(servers, ssh::LOCAL_SAMPLED, &mut std::io::stderr());
     if servers.is_empty() {
         return Err("No servers to monitor.".to_string());
     }

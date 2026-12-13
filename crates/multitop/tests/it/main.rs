@@ -47,6 +47,7 @@ mod panel_e2e_test;
 mod panel_row0_test;
 mod password_argv_live_e2e;
 mod password_flows_test;
+mod platform_policy_test;
 mod repaint_test;
 mod roadmap_regression_test;
 mod rotate_master_password_test;

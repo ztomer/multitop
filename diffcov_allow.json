@@ -69,6 +69,41 @@
       "file": "crates/multitop/src/clipboard.rs",
       "text": "}",
       "reason": "the closing brace of the macOS copy_to_system, reached only through Clipboard::System, which no test may reach (MON.TESTCLIPBOARD); see the copy_to_system entry"
+    },
+    {
+      "file": "crates/multitop/src/diag_signal.rs",
+      "text": "report(&format!(",
+      "reason": "moved verbatim from diag.rs into diag_signal.rs (MON.WINDOWS, to keep diag.rs under its line ceiling), never covered there either: the subscribe-failure report; signal_hook::iterator::Signals::new fails only when the OS refuses the self-pipe or the registration"
+    },
+    {
+      "file": "crates/multitop/src/diag_signal.rs",
+      "text": "\"diag: could not subscribe to SIGUSR1/SIGUSR2: {e}\"",
+      "reason": "moved verbatim from diag.rs into diag_signal.rs (MON.WINDOWS, to keep diag.rs under its line ceiling), never covered there either: the subscribe-failure message; see the report(&format!( entry"
+    },
+    {
+      "file": "crates/multitop/src/diag_signal.rs",
+      "text": "));",
+      "reason": "moved verbatim from diag.rs into diag_signal.rs (MON.WINDOWS, to keep diag.rs under its line ceiling), never covered there either: the close of the subscribe-failure report; see the report(&format!( entry"
+    },
+    {
+      "file": "crates/multitop/src/diag_signal.rs",
+      "text": "return;",
+      "reason": "moved verbatim from diag.rs into diag_signal.rs (MON.WINDOWS, to keep diag.rs under its line ceiling), never covered there either: the subscribe-failure return; see the report(&format!( entry"
+    },
+    {
+      "file": "crates/multitop/src/diag_signal.rs",
+      "text": "None => report(&format!(",
+      "reason": "moved verbatim from diag.rs into diag_signal.rs (MON.WINDOWS, to keep diag.rs under its line ceiling), never covered there either: a signal-tier dump that could not be written, reached only when the diag directory refuses the write after the signal arrives"
+    },
+    {
+      "file": "crates/multitop/src/diag_signal.rs",
+      "text": "\"diag: {name}: dump requested but could not be written\"",
+      "reason": "moved verbatim from diag.rs into diag_signal.rs (MON.WINDOWS, to keep diag.rs under its line ceiling), never covered there either: the unwritable-dump message; see the None => report(&format!( entry"
+    },
+    {
+      "file": "crates/multitop/src/diag_signal.rs",
+      "text": ")),",
+      "reason": "moved verbatim from diag.rs into diag_signal.rs (MON.WINDOWS, to keep diag.rs under its line ceiling), never covered there either: the close of the unwritable-dump report; see the None => report(&format!( entry"
     }
   ]
 }

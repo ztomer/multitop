@@ -15,7 +15,9 @@
 /// How multitop stands on a target.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Support {
-    /// Built and tested before every release.
+    /// Builds. macOS `aarch64` and Linux `x86_64`/`aarch64` are tested before every release;
+    /// other 64-bit targets the policy does not name (a BSD, Linux `riscv64`) build as they did
+    /// before it, untested.
     Supported,
     /// Built in CI and shipped, never run before a release (Windows `x86_64`).
     BestEffort,

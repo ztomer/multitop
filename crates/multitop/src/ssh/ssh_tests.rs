@@ -276,4 +276,23 @@ mod samplable_tests {
         assert_eq!(kept.len(), 1);
         assert_eq!(why, None);
     }
+
+    #[test]
+    fn the_note_names_why_the_local_host_was_left_out() {
+        let mut out = Vec::new();
+        let kept = crate::ssh::keep_samplable(vec![server("localhost", 22)], false, &mut out);
+        multitop_testassert::assert_empty!(kept);
+        assert_eq!(
+            String::from_utf8_lossy(&out),
+            format!("[Note] {}\n", multitop_agent::WINDOWS_AGENT_REFUSAL)
+        );
+    }
+
+    #[test]
+    fn nothing_dropped_writes_nothing() {
+        let mut out = Vec::new();
+        let kept = crate::ssh::keep_samplable(vec![server("localhost", 22)], true, &mut out);
+        assert_eq!(kept.len(), 1);
+        multitop_testassert::assert_empty!(out);
+    }
 }

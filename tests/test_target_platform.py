@@ -13,6 +13,7 @@ rather than on a function that might not be the one the build evaluates.
 from __future__ import annotations
 
 import functools
+import json
 import os
 import re
 import subprocess
@@ -30,6 +31,8 @@ REJECTED = (
     ("aarch64-pc-windows-msvc", "Windows on ARM is not supported"),
     ("i686-pc-windows-msvc", "64-bit only"),
     ("i686-unknown-linux-gnu", "64-bit only"),
+    # Not x86: a width check regressed to `arch == "x86"` would pass both i686 cases.
+    ("armv7-unknown-linux-gnueabihf", "64-bit only"),
 )
 ACCEPTED = (
     "aarch64-apple-darwin",
@@ -66,6 +69,7 @@ def _rustc(target: str, out_dir: Path) -> subprocess.CompletedProcess[str]:
             "--crate-name",
             "platform_gate",
             "--emit=metadata",
+            "--error-format=json",
             "--target",
             target,
             "--out-dir",
@@ -85,7 +89,14 @@ def _rustc(target: str, out_dir: Path) -> subprocess.CompletedProcess[str]:
 def test_an_unsupported_target_fails_to_build(target: str, reason: str, tmp_path: Path) -> None:
     run = _rustc(target, tmp_path)
     assert run.returncode != 0, f"{target} built; the gate let it through"  # noqa: S101
-    assert reason in run.stderr, run.stderr  # noqa: S101
+    # The const assertion itself (E0080) must carry the reason, not some other error whose
+    # rendered snippet happens to echo the text.
+    fired = [
+        d["message"]
+        for d in map(json.loads, filter(None, run.stderr.splitlines()))
+        if (d.get("code") or {}).get("code") == "E0080"
+    ]
+    assert any(reason in m for m in fired), run.stderr  # noqa: S101
 
 
 @pytest.mark.parametrize("target", ACCEPTED)
@@ -95,5 +106,18 @@ def test_a_supported_target_builds(target: str, tmp_path: Path) -> None:
 
 
 def test_the_gate_is_part_of_the_crate() -> None:
-    # A policy file the crate does not declare is never compiled with it: the gate would be inert.
-    assert re.search(r"^(pub )?mod platform;$", LIB.read_text(encoding="utf-8"), re.MULTILINE)  # noqa: S101
+    # A policy file the crate does not compile is inert. Each way to compile it out is refused:
+    # an attribute on the declaration (above it, past comments and blank lines), a crate-level
+    # `#![cfg]`, a cfg inside the policy file, and a `[lib]` table that moves the crate root.
+    lines = LIB.read_text(encoding="utf-8").splitlines()
+    at = [i for i, line in enumerate(lines) if re.fullmatch(r"(pub )?mod platform;", line)]
+    assert len(at) == 1, at  # noqa: S101
+    above = next(
+        (line.strip() for line in reversed(lines[: at[0]]) if line.strip() and not line.strip().startswith("//")),
+        "",
+    )
+    assert not above.startswith("#[") and not above.endswith(")]"), above  # noqa: S101
+    assert not any(line.lstrip().startswith("#![cfg") for line in lines)  # noqa: S101
+    assert "cfg" not in PLATFORM.read_text(encoding="utf-8")  # noqa: S101
+    manifest = (ROOT / "crates" / "multitop" / "Cargo.toml").read_text(encoding="utf-8")
+    assert not re.search(r"^\[lib\]|^autolib", manifest, re.MULTILINE)  # noqa: S101

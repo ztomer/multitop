@@ -266,13 +266,16 @@ pub fn samplable(
     (servers, why)
 }
 
-/// [`samplable`] for this build, saying on stderr (before the TUI owns it) why a host was left
-/// out.
-#[must_use]
-pub fn keep_samplable(servers: Vec<Server>) -> Vec<Server> {
-    let (servers, why) = samplable(servers, LOCAL_SAMPLED);
+/// [`samplable`], saying on `out` (stderr, before the TUI owns it) why a host was left out.
+pub fn keep_samplable(
+    servers: Vec<Server>,
+    local_sampled: bool,
+    out: &mut impl std::io::Write,
+) -> Vec<Server> {
+    let (servers, why) = samplable(servers, local_sampled);
     if let Some(why) = why {
-        eprintln!("[Note] {why}");
+        // A note nobody can read changes nothing about which hosts are watched.
+        let _ = writeln!(out, "[Note] {why}");
     }
     servers
 }
