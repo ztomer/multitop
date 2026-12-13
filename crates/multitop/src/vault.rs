@@ -25,7 +25,7 @@ pub enum VaultState {
 /// that cannot be unlocked. Both knobs follow `password_store::is_mock_enabled`:
 /// a test that has diverted the credential store must not have the vault reach
 /// the real keychain behind its back for rollback state, and must
-/// not pay Argon2id at a quarter of system RAM to make a throwaway vault.
+/// not pay the production Argon2id cost to make a throwaway vault.
 #[must_use]
 pub fn config_for(vault_path: std::path::PathBuf) -> VaultConfig {
     let mocked = password_store::is_mock_enabled();

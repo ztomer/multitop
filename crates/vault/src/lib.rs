@@ -38,7 +38,9 @@ use zeroize::Zeroize;
 pub struct VaultConfig {
     /// Path to vault file
     pub vault_path: PathBuf,
-    /// Argon2id parameters (auto-detected if None)
+    /// Argon2id parameters: `None` is RFC 9106's second option, and a vault
+    /// opened under it is re-wrapped at that; `Some` pins them and never
+    /// re-wraps (tests).
     pub argon2_params: Option<Argon2Params>,
     /// Whether the rollback counter may use the OS keychain.
     ///

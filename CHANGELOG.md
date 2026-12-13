@@ -9,6 +9,25 @@ document for anything before this point.
 
 ## Unreleased
 
+### Changed — the vault's Argon2id is RFC 9106's second option, and older vaults are re-wrapped at it (MON.VAULTKDFSTD)
+
+Owner ruling 1011. `Argon2Params::default()` was a per-machine pick, a quarter of free RAM clamped
+to 64 MiB..1 GiB at six to ten passes, so every password unlock took seconds. It is now the
+constant `RFC9106_SECOND`: m = 64 MiB, t = 3, p = 4. New vaults store it, and a vault written at
+any other parameters inside the unchanged MIN/MAX bounds still opens and is re-wrapped at it on
+its next password unlock (`api/rewrap.rs`): a fresh salt and a new password wrapper of the same
+vault key, re-signed; ciphertext, nonce, rollback counter and the enclave wrapper are carried byte
+for byte, so no keychain write happens. The new file is written beside the old one, fsynced,
+checked on disk (exact bytes, parameters, signature, the password unwraps the same key, the
+canary decrypts) and only then renamed over it, and only if the vault on disk is still the one
+opened. A refusal anywhere leaves the old vault in place and the unlock still succeeds. A pinned
+`argon2_params` (tests) never re-wraps; a biometric unlock cannot (no password). Every vault
+writer now takes a persistent `vault.bin.lock` first: the temp file's own lock is per inode and
+its path is reused, which let one writer reclaim or rename another's live temp file (Gemini
+Neon's design read). Tests: the header of a new and of a re-wrapped vault, an injected failure
+between write and rename leaves the old vault byte-identical and opening, a save landing during
+the re-wrap is not overwritten, a held writers' lock refuses a save.
+
 ### Removed — the wrong-password delay: no backoff, no hard stop (MON.VAULTNOLOCKOUT)
 
 Owner ruling 1011. `unlock_with_password` no longer counts failures: the doubling backoff from

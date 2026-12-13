@@ -49,6 +49,16 @@ impl Vault {
     /// `VaultError::Corrupted` if canary verification fails,
     /// or `VaultError::RollbackDetected` if rollback is detected.
     pub fn unlock_with_password(&self, password: &str) -> Result<UnlockedVault, VaultError> {
+        self.unlock_with_password_then(password, &|_| Ok(()))
+    }
+
+    /// [`Self::unlock_with_password`], with `before_rename` run at the point a
+    /// re-wrap would rename its new file over the vault (see `rewrap.rs`).
+    pub(super) fn unlock_with_password_then(
+        &self,
+        password: &str,
+        before_rename: super::rewrap::BeforeRename<'_>,
+    ) -> Result<UnlockedVault, VaultError> {
         let vault_file = format::read_vault_file(&self.config.vault_path)?;
 
         // Verify signature
@@ -84,6 +94,14 @@ impl Vault {
             unlocked.header.created_timestamp_ms,
             self.config.use_os_keychain,
         )?;
+
+        // A vault written at other Argon2id parameters is re-wrapped at the
+        // standard ones now, while the password is at hand (owner ruling 1011).
+        let unlocked = if self.wants_rewrap(&vault_file.header) {
+            self.rewrap(unlocked, &vault_file, password, before_rename)
+        } else {
+            unlocked
+        };
 
         // Repairing an orphaned Secure Enclave wrapper needs exactly the
         // authorisation just presented -- the master password -- so it happens

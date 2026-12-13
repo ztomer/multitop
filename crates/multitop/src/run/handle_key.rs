@@ -296,8 +296,8 @@ fn vault_and_password_keys(
                 let password = std::mem::take(app.vault_password_input_mut());
                 if !password.is_empty() {
                     if let Some(vault) = app.vault.clone() {
-                        // Argon2id is tuned to a quarter of system RAM, capped at
-                        // 1 GiB, so unwrapping the key takes real time. Running it
+                        // Argon2id (64 MiB, three passes) takes real time, and an
+                        // old vault's first unlock re-wraps it too. Running it
                         // here froze the entire UI -- no redraw, no keys, no
                         // messages -- until it finished. Hand it to a blocking
                         // thread and let the result come back as a message.

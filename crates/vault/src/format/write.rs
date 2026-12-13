@@ -18,6 +18,25 @@ pub fn atomic_write_vault(
     header: &VaultHeader,
     ciphertext: &[u8],
 ) -> Result<(), crate::VaultError> {
+    atomic_write_vault_checked(path, header, ciphertext, |_| Ok(()))
+}
+
+/// [`atomic_write_vault`], with `check` run on the written, fsynced temp file
+/// before it is renamed over the vault.
+///
+/// `check` runs while this writer still holds the temp file, which every other
+/// writer has to create afresh, so no other write can land between the check
+/// and the rename. An `Err` from it abandons the write: the temp file is
+/// removed and the vault on disk is untouched.
+///
+/// # Errors
+/// Whatever `check` returns, and everything [`atomic_write_vault`] can.
+pub(crate) fn atomic_write_vault_checked(
+    path: &std::path::Path,
+    header: &VaultHeader,
+    ciphertext: &[u8],
+    check: impl FnOnce(&std::path::Path) -> Result<(), crate::VaultError>,
+) -> Result<(), crate::VaultError> {
     use fs2::FileExt;
     use std::fs::File;
     #[cfg(unix)]
@@ -34,6 +53,15 @@ pub fn atomic_write_vault(
             std::fs::set_permissions(parent, perms).map_err(crate::VaultError::Io)?;
         }
     }
+
+    // The writers' lock, taken first and held to the end of this function.
+    // The temp file's own lock (below) is per inode while its path is reused:
+    // a writer between creating the temp file and locking it could have it
+    // reclaimed as debris by another, and a rename by path could then move a
+    // third writer's half-written file over the vault. Under this lock no
+    // other cooperating writer is anywhere in that sequence. Never deleted:
+    // a lock file that is unlinked and re-created has the same per-inode hole.
+    let _writers = lock_writers(path)?;
 
     // Open the vault file for writing and acquire exclusive lock
     let tmp_path = path.with_extension("bin.tmp");
@@ -59,6 +87,8 @@ pub fn atomic_write_vault(
     file.flush().map_err(crate::VaultError::Io)?;
     file.sync_all().map_err(crate::VaultError::Io)?;
 
+    check(&tmp_path)?;
+
     // Release lock before rename (lock is on temp file)
     file.unlock()
         .map_err(|e| crate::VaultError::Io(std::io::Error::other(e)))?;
@@ -74,6 +104,30 @@ pub fn atomic_write_vault(
     }
 
     Ok(())
+}
+
+/// Take `<vault>.lock` exclusively, or refuse at once if another writer holds
+/// it. The lock is released when the returned file is dropped.
+fn lock_writers(path: &std::path::Path) -> Result<std::fs::File, crate::VaultError> {
+    use fs2::FileExt;
+    use std::fs::OpenOptions;
+    #[cfg(unix)]
+    use std::os::unix::fs::OpenOptionsExt;
+
+    let mut opts = OpenOptions::new();
+    opts.create(true).truncate(false).write(true);
+    #[cfg(unix)]
+    opts.mode(0o600);
+    let lock = opts
+        .open(path.with_extension("bin.lock"))
+        .map_err(crate::VaultError::Io)?;
+    lock.try_lock_exclusive().map_err(|_| {
+        crate::VaultError::Io(std::io::Error::new(
+            std::io::ErrorKind::WouldBlock,
+            "another process is writing the vault",
+        ))
+    })?;
+    Ok(lock)
 }
 
 /// Deletes the half-written temp file unless disarmed after a successful rename.

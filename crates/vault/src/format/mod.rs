@@ -15,3 +15,4 @@ mod format_tests;
 pub use file::{read_vault_file, VaultFile};
 pub use header::VaultHeader;
 pub use write::atomic_write_vault;
+pub(crate) use write::atomic_write_vault_checked;

@@ -321,18 +321,6 @@ fn parameters_outside_the_accepted_range_are_refused() {
     );
 }
 
-#[test]
-fn auto_detected_parameters_are_always_legal_on_this_machine() {
-    // The detection reads system memory; whatever it finds, the result has to
-    // pass the validator that guards every unlock.
-    let detected = Argon2Params::auto_detect();
-    assert!(
-        detected.validate().is_ok(),
-        "auto-detection produced parameters the validator rejects: {detected:?}"
-    );
-    assert!(detected.m_kib >= 32768, "{detected:?}");
-}
-
 // ------------------------------------------------------------- the whole file
 
 #[test]

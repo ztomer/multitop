@@ -221,7 +221,7 @@ Multitop includes an encrypted vault for sudo passwords with biometric unlock:
 
 - **macOS**: Touch ID / Face ID via Secure Enclave (ECIES P-256)
 - **Linux**: Fingerprint via fprintd (D-Bus)
-- **Fallback**: the vault master password (Argon2id, auto-tuned to available RAM)
+- **Fallback**: the vault master password (Argon2id, RFC 9106 second option)
 
 The master password unlocks the vault. It is not a sudo password: each server
 has its own, kept inside.
@@ -230,7 +230,7 @@ has its own, kept inside.
 
 - **AES-256-GCM** encryption with **Ed25519** signature verification
 - **HKDF key separation** — distinct encryption and signing sub-keys
-- **Argon2id** key derivation (auto-tuned: RAM/4, clamped 64–1024 MiB)
+- **Argon2id** key derivation (RFC 9106 second recommended option: 64 MiB, t=3, p=4; an older vault is re-wrapped at it on its next password unlock)
 - **No wrong-password delay** — a wrong password is answered at once; the Argon2id cost is the only price of a guess
 - **Rollback protection** — monotonic counter stored in OS keychain; rejects replaced/old vault files
 - **mlock** — vault key locked in RAM (best-effort on macOS/Linux)

@@ -74,15 +74,6 @@ fn test_ed25519_signature() {
 }
 
 #[test]
-fn test_argon2_params_default() {
-    let params = Argon2Params::default();
-    // Default should have reasonable values
-    assert!(params.t >= 1 && params.t <= 20);
-    assert!(params.m_kib >= 32_768 && params.m_kib <= 4_194_304);
-    assert!(params.p >= 1 && params.p <= 8);
-}
-
-#[test]
 fn test_argon2_params_from_config() {
     let params = Argon2Params::from_config(5, 128, 2);
     assert_eq!(params.t, 5);
@@ -329,9 +320,10 @@ fn test_unwrap_argon2id_too_short_fails() {
 // are the only tests in the crate that would notice a KDF change that is
 // supposed to be a no-op and is not.
 //
-// The Argon2 parameters are EXPLICIT rather than `Argon2Params::default()`,
-// which is `auto_detect()` and therefore a different machine's answer on every
-// host -- a vector that depends on the hardware is not a vector.
+// The Argon2 parameters are EXPLICIT rather than `Argon2Params::default()`:
+// a vector must not move when the default does (it was a per-machine pick
+// until owner ruling 1011, and a vector that depends on the hardware is not a
+// vector).
 
 /// The password every vector below is derived from. Not a secret; a fixed
 /// input is the point.
@@ -413,24 +405,4 @@ fn sha256_matches_the_digest_stored_anchors_were_written_with() {
         "SHA-256 output changed, so every stored rollback anchor names a \
          different account and rollback detection is off rather than broken"
     );
-}
-
-// macOS's available-memory reading, over a fake sysctl.
-#[test]
-fn available_memory_is_free_pages_else_half_of_ram() {
-    use super::params::available_kib_from;
-    let all = |name: &str| match name {
-        "vm.page_free_count" => Some(1000),
-        "hw.pagesize" => Some(16384),
-        "hw.memsize" => Some(64 << 30),
-        _ => None,
-    };
-    assert_eq!(available_kib_from(all), Some(16_000));
-    let no_free = |name: &str| (name != "vm.page_free_count").then(|| all(name)).flatten();
-    assert_eq!(
-        available_kib_from(no_free),
-        Some(32 << 20),
-        "half of 64 GiB, in KiB"
-    );
-    assert_eq!(available_kib_from(|_| None), None);
 }

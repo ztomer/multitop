@@ -8,12 +8,16 @@ mod biometric;
 mod enclave;
 mod init;
 mod password;
+mod rewrap;
 mod unlock;
 mod unlocked;
 
 #[cfg(test)]
 #[path = "api_tests.rs"]
 mod api_tests;
+#[cfg(test)]
+#[path = "kdf_migration_tests.rs"]
+mod kdf_migration_tests;
 #[cfg(test)]
 #[path = "keychain_policy_tests.rs"]
 mod keychain_policy_tests;

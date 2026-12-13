@@ -107,9 +107,9 @@ impl Harness {
     /// A press as the sweep makes it.
     fn sweep_press(&mut self, key: KeyCode) {
         self.press(key);
-        // Answering the vault-creation prompt runs Argon2id sized to a
-        // quarter of system RAM. It is covered on its own above; here it
-        // would turn a sweep into an out-of-memory hazard, so the offer is
+        // Answering the vault-creation prompt runs Argon2id at 64 MiB. It is
+        // covered on its own above; here it would multiply that by every
+        // state of the sweep, so the offer is
         // declined the moment it appears. Declining is a real key path.
         if self.app.vault_creating() {
             self.app.cancel_vault_creation();

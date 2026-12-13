@@ -34,7 +34,7 @@ fn test_server(host: &str) -> Server {
 }
 
 /// The mock credential store also selects the cheap Argon2id parameters, so a
-/// vault here costs milliseconds rather than a quarter of system RAM.
+/// vault here costs milliseconds rather than the production 64 MiB.
 async fn isolate() -> tokio::sync::MutexGuard<'static, ()> {
     let guard = password_store::lock_for_test_async().await;
     password_store::enable_mock_store();

@@ -124,7 +124,7 @@ async fn other_keys_are_still_ignored_during_a_biometric_prompt() {
     assert_eq!(h.emitted(), 0, "and it must not queue any work");
 }
 
-/// Finding 3. Argon2id is tuned to a quarter of RAM (capped at 1 GiB), so
+/// Finding 3. Argon2id takes real time (it was a quarter of RAM then), so
 /// verifying a master password on the event loop froze the whole UI. The
 /// attempt now runs off-thread and the app shows a verifying state meanwhile.
 #[tokio::test]

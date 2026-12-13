@@ -1,24 +1,14 @@
-//! Argon2id parameters: the bounds they must fall inside, and how they are
-//! chosen for a machine.
+//! Argon2id parameters: the bounds they must fall inside, and the one set a
+//! vault is written at.
 //!
 //! The bounds are load-bearing in both directions. Below the floor the vault
 //! can be brute-forced; above the ceiling an unlock allocates more memory than
-//! the machine has, and the vault cannot be opened at all.
+//! the machine has, and the vault cannot be opened at all. They stay a floor
+//! and a ceiling for what a stored header may carry: a vault written at other
+//! parameters inside them still opens, and is re-wrapped at the default on its
+//! next password unlock (`api/rewrap.rs`).
 
 use argon2::{Argon2, ParamsBuilder};
-
-/// Memory tiers, in MiB, that decide how many Argon2id passes to make. More
-/// memory means each pass costs an attacker more, so fewer passes buy the same
-/// resistance; below the lower tier the passes have to make up for it.
-const HIGH_MEMORY_MIB: u64 = 256;
-const MID_MEMORY_MIB: u64 = 128;
-/// Passes at each tier.
-const PASSES_HIGH: u8 = 10;
-const PASSES_MID: u8 = 8;
-const PASSES_LOW: u8 = 6;
-/// Lanes Argon2id runs in parallel. Four is the common core count floor; more
-/// buys little once memory is the limiting factor.
-const DEFAULT_PARALLELISM: u8 = 4;
 
 /// Argon2id parameters
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -43,44 +33,21 @@ pub const MAX_P: u8 = 8;
 
 impl Default for Argon2Params {
     fn default() -> Self {
-        Self::auto_detect()
+        Self::RFC9106_SECOND
     }
 }
 
 impl Argon2Params {
-    /// Auto-detect reasonable parameters for current hardware.
+    /// RFC 9106 section 4, the second recommended option: Argon2id with
+    /// 64 MiB of memory, three passes and four lanes (owner ruling 1011).
     ///
-    /// # Panics
-    /// Panics if system memory detection fails and falls back to defaults.
-    #[must_use]
-    pub fn auto_detect() -> Self {
-        Self::for_available_kib(get_available_memory_kib())
-    }
-
-    /// The parameters [`Self::auto_detect`] picks for a machine with `available_kib`
-    /// free, or 8 GiB when the reading failed (`None`).
-    ///
-    /// Apart from the reading so that every tier is tested on every machine: read
-    /// live, the tier a test reached was whichever the host's free memory decided
-    /// at that moment, and the vault's line count moved between runs of one tree
-    /// (MON.COVMEASURED).
-    #[must_use]
-    pub fn for_available_kib(available_kib: Option<u64>) -> Self {
-        let mem_kib = available_kib.unwrap_or(8_388_608); // 8 GiB default
-        let target_mib = (mem_kib / 1024 / 4).clamp(64, 1024);
-        let t = if target_mib >= HIGH_MEMORY_MIB {
-            PASSES_HIGH
-        } else if target_mib >= MID_MEMORY_MIB {
-            PASSES_MID
-        } else {
-            PASSES_LOW
-        };
-        // Through `from_config`, which is the only constructor that clamps.
-        // Building the struct here instead meant the clamps applied to a
-        // constructor nothing called, while the values the vault actually used
-        // went round them.
-        Self::from_config(t, target_mib as u32, DEFAULT_PARALLELISM)
-    }
+    /// It replaced a per-machine pick of a quarter of free RAM (64 MiB to
+    /// 1 GiB) at six to ten passes, which made every unlock take seconds.
+    pub const RFC9106_SECOND: Self = Self {
+        t: 3,
+        m_kib: 65_536,
+        p: 4,
+    };
 
     /// Create from config values.
     ///
@@ -165,48 +132,5 @@ impl Argon2Params {
             argon2::Version::V0x13,
             params,
         ))
-    }
-}
-
-/// Get available system memory in KiB
-fn get_available_memory_kib() -> Option<u64> {
-    #[cfg(target_os = "linux")]
-    {
-        use std::fs;
-        let content = fs::read_to_string("/proc/meminfo").ok()?;
-        for line in content.lines() {
-            if line.starts_with("MemAvailable:") {
-                let parts: Vec<&str> = line.split_whitespace().collect();
-                if parts.len() >= 2 {
-                    return parts[1].parse().ok();
-                }
-            }
-        }
-        None
-    }
-    #[cfg(target_os = "macos")]
-    {
-        available_kib_from(|name| {
-            multitop_spawn::command("sysctl")
-                .args(["-n", name])
-                .output()
-                .ok()
-                .and_then(|o| String::from_utf8(o.stdout).ok())
-                .and_then(|s| s.trim().parse::<u64>().ok())
-        })
-    }
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    None
-}
-
-/// macOS's available memory in KiB from its sysctls: the free pages times the
-/// page size (`vm.page_free_count`, not total RAM), else half of
-/// `hw.memsize` as a conservative estimate.
-#[cfg(any(target_os = "macos", test))]
-pub(crate) fn available_kib_from(sysctl: impl Fn(&str) -> Option<u64>) -> Option<u64> {
-    if let (Some(pages), Some(psize)) = (sysctl("vm.page_free_count"), sysctl("hw.pagesize")) {
-        Some(pages * psize / 1024)
-    } else {
-        Some(sysctl("hw.memsize")? / 1024 / 2)
     }
 }

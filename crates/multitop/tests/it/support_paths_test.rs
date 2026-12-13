@@ -349,7 +349,7 @@ async fn a_config_directory_with_no_vault_file_yields_no_vault() {
 #[tokio::test]
 async fn a_diverted_credential_store_also_diverts_the_vault() {
     // A test that has diverted the store must not have the vault reach the
-    // real keychain behind its back, nor pay Argon2id at a quarter of RAM.
+    // real keychain behind its back, nor pay the production Argon2id cost.
     let _g = isolate().await;
     let mocked = multitop::vault::config_for(std::path::PathBuf::from("/tmp/vault.bin"));
     assert!(

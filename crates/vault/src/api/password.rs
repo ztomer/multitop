@@ -16,7 +16,7 @@ impl Vault {
     /// or saving the vault fails.
     pub fn rebind_biometric(&self, password: &str) -> Result<(), VaultError> {
         // Refuse before the unlock, not after it. `unlock_with_password` runs
-        // Argon2id at a quarter of system RAM; on a platform with no enclave to
+        // Argon2id; on a platform with no enclave to
         // rebind to, that is seconds of work spent to reach a refusal that was
         // certain from the first line.
         #[cfg(target_os = "linux")]
