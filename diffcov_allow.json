@@ -39,6 +39,16 @@
       "file": "crates/vault/src/api/rewrap.rs",
       "text": "return Err(refused(\"built around another key\"));",
       "reason": "check_rewrapped's guard on the header try_rewrap built itself (MON.VAULTKDFSTD): the exact-bytes check just before it has passed, so only a construction bug in try_rewrap reaches it; the damaged-temp, forged-key and crash tests cover the refusals disk trouble and forgery reach"
+    },
+    {
+      "file": "crates/multitop/src/headless.rs",
+      "text": "config: cfg,",
+      "reason": "serve_headless after its runtime starts (MON.PUSHRETIRE): the block that builds AppState, starts the collectors and serves until the process is stopped; no in-process test can enter it and return, so tests/it serve_tls_test drives the same AppState through serve_on in process and the Android ServeEndToEndTest runs the whole path as the binary, where this build's line counts do not reach; the refusals before it are tested in headless_tests"
+    },
+    {
+      "file": "crates/multitop/src/headless.rs",
+      "text": "crate::server::spawn_collectors(servers, &live, sort);",
+      "reason": "serve_headless after its runtime starts (MON.PUSHRETIRE): the block that builds AppState, starts the collectors and serves until the process is stopped; no in-process test can enter it and return, so tests/it serve_tls_test drives the same AppState through serve_on in process and the Android ServeEndToEndTest runs the whole path as the binary, where this build's line counts do not reach; the refusals before it are tested in headless_tests"
     }
   ]
 }

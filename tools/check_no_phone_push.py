@@ -60,8 +60,8 @@ def offenders(files: list[tuple[str, str]]) -> list[tuple[str, int, str]]:
 
 def tracked_files() -> list[tuple[str, str]]:
     """Every file in the index, read from the index: what a commit would carry."""
-    # spawn-ok: `git ls-files` names the indexed blobs and one `git cat-file
-    # --batch` reads them all; the index is the subject of this check.
+    # `git ls-files` names the indexed blobs and one `git cat-file --batch`
+    # reads them all; the index is the subject of this check.
     listing = subprocess.run(  # noqa: S603 - fixed git argv
         [GIT, "ls-files", "-z", "-s"], capture_output=True, check=True, stdin=subprocess.DEVNULL
     ).stdout
