@@ -1,0 +1,113 @@
+# goh-probe -- can THIS run fetch gates_of_heck? Written by goh's install.sh (`--goh-probe`) and
+# kept byte-identical to goh's templates/goh-probe.yml by goh's structural gate
+# (checks/check_goh_probe.py): never edit it here, edit goh's template and re-run install.sh.
+#
+# WHY (MON.PUBLICCIGOH, owner 2026-12-13: "a way for github to not fail when goh is not available").
+# goh is private, so a PUBLIC consumer's run cannot fetch it: a remote `uses:` of goh fails the job
+# at "Set up job", a clone fails its step, and every push showed red before any check ran. This one
+# job asks GitHub first. Each job that needs goh lists it in `needs:` and runs only on
+#   if: needs.goh.outputs.available == 'true'
+# so a run that cannot fetch goh SKIPS those jobs (or, in a mixed job, those steps) -- a skip,
+# shown grey and named in the notice below, never a pass -- while the checks that need no goh still
+# run and still fail on a real defect. When goh is reachable every job runs unchanged.
+#
+# THE VERDICT, from `git ls-remote` of the pinned release, anonymous first, then with the job token:
+#   * the release is there               -> available=true
+#   * GitHub answers "not found" or asks for credentials (the run may not read goh)
+#                                        -> available=false, a ::notice:: and a step summary
+#   * anything else (DNS, 5xx, a readable repo without the release, a bad input)
+#                                        -> the job FAILS: a fault is never reported as a skip
+#
+#   jobs:
+#     goh:
+#       uses: ./.github/workflows/goh-probe.yml
+#       with: { repository: OWNER/gates_of_heck, ref: vX.Y.Z }
+#     gate:
+#       needs: goh
+#       if: needs.goh.outputs.available == 'true'
+name: goh-probe
+
+on:
+  workflow_call:
+    inputs:
+      repository:
+        description: goh's OWNER/NAME on GitHub.
+        type: string
+        required: true
+      ref:
+        description: The named goh release (a tag, vX.Y.Z) the jobs check out.
+        type: string
+        required: true
+    outputs:
+      available:
+        description: "'true' when this run can fetch goh at REF, 'false' when GitHub says it may not."
+        value: ${{ jobs.probe.outputs.available }}
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: gates_of_heck reachable
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      available: ${{ steps.probe.outputs.available }}
+    steps:
+      - id: probe
+        name: Ask GitHub for goh at the pinned release
+        env:
+          GOH_PROBE_REPO: ${{ inputs.repository }}
+          GOH_PROBE_REF: ${{ inputs.ref }}
+          GOH_PROBE_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          case "$GOH_PROBE_REPO" in
+            */*) ;;
+            *) echo "::error title=goh-probe::repository '$GOH_PROBE_REPO' is not OWNER/NAME"; exit 1 ;;
+          esac
+          case "$GOH_PROBE_REF" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error title=goh-probe::ref '$GOH_PROBE_REF' is not a named release vX.Y.Z"; exit 1 ;;
+          esac
+          url="https://github.com/$GOH_PROBE_REPO"
+          export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GOH_PROBE_TOKEN" | base64 -w0)"
+          # One ask: exit 0 found, 2 the repo answered without the release, else GitHub's words.
+          ask() { git "$@" ls-remote --exit-code "$url" "refs/tags/$GOH_PROBE_REF" 2>&1 >/dev/null; }
+          denied='repository .* not found|could not read username|authentication failed|terminal prompts disabled'
+          verdict="" said=""
+          for attempt in 1 2 3; do
+            said="$(ask)"; rc=$?
+            [ "$rc" -eq 0 ] && { verdict=available; break; }
+            said2="$(ask -c "http.extraheader=$auth")"; rc2=$?
+            [ "$rc2" -eq 0 ] && { verdict=available; break; }
+            if [ "$rc" -eq 2 ] || [ "$rc2" -eq 2 ]; then verdict=no-release; break; fi
+            if grep -Eqi "$denied" <<<"$said" && grep -Eqi "$denied" <<<"$said2"; then
+              verdict=denied; break
+            fi
+            echo "attempt $attempt: neither ask was answered: $said / $said2"
+            sleep $((attempt * 5))
+          done
+          case "$verdict" in
+            available)
+              echo "goh is reachable: $GOH_PROBE_REPO@$GOH_PROBE_REF; the goh jobs run"
+              echo "available=true" >> "$GITHUB_OUTPUT" ;;
+            denied)
+              why="GitHub will not let this run read $GOH_PROBE_REPO (private, or no access): $said"
+              echo "::notice title=goh gate NOT RUN (skipped, not passed)::$why. Every job and step that needs goh is skipped; the checks that need no goh ran. This repo's local pre-push gate is its record."
+              {
+                echo "### goh gate NOT RUN -- skipped, not passed"
+                echo
+                echo "$why."
+                echo
+                echo "Jobs and steps that need gates_of_heck are skipped (grey). The checks that need no goh ran and are judged as usual. The full gate is this repo's local pre-push gate."
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "available=false" >> "$GITHUB_OUTPUT" ;;
+            no-release)
+              echo "::error title=goh-probe::$GOH_PROBE_REPO is readable but has no release $GOH_PROBE_REF: the pin is wrong"
+              exit 1 ;;
+            *)
+              echo "::error title=goh-probe::GitHub did not answer whether $GOH_PROBE_REPO@$GOH_PROBE_REF is readable: $said / $said2"
+              exit 1 ;;
+          esac

@@ -9,6 +9,8 @@ document for anything before this point.
 
 ## Unreleased
 
+- **A hosted run that cannot read gates_of_heck no longer fails (MON.PUBLICCIGOH).** goh is private and this repo is public, so every push went red at job setup before any check ran. A `goh` job (goh's `goh-probe.yml`, written by goh's `install.sh --goh-probe`) asks GitHub first; when it may not read goh, each job and step that needs goh is skipped with a notice and a summary saying "goh gate NOT RUN -- skipped, not passed", and the checks that need no goh (fmt, clippy, the repo's own structural checks, doc tests, benches, fuzz build) still run and still fail on a defect. When goh is readable every job runs unchanged; the local pre-push gate stays the record.
+
 ## v0.71.0 — multitop: best-effort Windows x86_64 and aarch64 builds (MON.WINDOWS), untested _(2026-12-13)_
 
 ### Added — Windows x86_64 and aarch64 builds, best effort and untested (MON.WINDOWS)

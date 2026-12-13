@@ -26,7 +26,19 @@ env:
   GOH_TAG: v0.151.0
 
 jobs:
+  # Can this run read gates_of_heck? goh is private and this repo is public, so GitHub may say no:
+  # then every job and step that needs goh is SKIPPED with a notice naming why (a skip, never a
+  # pass), and the checks that need no goh still run (goh's templates/goh-probe.yml, written by its
+  # install.sh --goh-probe and held by its structural gate, MON.PUBLICCIGOH).
+  goh:
+    uses: ./.github/workflows/goh-probe.yml
+    with:
+      repository: ztomer/gates_of_heck
+      ref: v0.151.0
+
   gate:
+    needs: goh
+    if: needs.goh.outputs.available == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
