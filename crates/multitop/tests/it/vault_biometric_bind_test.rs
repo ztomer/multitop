@@ -283,3 +283,29 @@ async fn a_vault_note_with_no_panel_open_is_shown_on_screen() {
         "the note outlived the command it answered"
     );
 }
+
+/// Panels open but a filter hiding every one of them is the same screen as no
+/// panel at all: the empty view. A vault note appended to the hidden panels
+/// reached no one there either (MON.VAULTNOTESNOPANEL2), so it is held as the
+/// status note the empty view draws.
+#[tokio::test]
+async fn a_vault_note_with_every_panel_filtered_out_is_shown_on_screen() {
+    let _g = isolate().await;
+    let mut app = App::new(vec![multitop::config::Server {
+        host: "alpha".into(),
+        ..Default::default()
+    }]);
+    app.filter_query = "no-such-host".into();
+    let shown = app.filtered_indices();
+    assert!(shown.is_empty(), "the case is none shown: {shown:?}");
+    let (tx, _rx) = mpsc::channel::<Msg>(16);
+    let mut tasks = Tasks::new(1);
+    press(&mut app, KeyCode::Char(':'), &tx, &mut tasks);
+    type_str(&mut app, "vault biometric", &tx, &mut tasks);
+    press(&mut app, KeyCode::Enter, &tx, &mut tasks);
+    let screen = screen_of(&mut app);
+    assert!(
+        screen.contains("No vault to bind biometric unlock to"),
+        "{screen}"
+    );
+}

@@ -125,14 +125,17 @@ impl App {
     /// Report a vault result to every panel, or, with no panel open to carry it,
     /// hold it as the status note the empty view draws. A note appended to zero
     /// panels reached no one: a user running a vault command from the palette
-    /// saw nothing (MON.VAULTNOTENOPANEL).
+    /// saw nothing (MON.VAULTNOTENOPANEL). A filter hiding every panel draws
+    /// the same empty view, so a note sent only to the hidden panels reached no
+    /// one either: it is held as the status note too (MON.VAULTNOTESNOPANEL2),
+    /// and still goes to the panels, which carry it once the filter clears.
     pub fn note_vault(&mut self, line: String) {
-        if self.panels.is_empty() {
-            self.status_note = Some(line);
-            return;
-        }
+        let none_shown = self.filtered_indices().is_empty();
         for p in &mut self.panels {
             p.note(line.clone());
+        }
+        if none_shown {
+            self.status_note = Some(line);
         }
     }
 
