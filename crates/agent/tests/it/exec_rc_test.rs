@@ -110,3 +110,53 @@ fn an_exec_run_under_the_suite_finds_no_rc_file() {
         "the run booted under a HOME with rc files: {out:?}"
     );
 }
+
+/// The process groups a run's shell and the child it forks are in, as `ps`
+/// reports them: the probe prints its shell's group, then a child's.
+fn groups_of(command: &str) -> Vec<String> {
+    stdout_of(command)
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && l.bytes().all(|b| b.is_ascii_digit()))
+        .map(str::to_string)
+        .collect()
+}
+
+/// The wrapped shell runs its command without job control (MON.SETPGIDFLAKE).
+/// With job control on, `bash -i` and `zsh -i` fork every command into a group
+/// of its own, and the forked child asks the kernel for it with
+/// `setpgid(self, self)`. Under load on macOS that call came back `EPERM`, and
+/// bash printed `bash: child setpgid (14976 to 14976): Operation not permitted`
+/// on the operator's stderr (land run 01797156496827908000). A child left in its
+/// shell's group makes no such call, so nothing can print it. Both shells: bash
+/// is what the bare `HOME` boots; zsh is forced where it is installed.
+#[test]
+fn the_wrapped_shell_keeps_its_commands_in_its_own_process_group() {
+    let probe = "ps -o pgid= -p $$; sh -c 'ps -o pgid= -p $$'";
+    let bash = groups_of(probe);
+    assert_eq!(bash.len(), 2, "the probe did not run: {bash:?}");
+    assert_eq!(
+        bash[0], bash[1],
+        "bash -i moved its command into a process group of its own"
+    );
+
+    let wrapped = wrap(probe, false).expect("no NUL in the probe");
+    let zsh_forced = wrapped.replacen(
+        "command -v zsh >/dev/null 2>&1 && { [ -f ~/.zshrc ] || [ -f ~/.zprofile ] || [ -f ~/.zshenv ]; }",
+        "command -v zsh >/dev/null 2>&1",
+        1,
+    );
+    assert_ne!(
+        zsh_forced, wrapped,
+        "the zsh branch's test moved; follow it"
+    );
+    let zsh = groups_of(&format!(
+        "/bin/sh -c {}",
+        shlex::try_quote(&zsh_forced).expect("no NUL in the script")
+    ));
+    assert_eq!(zsh.len(), 2, "the probe did not run: {zsh:?}");
+    assert_eq!(
+        zsh[0], zsh[1],
+        "zsh -i moved its command into a process group of its own"
+    );
+}

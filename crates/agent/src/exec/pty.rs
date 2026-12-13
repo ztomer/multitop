@@ -379,8 +379,10 @@ const TERMINATE_POLL: std::time::Duration = std::time::Duration::from_millis(20)
 /// The pid this module forked is not the whole tree. It is `/bin/sh`, the
 /// session leader; the `zsh -l -i` or `bash -i` it starts turns job control
 /// on and moves itself into a process group of its own, and every foreground
-/// job the shell then runs gets a group of ITS own, which the terminal's
-/// foreground group follows. A signal to the pid, or to the pid's group,
+/// job the shell then runs got a group of ITS own, which the terminal's
+/// foreground group followed. The wrapper now turns job control off before
+/// the command (`set +m`, MON.SETPGIDFLAKE), but an rc file or the command
+/// itself can still start groups, so the sweep below stays. A signal to the pid, or to the pid's group,
 /// leaves the shell running -- with its parent gone, as an orphan of init.
 ///
 /// So every group in the session is signalled, found by asking each process

@@ -40,8 +40,16 @@ pub fn wrap(command: &str, with_password: bool) -> Option<String> {
     // warnings; `exit` writes `exit` when fd 2 is a tty). `exec 2>&3 3>&-`
     // restores the stderr pty only across `eval`, so child commands still see
     // `isatty(2) == 1`.
+    // `set +m` turns job control off once the rc files have run (they may turn
+    // it on). With it on, `bash -i` and `zsh -i` fork every command into a
+    // process group of its own, and the child asks for that group itself with
+    // `setpgid(self, self)`; under load on macOS the call came back EPERM and
+    // bash printed `bash: child setpgid (N to N): Operation not permitted` on
+    // the command's stderr (MON.SETPGIDFLAKE). Nothing here needs job control:
+    // the command stays in the shell's group, which holds the terminal, and
+    // teardown signals every group in the session (`pty::terminate`).
     let bracket = format!(
-        "export PAGER=cat COMPOSE_PROGRESS=tty BUILDKIT_PROGRESS=tty; echo {STARTED_SENTINEL}; exec 2>&3 3>&-; eval {inner}; __mt_rc=$?; exec 2>/dev/null; echo {DONE_SENTINEL}; exit $__mt_rc"
+        "set +m; export PAGER=cat COMPOSE_PROGRESS=tty BUILDKIT_PROGRESS=tty; echo {STARTED_SENTINEL}; exec 2>&3 3>&-; eval {inner}; __mt_rc=$?; exec 2>/dev/null; echo {DONE_SENTINEL}; exit $__mt_rc"
     );
     let body = format!(
         "exec 3>&2 2>/dev/null; \
