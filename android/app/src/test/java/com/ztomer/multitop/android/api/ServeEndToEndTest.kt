@@ -90,12 +90,8 @@ class ServeEndToEndTest {
 
     @Test
     fun `the paired client reads health and hosts over pinned TLS`() {
-        var last: Overview? = null
         waitFor("a reading of this machine to arrive") {
-            val fetched = ServerApi(pairing(), allowed = { true }).overview()
-            val read = fetched as? Fetch.Read ?: fail("expected a read, got $fetched; server log:\n${log.readText()}")
-            val o = read.overview
-            last = o
+            val o = read()
             // On EVERY read, before the reading arrives and after: the count is
             // the server's own and adds up, and an unread host has no score.
             assertEquals(1, o.health.total)
@@ -104,13 +100,22 @@ class ServeEndToEndTest {
             if (!row.hasReading) assertNull(row.health, "a host not read yet has no health")
             row.hasReading
         }
-        val o = last ?: fail("no read was made")
+        // One overview is two requests, health then hosts, so the read that saw the
+        // reading may have counted health just before it landed. A reading is never
+        // withdrawn, so every read from here on has it in both.
+        val o = read()
         val row = o.hosts.single()
         assertEquals(HOST, row.host)
         assertEquals(NAME, row.label)
         assertTrue(row.reachable)
         assertTrue(row.health in 0..MAX_HEALTH, "health ${row.health}")
         assertEquals(0, o.health.unread)
+    }
+
+    private fun read(): Overview {
+        val fetched = ServerApi(pairing(), allowed = { true }).overview()
+        val read = fetched as? Fetch.Read ?: fail("expected a read, got $fetched; server log:\n${log.readText()}")
+        return read.overview
     }
 
     @Test
