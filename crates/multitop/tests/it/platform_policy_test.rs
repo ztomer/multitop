@@ -4,15 +4,16 @@
 use multitop::platform::{support, Refusal, Support};
 
 #[test]
-fn windows_on_any_arch_but_x86_64_is_refused() {
-    for arch in ["aarch64", "arm64ec", "riscv64", "x86"] {
+fn windows_on_any_64_bit_arch_but_x86_64_and_aarch64_is_refused() {
+    for arch in ["arm64ec", "riscv64", "x86"] {
         assert_eq!(
             support("windows", arch, 64),
-            Support::Unsupported(Refusal::WindowsNotX86_64),
+            Support::Unsupported(Refusal::WindowsArch),
             "{arch}"
         );
     }
     assert_eq!(support("windows", "x86_64", 64), Support::BestEffort);
+    assert_eq!(support("windows", "aarch64", 64), Support::BestEffort);
 }
 
 #[test]

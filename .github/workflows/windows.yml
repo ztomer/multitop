@@ -1,7 +1,8 @@
 name: Windows (best effort)
 
-# Windows x86_64 is a BEST-EFFORT target (owner ruling 1027, 2026-12-13, MON.WINDOWS): this job
-# builds it and runs `--version` and `--help`, nothing more. Nobody runs the Windows build
+# Windows x86_64 and aarch64 are BEST-EFFORT targets (owner rulings 1027, 1041 and 1044,
+# 2026-12-13, MON.WINDOWS): each arch builds on a runner of its own arch (windows-11-arm is free
+# for public repos) and runs `--version` and `--help`, nothing more. Nobody runs the Windows build
 # against a real host before a release, and README and the release notes say so.
 #
 # It depends on nothing private: no gates_of_heck checkout (goh is private, and this repo is
@@ -27,8 +28,16 @@ env:
 
 jobs:
   windows:
-    name: build multitop.exe (x86_64, untested)
-    runs-on: windows-2025
+    name: build multitop.exe (${{ matrix.arch }}, untested)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: windows-2025
+          - arch: aarch64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
     permissions:
       # `gh release upload` on a published release; nothing else writes.
       contents: write
@@ -44,7 +53,7 @@ jobs:
       # releases, its `stable` is a branch (ci.yml says why).
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable branch, 2026-10-16
         with:
-          targets: x86_64-pc-windows-msvc, x86_64-unknown-linux-musl, aarch64-unknown-linux-musl
+          targets: ${{ matrix.arch }}-pc-windows-msvc, x86_64-unknown-linux-musl, aarch64-unknown-linux-musl
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
@@ -58,18 +67,18 @@ jobs:
         env:
           MULTITOP_AGENT_X86_64: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/release/multitop-agent
           MULTITOP_AGENT_AARCH64: ${{ github.workspace }}/target/aarch64-unknown-linux-musl/release/multitop-agent
-        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p multitop
+        run: cargo build --release --locked --target "${{ matrix.arch }}-pc-windows-msvc" -p multitop
 
       - name: Smoke (--version, --help)
         run: |
-          exe=target/x86_64-pc-windows-msvc/release/multitop.exe
+          exe="target/${{ matrix.arch }}-pc-windows-msvc/release/multitop.exe"
           "$exe" --version
           "$exe" --help > /dev/null
-          cp "$exe" multitop-windows-x86_64.exe
+          cp "$exe" "multitop-windows-${{ matrix.arch }}.exe"
 
       - name: Attach to the release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" multitop-windows-x86_64.exe --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" "multitop-windows-${{ matrix.arch }}.exe" --clobber --repo "$GITHUB_REPOSITORY"

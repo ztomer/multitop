@@ -16,7 +16,8 @@ import sys
 from pathlib import Path
 
 WINDOWS_NOTE = (
-    "**Windows:** `multitop-windows-x86_64.exe` is attached by CI once its build finishes. "
+    "**Windows:** `multitop-windows-x86_64.exe` and `multitop-windows-aarch64.exe` are attached "
+    "by CI once their builds finish. "
     "Windows builds are best effort and untested: they build and answer `--version`, and "
     "nobody runs them against a host before a release. They monitor remote Linux hosts over "
     "SSH only; the local machine is not sampled on Windows."

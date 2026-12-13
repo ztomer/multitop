@@ -1,8 +1,9 @@
 """An unsupported target is a hard BUILD failure of multitop, and every supported one builds.
 
 House rule 3 (macOS Apple silicon, Linux x86_64/aarch64, 64-bit only), amended for multitop by
-owner ruling 1027 (2026-12-13, MON.WINDOWS): Windows x86_64 is a best-effort target. Windows on
-ARM and every 32-bit target stay a compile error, never a binary nobody has built or run.
+owner rulings 1027, 1041 and 1044 (2026-12-13, MON.WINDOWS): Windows x86_64 and aarch64 are
+best-effort targets. 32-bit Windows, any other Windows arch (arm64ec) and every 32-bit target
+stay a compile error, never a binary nobody has built or run.
 
 The policy lives in one file, crates/multitop/src/platform.rs, whose const assertions are the
 gate. This test compiles THAT file alone for each target (`rustc --emit=metadata`, a fraction of
@@ -28,7 +29,7 @@ LIB = ROOT / "crates" / "multitop" / "src" / "lib.rs"
 # (target, the reason the build must print). Each is a combination the policy names.
 REJECTED = (
     ("x86_64-apple-darwin", "Intel Macs are not supported"),
-    ("aarch64-pc-windows-msvc", "Windows on ARM is not supported"),
+    ("arm64ec-pc-windows-msvc", "Windows x86_64 and aarch64 only"),
     ("i686-pc-windows-msvc", "64-bit only"),
     ("i686-unknown-linux-gnu", "64-bit only"),
     # Not x86: a width check regressed to `arch == "x86"` would pass both i686 cases.
@@ -39,6 +40,7 @@ ACCEPTED = (
     "x86_64-unknown-linux-gnu",
     "aarch64-unknown-linux-musl",
     "x86_64-pc-windows-msvc",
+    "aarch64-pc-windows-msvc",
 )
 
 

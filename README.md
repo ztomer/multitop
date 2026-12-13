@@ -7,8 +7,8 @@ for each one, side by side in a single terminal. Written in Rust
 Self-deploys a tiny static agent binary to each host on first connect —
 zero setup on the remote side. Also monitors the local machine, runs
 upgrade commands across servers with power-loss detection, and includes
-a Docker container view. Works on macOS (Apple Silicon) and Linux; a
-Windows x86_64 build exists as best effort (see below).
+a Docker container view. Works on macOS (Apple Silicon) and Linux; Windows
+x86_64 and aarch64 builds exist as best effort (see below).
 
 <img width="1902" height="1232" alt="image" src="https://github.com/user-attachments/assets/d145f190-03b3-49e3-8fa7-1501e1aa73a7" />
 
@@ -24,14 +24,15 @@ brew install multitop
 
 ### Windows (best effort, untested)
 
-Each GitHub release carries `multitop-windows-x86_64.exe`, built by CI on a
-Windows runner. **Windows builds are best effort and untested**: CI builds
+Each GitHub release carries `multitop-windows-x86_64.exe` and
+`multitop-windows-aarch64.exe` (Windows on ARM), each built by CI on a Windows
+runner of its own architecture. **Windows builds are best effort and untested**: CI builds
 them and checks that they answer `--version`, and nobody runs them against a
 host before a release. A Windows build monitors remote Linux hosts over the
 `ssh` that ships with Windows (OpenSSH); it does not sample the Windows
 machine itself, shares no SSH connections (Windows OpenSSH has no
-`ControlMaster`), and has no signal-driven diagnostic dump. Windows on ARM
-and 32-bit Windows are not supported and do not build.
+`ControlMaster`), and has no signal-driven diagnostic dump. 32-bit Windows
+is not supported and does not build.
 
 ### From source
 
@@ -331,7 +332,7 @@ sessions.
 
 ## Requirements
 
-- **Local**: macOS on Apple Silicon, or Linux (64-bit); Windows x86_64 as
+- **Local**: macOS on Apple Silicon, or Linux (64-bit); Windows x86_64 and aarch64 as
   best effort and untested (see Installation). The latest stable Rust
   (`rust-toolchain.toml` selects it through rustup; no older version is
   built or claimed), `ssh`, and a cross-compilation backend for the agent
