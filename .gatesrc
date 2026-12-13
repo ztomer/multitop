@@ -193,4 +193,4 @@ GOH_WORKFLOW_PINS_MIN_REFS=29
 # a light terminal -- never a screen grab. The key bar sits on the frame's last row, inside the
 # default content box's bottom tenth, so GOH_CAPTURE_CONTENT stays unset.
 GOH_CAPTURE='tools/capture_ui.sh'
-GOH_LIVE_REGION_MIN_FILES=256           # GOH.LIVEREDRAWGATE canary 2026-12-03 (EST.LIVEREGIONFLOORS)
+GOH_LIVE_REGION_MIN_FILES=250           # read 250 after MON.PUSHRETIRE removed src/push (2026-12-13); was 256 (EST.LIVEREGIONFLOORS)
