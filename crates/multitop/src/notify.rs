@@ -1,6 +1,6 @@
 //! Alert and upgrade notification dispatch (Phase 4 — Notify).
 //!
-//! Dispatches notifications to webhooks (e.g. ntfy.sh, Slack/Discord webhooks)
+//! Dispatches notifications to webhooks (e.g. Slack/Discord webhooks)
 //! and local desktop notifications (macOS Notification Center / Linux notify-send)
 //! without introducing heavy HTTP client dependencies or blocking the TUI event loop.
 

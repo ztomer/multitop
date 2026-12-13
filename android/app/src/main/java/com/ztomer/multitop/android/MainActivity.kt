@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -13,8 +12,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -33,10 +30,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ztomer.multitop.android.api.LocalNetwork
 import com.ztomer.multitop.android.api.ServerApi
 import com.ztomer.multitop.android.pairing.Pairing
-import com.ztomer.multitop.android.push.Push
-import com.ztomer.multitop.android.push.PushController
-import com.ztomer.multitop.android.push.PushPanel
 import com.ztomer.multitop.android.scan.CameraScanner
+import com.ztomer.multitop.android.store.AesGcmSealer
+import com.ztomer.multitop.android.store.KeystoreKey
+import com.ztomer.multitop.android.store.PairingStore
 import com.ztomer.multitop.android.ui.CameraAccess
 import com.ztomer.multitop.android.ui.HostsController
 import com.ztomer.multitop.android.ui.HostsPanel
@@ -47,6 +44,7 @@ import com.ztomer.multitop.android.ui.PairingActions
 import com.ztomer.multitop.android.ui.PairingController
 import com.ztomer.multitop.android.ui.PairingScreen
 import com.ztomer.multitop.android.ui.ScanSlot
+import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -67,7 +65,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val store = Push.store(this)
+        val store = PairingStore(File(noBackupFilesDir, STORE_FILE), AesGcmSealer(KeystoreKey::get))
         val controller = PairingController(store)
         val hasCamera = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
         setContent {
@@ -97,38 +95,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * The paired server's hosts, read when the pairing is shown and on demand;
-     * and A3's alert route, registered with the server each time it is shown.
-     */
+    /** The paired server's hosts, read when the pairing is shown and on demand. */
     @Composable
     private fun Hosts(pairing: Pairing) {
         val lan = { LocalNetwork.allowed(this@MainActivity) }
         val hosts = remember(pairing) { HostsController(ServerApi(pairing, lan)::overview, network::execute) }
-        val push =
-            remember(pairing) {
-                PushController(
-                    { Push.choice(this@MainActivity) },
-                    ServerApi(pairing, lan)::pushStatus,
-                    { Push.test(this@MainActivity, pairing) },
-                    network::execute,
-                )
-            }
-        val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-        val askNotifications = {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
-                notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
         // Android 17 drops LAN connections until ACCESS_LOCAL_NETWORK is granted (MON.LOCALNET);
         // the flow decides (and is tested), this performs its steps.
         val flow = rememberSaveable(saver = Saver({ it.saved() }, LocalNetworkFlow::restored)) { LocalNetworkFlow() }
         lateinit var perform: (LocalNetworkStep?) -> Unit
         val localNetwork =
             rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-                flow.answered(granted, shouldShowRequestPermissionRationale(LocalNetwork.PERMISSION)).forEach(perform)
+                perform(flow.answered(granted, shouldShowRequestPermissionRationale(LocalNetwork.PERMISSION)))
             }
         perform = { step ->
             when (step) {
@@ -141,19 +119,8 @@ class MainActivity : ComponentActivity() {
                     openAppSettings()
                 }
 
-                LocalNetworkStep.START_AND_READ -> {
-                    Push.start(this@MainActivity)
-                    hosts.refresh()
-                    push.refresh()
-                }
-
                 LocalNetworkStep.READ -> {
                     hosts.refresh()
-                    push.refresh()
-                }
-
-                LocalNetworkStep.ASK_NOTIFICATIONS -> {
-                    askNotifications()
                 }
 
                 null -> {}
@@ -162,18 +129,13 @@ class MainActivity : ComponentActivity() {
         val blocked = { hosts.state is HostsState.NoLocalNetwork }
         LaunchedEffect(hosts) {
             hosts.refresh()
-            Push.start(this@MainActivity)
-            push.refresh()
             perform(flow.atStart(lan()))
         }
         LifecycleResumeEffect(hosts) {
             perform(flow.resumed(lan(), blocked()))
             onPauseOrDispose { }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(SECTION_GAP.dp)) {
-            HostsPanel(hosts.state, allowInSettings = flow.settingsOnly) { perform(flow.tapped(lan(), blocked())) }
-            PushPanel(push)
-        }
+        HostsPanel(hosts.state, allowInSettings = flow.settingsOnly) { perform(flow.tapped(lan(), blocked())) }
     }
 
     /** The app's own settings page, where a finally denied permission is still allowed. */
@@ -189,6 +151,7 @@ class MainActivity : ComponentActivity() {
         }
 
     private companion object {
-        const val SECTION_GAP = 24
+        /** The sealed pairing, in `noBackupFilesDir`; the name every installed build has used. */
+        const val STORE_FILE = "pairing.sealed"
     }
 }

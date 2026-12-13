@@ -184,38 +184,6 @@ fn serve_refuses_a_token_it_cannot_keep() {
     assert_eq!(code, ExitCode::FAILURE);
 }
 
-#[test]
-fn serve_refuses_a_broken_push_distributor() {
-    let dir = tempfile::tempdir().expect("a temp dir");
-    let config = dir.path().join("config.toml");
-    let distributor = crate::push::distributor::default_path(&config);
-    std::fs::write(&distributor, b"this is [not toml").expect("a file");
-    std::fs::set_permissions(
-        &distributor,
-        std::os::unix::fs::PermissionsExt::from_mode(0o600),
-    )
-    .expect("owner-only");
-    let code = serve_headless(
-        "127.0.0.1:0",
-        Some(dir.path().join("serve.token")),
-        &config,
-        vec![server()],
-        None,
-    );
-    assert_eq!(code, ExitCode::FAILURE);
-    assert!(
-        push_hub(&dir.path().join("serve.token"), &config).is_err(),
-        "the hub is what refused"
-    );
-}
-
-#[test]
-fn the_push_hub_starts_with_nothing_installed() {
-    let dir = tempfile::tempdir().expect("a temp dir");
-    let config = dir.path().join("config.toml");
-    assert!(push_hub(&dir.path().join("serve.token"), &config).is_ok());
-}
-
 // ---------------------------------------------------------------- --ops-frame
 
 #[test]

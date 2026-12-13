@@ -12,14 +12,8 @@ enum class LocalNetworkStep {
     /** The system will show no dialog any more: open the app's settings page. */
     OPEN_SETTINGS,
 
-    /** Read the hosts and the alert route again. */
+    /** Read the hosts again. */
     READ,
-
-    /** Just allowed: register for alerts again (a registration sent before was not attempted), then read. */
-    START_AND_READ,
-
-    /** Ask for notifications (after the first local network answer: one dialog at a time). */
-    ASK_NOTIFICATIONS,
 }
 
 /**
@@ -43,9 +37,8 @@ class LocalNetworkFlow(
 
     fun atStart(allowed: Boolean): LocalNetworkStep? =
         when {
-            allowed -> LocalNetworkStep.ASK_NOTIFICATIONS
-            !asked -> LocalNetworkStep.ASK
-            else -> null
+            allowed || asked -> null
+            else -> LocalNetworkStep.ASK
         }
 
     /** The request is about to be launched; [rationale] is what the system says before it. */
@@ -57,15 +50,13 @@ class LocalNetworkFlow(
     fun answered(
         granted: Boolean,
         rationale: Boolean,
-    ): List<LocalNetworkStep> {
-        val steps = mutableListOf(if (granted) LocalNetworkStep.START_AND_READ else LocalNetworkStep.READ)
+    ): LocalNetworkStep {
         if (!granted) {
             settingsOnly = !rationale && (rationaleBefore || denied)
             denied = true
         }
-        if (!asked) steps += LocalNetworkStep.ASK_NOTIFICATIONS
         asked = true
-        return steps
+        return LocalNetworkStep.READ
     }
 
     /** The panel's button: [blocked] when the last read was refused for want of the permission. */
@@ -74,7 +65,7 @@ class LocalNetworkFlow(
         blocked: Boolean,
     ): LocalNetworkStep =
         when {
-            allowed -> if (blocked) LocalNetworkStep.START_AND_READ else LocalNetworkStep.READ
+            allowed -> LocalNetworkStep.READ
             settingsOnly -> LocalNetworkStep.OPEN_SETTINGS
             else -> LocalNetworkStep.ASK
         }
@@ -83,7 +74,7 @@ class LocalNetworkFlow(
     fun resumed(
         allowed: Boolean,
         blocked: Boolean,
-    ): LocalNetworkStep? = if (allowed && blocked) LocalNetworkStep.START_AND_READ else null
+    ): LocalNetworkStep? = if (allowed && blocked) LocalNetworkStep.READ else null
 
     fun saved(): List<Boolean> = listOf(asked, denied, settingsOnly)
 

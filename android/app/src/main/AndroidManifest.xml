@@ -11,8 +11,6 @@
     <!-- Android 17 (API 37) drops an app's LAN connections without it (MON.LOCALNET):
          the paired server is a LAN address. Asked for at runtime before the first read. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <!-- A3: a pushed alert is drawn as a notification (asked for at runtime, API 33+). -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!--
       allowBackup is off and the extraction rules exclude everything: the
@@ -39,28 +37,5 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- A3 push, UnifiedPush first (owner ruling OW.26): the connector binds
-             this service with the distributor's endpoint and each message. -->
-        <service
-            android:name=".push.UpService"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
-            </intent-filter>
-        </service>
-        <!-- FCM registers by Firebase installation ID (Firebase Messaging 25.1+):
-             without this flag register() fails ("API disabled") and only the
-             deprecated token path and onNewToken run (docs/DECISIONS.md, D1). -->
-        <meta-data
-            android:name="firebase_messaging_installation_id_enabled"
-            android:value="true" />
-        <!-- The FCM fallback; inert unless the build carried a Firebase config. -->
-        <service
-            android:name=".push.FcmService"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.google.firebase.MESSAGING_EVENT" />
-            </intent-filter>
-        </service>
     </application>
 </manifest>

@@ -1,6 +1,5 @@
 package com.ztomer.multitop.android
 
-import com.ztomer.multitop.android.push.FcmService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -14,18 +13,18 @@ import java.util.jar.JarFile
  * No deprecated API in the app (engineering rule 17), the half the compiler
  * cannot hold. `allWarningsAsErrors` already fails a CALL to a deprecated API
  * and an override of one, unless the override is itself marked `@Deprecated`:
- * that annotation silences the warning, and it is how Firebase 26's deprecated
- * `onNewToken` sat in FcmService with the build green (M.FCMDEPR). So this
+ * that annotation silences the warning, and it is how a library's deprecated
+ * `onNewToken` once sat in an app service with the build green. So this
  * scans every class the app compiles and fails on (1) any declaration marked
  * deprecated and (2) any method that overrides a deprecated one.
  */
 class NoDeprecatedApiTest {
-    private val loader = FcmService::class.java.classLoader!!
+    private val loader = MainActivity::class.java.classLoader!!
 
     /** Every class in the app's own compiled main classes, by name. */
     private fun appClasses(): List<Class<*>> {
         // Located through the class loader: JDK 27 deprecates ProtectionDomain.getCodeSource.
-        val anchor = FcmService::class.java.name.replace('.', '/') + ".class"
+        val anchor = MainActivity::class.java.name.replace('.', '/') + ".class"
         val url = loader.getResource(anchor) ?: error("no $anchor on the test classpath")
         val names =
             when (url.protocol) {
@@ -89,7 +88,7 @@ class NoDeprecatedApiTest {
     fun `the scan sees the app, and sees a deprecated override`() {
         // Calibration: an instrument that loaded nothing would pass anything.
         val classes = appClasses()
-        assertTrue(FcmService::class.java in classes, "the scan did not find FcmService in ${classes.size} classes")
+        assertTrue(MainActivity::class.java in classes, "the scan did not find MainActivity in ${classes.size} classes")
         assertTrue(classes.size > 20, "the scan found only ${classes.size} app classes")
         val seeded = Seeded::class.java.name
         assertEquals(
@@ -104,11 +103,17 @@ class NoDeprecatedApiTest {
     }
 }
 
+/** A library API its maintainer deprecated, standing in for one the app extends. */
+private open class Library {
+    @Deprecated("the library's own deprecation", ReplaceWith("onRegistered(token)"))
+    open fun onNewToken(token: String) = Unit
+}
+
 /**
- * The shape the scan must refuse -- exactly what FcmService carried before
- * M.FCMDEPR. A test class, so the app scan never sees it.
+ * The shape the scan must refuse -- a deprecated override hushed by its own
+ * `@Deprecated`. A test class, so the app scan never sees it.
  */
-private class Seeded : com.google.firebase.messaging.FirebaseMessagingService() {
+private class Seeded : Library() {
     @Deprecated("the seeded fault", ReplaceWith("onRegistered(token)"))
     override fun onNewToken(token: String) = Unit
 }

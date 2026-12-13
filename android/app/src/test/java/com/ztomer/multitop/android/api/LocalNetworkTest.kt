@@ -42,7 +42,5 @@ class LocalNetworkTest {
         val pairing = Pairing("192.0.2.1", 8091, "0".repeat(64), Fixtures.certificate("server"))
         val api = ServerApi(pairing, allowed = { false })
         assertEquals(Fetch.NoLocalNetwork, api.overview())
-        assertEquals(Sent.NoLocalNetwork, api.pushStatus())
-        assertEquals(Sent.NoLocalNetwork, api.post("/api/push/test", "{}"))
     }
 }

@@ -300,7 +300,7 @@ mod tests {
 host = "prod-01"
 
 [[alerts]]
-webhook = "https://ntfy.sh/my-topic"
+webhook = "https://hooks.example.com/my-topic"
 desktop = true
 
 [[alerts]]
@@ -313,7 +313,7 @@ webhook = "https://hooks.slack.com/services/xyz"
         assert_eq!(cfg.alerts.len(), 2);
         assert_eq!(
             cfg.alerts[0].webhook.as_deref(),
-            Some("https://ntfy.sh/my-topic")
+            Some("https://hooks.example.com/my-topic")
         );
         assert!(cfg.alerts[0].desktop);
         assert_eq!(

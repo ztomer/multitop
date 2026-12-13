@@ -7,25 +7,14 @@ clause; an id marked `(queue: X)` is also an item in the umbrella queue
 (`~/Projects/.loop/queue.json`). The estate plan the Ops view follows is the
 servers repo's ROADMAP (O92); this file is the plan for the phone and the agent.
 
-State on 2026-11-08: v0.69.2 is the latest tag. The phone push (A3) is
-built end to end - `--serve` alerts over UnifiedPush first and FCM after it, and
-a private distributor (the fleet's own ntfy, servers DECISIONS #17) is named in
-`push-distributor.toml` - and what is left is its live delivery.
+State on 2026-12-13: the phone push (A3) is retired whole (owner rulings 1009
+and 1010, MON.PUSHRETIRE): the phone is a read-only glance surface that reads
+when opened, and alerts stay on the Mac's desktop notifications.
 
-## Phase 2 - the phone push reaches the phone (waits on the fleet and the owner)
+## Phase 2 - the app on the phone (waits on the owner)
 
-Why second: the code is done and tested; what remains is infrastructure and
-credentials outside this repo, so it cannot be hurried from here.
+Why second: what remains needs the phone in hand, so it cannot be hurried from here.
 
-* **D.MON1** (queue: D.MON1). A3 live delivery. Measured 2026-11-08: a test
-  alert decrypts with an independent RFC 8291 implementation; the publish to
-  `ntfy.sh` was refused with 507 (it refuses a sender and a phone behind the
-  same home IP), which is why the route moved to the fleet's own ntfy (the
-  servers repo's self-hosted ntfy, now up). The owner ruled FCM out for now
-  ("NTFY only for now"), so the FCM route stays built and inert, without its
-  Firebase credentials.
-  Done when: one live alert reaches the Pixel over UnifiedPush through the
-  self-hosted ntfy, that path is held by a test, and the release is installed.
 * **M.DEVICE.** The pairing screen's live camera path and its Keystore key have
   only ever been exercised by building, never by a test or on a phone (CameraX
   into ZXing, the Keystore-sealed pairing file); no automated test can hold
@@ -73,10 +62,12 @@ Why last: each is gated by an event, not a date; doing it early is guesswork.
 
 Each is dated and sourced; the later ruling wins where two disagree.
 
-* **2026-11-08, OW.26, "both, ntfy first".** Alerts go UnifiedPush first, FCM
-  after it (also when UnifiedPush fails), none when nothing is registered
-  (`crates/multitop/src/push/`). Owner, same day: "Self-host ntfy" (SRV.NTFY,
-  done: the fleet's ntfy on .33); a private distributor's token and CA apply to that origin only.
+* **2026-12-13, rulings 1009 and 1010, "remove the [push] feature completely.
+  it's useless" / "Remove them all".** The phone push (A3, its distributor and
+  Google fallback, the `--serve` alert watcher and its routes, the Android push
+  package) is gone; it supersedes OW.26 (2026-11-08). Desktop notifications on
+  the Mac stay. `tools/check_no_phone_push.py` keeps any mention of it out of
+  every file but `CHANGELOG.md`.
 * **2026-10-18, D4.** The Android companion is native Kotlin in this repo at
   `android/`, with pinned self-signed TLS from pairing, its own gates and a
   `check_gate_parity.py` entry. A read-only glance surface, not a terminal.

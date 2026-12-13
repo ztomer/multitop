@@ -114,6 +114,8 @@ jobs:
            python3 tools/check_codesign.py
            python3 tools/check_unsafe_scope.py --self-test
            python3 tools/check_unsafe_scope.py
+           python3 tools/check_no_phone_push.py --self-test
+           python3 tools/check_no_phone_push.py
 
       # Python lint + format over every tracked .py (goh py_staged.sh --all: the
       # declared rule set in pyproject.toml held to per-file ceilings in

@@ -68,6 +68,7 @@ tools/check_doc_paths.py: run by tools/checkers.sh, which globs tools/check_*.py
 tools/check_gate_parity.py: run by tools/checkers.sh, which globs tools/check_*.py (check_gate_parity.py holds the glob to the CI list)
 tools/check_key_hints.py: run by tools/checkers.sh, which globs tools/check_*.py (check_gate_parity.py holds the glob to the CI list)
 tools/check_keychain_isolation.py: run by tools/checkers.sh, which globs tools/check_*.py (check_gate_parity.py holds the glob to the CI list)
+tools/check_no_phone_push.py: run by tools/checkers.sh, which globs tools/check_*.py (check_gate_parity.py holds the glob to the CI list)
 tools/check_magic_numbers.py: run by tools/checkers.sh, which globs tools/check_*.py (check_gate_parity.py holds the glob to the CI list)
 tools/check_msrv_claim.py: run by tools/checkers.sh, which globs tools/check_*.py (check_gate_parity.py holds the glob to the CI list)
 tools/check_no_hard_coded_colour.py: run by tools/checkers.sh, which globs tools/check_*.py (check_gate_parity.py holds the glob to the CI list)

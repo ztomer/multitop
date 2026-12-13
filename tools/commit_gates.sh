@@ -231,6 +231,17 @@ if ! in_index python3 tools/check_unsafe_scope.py >"$log" 2>&1; then
 fi
 ok "unsafe scope"
 
+info "checking the retired phone push stays retired"
+if ! python3 tools/check_no_phone_push.py --self-test >"$log" 2>&1; then
+    cat "$log" >&2
+    die "the phone-push checker's own self-test failed"
+fi
+if ! in_index python3 tools/check_no_phone_push.py >"$log" 2>&1; then
+    cat "$log" >&2
+    die "a mention of the retired phone push outside CHANGELOG.md -- see tools/check_no_phone_push.py"
+fi
+ok "no phone push"
+
 info "checking formatting"
 if ! cargo fmt --all -- --check >"$log" 2>&1; then
     cat "$log" >&2

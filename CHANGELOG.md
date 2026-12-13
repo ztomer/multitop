@@ -9,6 +9,23 @@ document for anything before this point.
 
 ## Unreleased
 
+### Removed — phone push: UnifiedPush over ntfy, the FCM fallback, the alert watcher (MON.PUSHRETIRE)
+
+Owner rulings 1009 ("remove the ntfy feature completely. it's useless") and 1010 ("Remove them
+all"). multitop no longer pushes alerts to the phone. Gone from the crate: `src/push/` (the
+distributor, FCM, Web Push sealing, the HTTP sender, the routes and the `--serve` alert watcher,
+with their tests and key fixtures), the `/api/push`, `/api/push/register` and `/api/push/test`
+routes, the loading of `push-distributor.toml` and `push-registrations.json`, and the direct
+dependencies only they used (`ring`, `hyper`, `hyper-util`, `webpki-roots`; `try-lock`, `want`
+and `webpki-roots` leave `Cargo.lock`). Gone from the Android app: the `push` package (Push,
+PushPlan, PushCopy, PushJson, PushController, PushPanel, AlertNotifier, UpService, FcmService) and
+its tests, the push panel under the hosts, the UnifiedPush connector and Firebase Messaging, the
+`google-services.json` reader, the two services, the Firebase manifest flag, the
+`POST_NOTIFICATIONS` permission and its runtime ask, the disabled
+`MissingFirebaseInstanceTokenRefresh` lint check (docs/DECISIONS.md D1), and `ServerApi.post`.
+Desktop notifications on the Mac and the webhook alerts are unchanged. `tools/check_no_phone_push.py`
+(commit gate, pre-push and CI) fails on any mention outside this file: 431 at the parent commit.
+
 ## v0.70.0 — no wrong-password delay; the vault at RFC 9106 Argon2id _(2026-12-12)_
 
 ### Changed — the vault's Argon2id is RFC 9106's second option, and older vaults are re-wrapped at it (MON.VAULTKDFSTD)
