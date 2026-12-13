@@ -77,10 +77,12 @@ jobs:
           ask() { git "$@" ls-remote --exit-code "$url" "refs/tags/$GOH_PROBE_REF" 2>&1 >/dev/null; }
           denied='repository .* not found|could not read username|authentication failed|terminal prompts disabled'
           verdict="" said=""
+          # GitHub runs this under `bash -e`: a refused ask is read here, never left to end the step
+          # (multitop run 49137014671 failed exit 128 at the first one).
           for attempt in 1 2 3; do
-            said="$(ask)"; rc=$?
+            rc=0; said="$(ask)" || rc=$?
             [ "$rc" -eq 0 ] && { verdict=available; break; }
-            said2="$(ask -c "http.extraheader=$auth")"; rc2=$?
+            rc2=0; said2="$(ask -c "http.extraheader=$auth")" || rc2=$?
             [ "$rc2" -eq 0 ] && { verdict=available; break; }
             if [ "$rc" -eq 2 ] || [ "$rc2" -eq 2 ]; then verdict=no-release; break; fi
             if grep -Eqi "$denied" <<<"$said" && grep -Eqi "$denied" <<<"$said2"; then
