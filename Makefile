@@ -18,8 +18,13 @@ test: ## Run all tests (excluding ignored)
 # other one passes (`make -k test-all` runs both and still fails).
 test-all: test-live test-ignored ## Run all tests including ignored and the live SSH suites (~4 min of real hosts)
 
+# The ignored half runs one test at a time: the live ones share the host's upgrade lock, so two at
+# once contend for the thing under test (upgrade_lock_remote_e2e.rs). Doc tests stay out of it: an
+# `ignore` doc block is one that does not compile, and --ignored would compile it (MON.IGNOREDTESTSRED).
 test-ignored: ## Run the Rust tests including #[ignore] (needs MULTITOP_TEST_SSH_HOST)
-	cargo test --workspace -- --include-ignored
+	@test -n "$$MULTITOP_TEST_SSH_HOST" || { echo "make test-ignored: set MULTITOP_TEST_SSH_HOST to an ssh host to run the live tests against (an ~/.ssh/config alias works; loopback is refused)" >&2; exit 2; }
+	cargo test --workspace
+	cargo test --workspace --lib --bins --tests -- --ignored --test-threads=1
 
 # The exec suite needs the cross-built agents where tests/test_exec_live.py's
 # agent_for() reads them, so build.sh runs first; opted in, a missing agent or an

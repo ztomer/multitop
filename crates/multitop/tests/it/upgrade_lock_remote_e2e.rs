@@ -16,12 +16,16 @@
 //! always false; and its one hard assertion, "at least one upgrade should
 //! produce a result", holds whether or not locking works at all.
 //!
-//! Its `upgrade_cmd`s are read-only stand-ins (`/bin/ls -1 /tmp`) so a real
-//! machine is never touched, and `/bin/ls -1` specifically: the channel hands
-//! the command a real terminal, so a bare `ls` resolves the operator's alias
-//! and prints coloured, icon-decorated, multi-column output -- and an assertion
-//! on the literal `total` never matches, because there is an escape sequence
-//! between every letter. `tests/test_exec_live.py` documents the trap in full.
+//! Its `upgrade_cmd`s are stand-ins that write nothing on the host: each prints
+//! a token the shell has to compute (`/bin/echo lock-run1-$((6*7))` prints
+//! `lock-run1-42`), so the output proves the command ran -- the literal command
+//! text, echoed or quoted anywhere, never contains the answer. They used to be
+//! `/bin/ls -1 /tmp` with the oracle "names `pty_dump` or `agent_script`",
+//! files an older agent left in the host's /tmp: on a host whose /tmp holds
+//! neither, the oracle failed a product that worked (MON.IGNOREDTESTSRED).
+//! `/bin/echo`, not `echo`, for the reason `/bin/ls -1` was: the channel hands
+//! the command a real terminal, and a bare name resolves the operator's alias
+//! (`tests/test_exec_live.py` documents the trap in full).
 //!
 //! `#[ignore]`d like every live suite, for the same reason and with the same
 //! environment: `MULTITOP_TEST_SSH_HOST` (required -- there is no default, and
@@ -200,8 +204,8 @@ fn run_output(msgs: &[Msg], panel: usize) -> Vec<&str> {
 #[ignore = "requires a reachable SSH host (MULTITOP_TEST_SSH_HOST); run with --ignored"]
 #[tokio::test]
 async fn test_remote_upgrade_lock_contention() {
-    let server1 = ssh_server("sleep 5 && /bin/ls -1 /tmp");
-    let server2 = ssh_server("/bin/ls -1 /tmp");
+    let server1 = ssh_server("sleep 5 && /bin/echo lock-run1-$((6*7))");
+    let server2 = ssh_server("/bin/echo lock-run2-$((6*7))");
 
     // Run 1 holds the lock for the length of its command.
     let (tx, rx) = mpsc::channel::<Msg>(200);
@@ -231,11 +235,9 @@ async fn test_remote_upgrade_lock_contention() {
     // Run 1 ran.
     let out1 = run_output(&msgs, 0);
     assert!(
-        out1.iter()
-            .any(|l| l.contains("pty_dump") || l.contains("agent_script")),
-        "run 1 was meant to execute `sleep 5 && /bin/ls -1 /tmp` and named no \
-         file in /tmp -- so the ORACLE is wrong, not the product, which is the \
-         distinction the live exec suite's docstring is entirely about:\n{out1:?}"
+        out1.iter().any(|l| l.contains("lock-run1-42")),
+        "run 1 was meant to execute `sleep 5 && /bin/echo lock-run1-$((6*7))` and \
+         never printed lock-run1-42:\n{out1:?}"
     );
 
     // Run 2 was told why, and produced nothing at all.
@@ -252,6 +254,6 @@ async fn test_remote_upgrade_lock_contention() {
     let out2 = run_output(&msgs, 1);
     assert!(
         out2.is_empty(),
-        "a run refused the lock executed `/bin/ls -1 /tmp` anyway:\n{out2:?}"
+        "a run refused the lock executed its command anyway:\n{out2:?}"
     );
 }
