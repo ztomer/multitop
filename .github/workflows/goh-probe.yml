@@ -72,11 +72,17 @@ jobs:
           esac
           url="https://github.com/$GOH_PROBE_REPO"
           export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GOH_PROBE_TOKEN" | base64 -w0)"
+          b64="$(printf 'x-access-token:%s' "$GOH_PROBE_TOKEN" | base64 -w0)"
+          echo "::add-mask::$b64"  # the runner masks the token, never its encoding
+          auth="AUTHORIZATION: basic $b64"
           # One ask: exit 0 found, 2 the repo answered without the release, else GitHub's words.
-          ask() { git "$@" ls-remote --exit-code "$url" "refs/tags/$GOH_PROBE_REF" 2>&1 >/dev/null; }
+          # GitHub's words come back on one line, so an annotation can carry them whole.
+          ask() {
+            git "$@" ls-remote --exit-code "$url" "refs/tags/$GOH_PROBE_REF" 2>&1 >/dev/null \
+              | tr '\n' ' '
+          }
           denied='repository .* not found|could not read username|authentication failed|terminal prompts disabled'
-          verdict="" said=""
+          verdict="" said="" refusals=0
           # GitHub runs this under `bash -e`: a refused ask is read here, never left to end the step
           # (multitop run 49137014671 failed exit 128 at the first one).
           for attempt in 1 2 3; do
@@ -85,10 +91,15 @@ jobs:
             rc2=0; said2="$(ask -c "http.extraheader=$auth")" || rc2=$?
             [ "$rc2" -eq 0 ] && { verdict=available; break; }
             if [ "$rc" -eq 2 ] || [ "$rc2" -eq 2 ]; then verdict=no-release; break; fi
+            # A refusal counts once GitHub repeats it: one hiccup on the token never skips the gate.
             if grep -Eqi "$denied" <<<"$said" && grep -Eqi "$denied" <<<"$said2"; then
-              verdict=denied; break
+              refusals=$((refusals + 1))
+              [ "$refusals" -ge 2 ] && { verdict=denied; break; }
+              echo "attempt $attempt: refused ($said); asking again before counting it"
+            else
+              refusals=0
+              echo "attempt $attempt: neither ask was answered: $said / $said2"
             fi
-            echo "attempt $attempt: neither ask was answered: $said / $said2"
             sleep $((attempt * 5))
           done
           case "$verdict" in
