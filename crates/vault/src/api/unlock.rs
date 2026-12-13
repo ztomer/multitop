@@ -39,6 +39,57 @@ impl Vault {
             .is_ok_and(|f| f.header.has_wrapper(WrapperType::SecureEnclave))
     }
 
+    /// Before a Secure Enclave or TPM2 is asked for the key: the anchor must
+    /// already pin the key this header names, and the header must not be older
+    /// than the anchor. A platform wrapper is sealed with a public key, so
+    /// anyone who can write the file can seal a key of their own to this
+    /// machine; only the password can pin a key (MON.VAULTANCHORKEY).
+    ///
+    /// # Errors
+    /// `VaultError::Corrupted` for another key, `VaultError::RollbackDetected`
+    /// for an older file, `VaultError::BiometricFailed` when nothing is pinned
+    /// yet (the caller then asks for the password, which pins it).
+    pub(super) fn admit_platform(&self, file: &format::VaultFile) -> Result<(), VaultError> {
+        let Some(anchor) = self.anchor() else {
+            return Ok(());
+        };
+        match crate::rollback::verdict_in(
+            anchor,
+            &self.config.vault_path,
+            &super::seen(&file.header),
+        )? {
+            crate::rollback::Verdict::Pinned { .. } => Ok(()),
+            _ => Err(VaultError::BiometricFailed),
+        }
+    }
+
+    /// The tail every opening path shares once it holds a key: decrypt, then
+    /// the rollback anchor (which a password unlock may pin and a platform
+    /// unlock may not). One function, so the paths cannot drift apart.
+    ///
+    /// # Errors
+    /// As [`Self::decrypt_and_load`] and `rollback::check_in`.
+    pub(super) fn open_released(
+        &self,
+        vault_key: crypto::VaultKey,
+        vault_file: &format::VaultFile,
+        opener: crate::rollback::Opener,
+    ) -> Result<UnlockedVault, VaultError> {
+        let unlocked = self.decrypt_and_load(vault_key, vault_file)?;
+        // After decrypt_and_load, so the key compared is one proven to derive
+        // from the key that decrypted the vault, and a vault that does not
+        // open never moves the anchor.
+        if let Some(anchor) = self.anchor() {
+            crate::rollback::check_in(
+                anchor,
+                &self.config.vault_path,
+                &super::seen(&unlocked.header),
+                opener,
+            )?;
+        }
+        Ok(unlocked)
+    }
+
     /// Unlock vault with password
     ///
     /// # Errors
@@ -49,7 +100,8 @@ impl Vault {
     /// `VaultError::DecryptionFailed` if decryption fails,
     /// `VaultError::Serialization` if contents cannot be parsed,
     /// `VaultError::Corrupted` if canary verification fails,
-    /// or `VaultError::RollbackDetected` if rollback is detected.
+    /// `VaultError::Corrupted` if the vault's key is not the one this machine
+    /// pinned, or `VaultError::RollbackDetected` if rollback is detected.
     pub fn unlock_with_password(&self, password: &str) -> Result<UnlockedVault, VaultError> {
         self.unlock_with_password_then(password, &|_| Ok(()))
     }
@@ -87,15 +139,9 @@ impl Vault {
             params,
         )?;
 
-        let unlocked = self.decrypt_and_load(vault_key, &vault_file)?;
-
-        // Check rollback: ensure counter hasn't regressed.
-        crate::rollback::check_counter(
-            &self.config.vault_path,
-            unlocked.header.counter,
-            unlocked.header.created_timestamp_ms,
-            self.config.use_os_keychain,
-        )?;
+        // Decrypt, then the rollback anchor, BEFORE any re-wrap writes.
+        let unlocked =
+            self.open_released(vault_key, &vault_file, crate::rollback::Opener::Password)?;
 
         // A vault written at other Argon2id parameters is re-wrapped at the
         // standard ones now, while the password is at hand (owner ruling 1011).
@@ -187,7 +233,7 @@ impl Vault {
             contents,
             header,
             file_path,
-            use_os_keychain: self.config.use_os_keychain,
+            anchor: self.anchor.clone(),
         })
     }
 }

@@ -4,10 +4,13 @@
 //! pick ran to 1 GiB and ten passes) is re-wrapped at
 //! [`Argon2Params::RFC9106_SECOND`] on its next password unlock. Only the
 //! password wrapper changes: a fresh salt, the new parameters, the same vault
-//! key wrapped under the same password, re-signed. The ciphertext, its nonce,
-//! the rollback counter and every other wrapper are carried byte for byte, so
-//! no keychain write happens and a handle opened from the old file elsewhere
-//! still saves a valid vault.
+//! key wrapped under the same password, a later timestamp, re-signed. The
+//! ciphertext, its nonce, the rollback counter and every other wrapper are
+//! carried byte for byte, so a handle opened from the old file elsewhere still
+//! saves a valid vault. The timestamp moves (MON.VAULTANCHORKEY) and the
+//! rollback anchor follows it once the new file has landed, so the pre-re-wrap
+//! file -- genuinely signed, same counter -- is refused as older if it is ever
+//! put back.
 //!
 //! Crash safety is [`format::atomic_write_vault_checked`]'s: the new file is
 //! written and fsynced beside the old one, checked, and only then renamed over
@@ -95,6 +98,7 @@ impl Vault {
         header.salt = salt;
         header.argon2_params = target;
         header.replace_wrapper(crypto::Wrapper::new(WrapperType::Argon2id, wrapped)?)?;
+        header.created_timestamp_ms = crate::rollback::next_ts(header.created_timestamp_ms);
         header.signature = crypto::sign_vault(key, &header.signed_data(&opened.ciphertext));
 
         let mut intended = header.to_bytes();
@@ -104,6 +108,10 @@ impl Vault {
             self.check_rewrapped(tmp, &intended, key, password)?;
             still_the_opened_vault(path, opened)
         })?;
+        // Landed: the anchor moves up to it (best effort, as a save's is).
+        if let Some(anchor) = self.anchor() {
+            crate::rollback::store_in(anchor, path, &super::seen(&header));
+        }
         Ok(header)
     }
 

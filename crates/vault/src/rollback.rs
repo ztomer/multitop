@@ -1,45 +1,67 @@
+//! The rollback anchor: the one record the vault keeps outside its own file.
+//!
+//! It holds the counter, the timestamp and (MON.VAULTANCHORKEY) the header key
+//! of the last vault this machine opened or wrote at a path, so that putting an
+//! older file back, or a whole vault built under someone else's key, is refused
+//! even though each of those files carries a valid signature of its own.
+
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
-fn account(vault_path: &Path) -> String {
-    let canonical = std::fs::canonicalize(vault_path).unwrap_or_else(|_| vault_path.to_path_buf());
-    let hash = Sha256::digest(canonical.to_string_lossy().as_bytes());
+/// The keychain account for a vault: SHA-256 over its absolute path, taken
+/// lexically. Not `canonicalize`: that follows a symlink, so anyone who could
+/// write the directory could point `vault.bin` at a file of theirs and be
+/// checked against an account that holds nothing (the anchor would be absent,
+/// and an absent anchor adopts whatever it is shown). On a path with no
+/// symlinks the two agree, so an anchor written before this change still
+/// names the same account.
+pub(crate) fn account(vault_path: &Path) -> String {
+    let absolute = std::path::absolute(vault_path).unwrap_or_else(|_| vault_path.to_path_buf());
+    let hash = Sha256::digest(absolute.to_string_lossy().as_bytes());
     hex::encode(hash)
 }
 
-/// Store the vault's counter in the system keychain for rollback detection.
-///
-/// # Accepted limitation
-///
-/// A failed write is swallowed, and the consequence is asymmetric so it is
-/// worth being explicit: the stored counter can only fall BEHIND the vault, so
-/// a missed write makes `check_counter` more permissive (it compares
-/// `vault >= stored`), never falsely accusing a legitimate vault of being
-/// rolled back. Failing the save outright would block the user from writing
-/// their own vault over a transient keychain error, which is the worse trade
-/// for a single-user tool. It does mean rollback protection degrades silently
-/// if the keychain is persistently unwritable.
-pub fn store_counter(vault_path: &Path, counter: u32, created_ts: u64, use_keychain: bool) {
-    store_counter_if(
-        &KeychainAnchor::ROLLBACK,
-        use_keychain,
-        vault_path,
-        counter,
-        created_ts,
-    );
+/// What an opened (or just written) vault says about itself: what the anchor
+/// is compared against and, when it moves, what it is set to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Seen {
+    pub counter: u32,
+    pub created_ts: u64,
+    /// The header's Ed25519 key, which every opening path has proven is the
+    /// one the vault key derives before the anchor is consulted.
+    pub key: [u8; 32],
 }
 
-/// `store_counter` over `store`: written only when the keychain is allowed.
-fn store_counter_if(
-    store: &dyn AnchorStore,
-    use_keychain: bool,
-    vault_path: &Path,
-    counter: u32,
-    created_ts: u64,
-) {
-    if use_keychain {
-        store_counter_in(store, vault_path, counter, created_ts);
+impl Seen {
+    fn encode(&self) -> String {
+        format!(
+            "{}:{}:{}",
+            self.counter,
+            self.created_ts,
+            hex::encode(self.key)
+        )
     }
+}
+
+/// A parsed anchor. `key` is `None` for one written before MON.VAULTANCHORKEY
+/// ("counter:ts"), which the next password unlock upgrades.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stored {
+    pub counter: u32,
+    pub created_ts: u64,
+    pub key: Option<[u8; 32]>,
+}
+
+/// The refusal when the vault's key is not the pinned one. A distinct text,
+/// so a caller (and a test) can tell a substituted vault from a damaged one.
+pub const NOT_THE_PINNED_KEY: &str = "the vault's key is not the one this machine pinned";
+
+/// The next `created_ts` for a vault last stamped `previous`: now, but always
+/// later than `previous`, so a clock that stepped back can never make a newer
+/// file look older than the one it replaced (or older than the anchor).
+#[must_use]
+pub fn next_ts(previous: u64) -> u64 {
+    crate::crypto::now_ms().max(previous.saturating_add(1))
 }
 
 /// What reading the anchor produced.
@@ -68,6 +90,10 @@ pub trait AnchorStore {
     fn read(&self, account: &str) -> AnchorRead;
     fn write(&self, account: &str, value: &str);
 }
+
+/// The store a `Vault` and its handles share: the keychain in production,
+/// `None` where the configuration forbids it, a [`MemoryAnchor`] in tests.
+pub type AnchorHandle = std::sync::Arc<dyn AnchorStore + Send + Sync>;
 
 pub use crate::keychain::KeychainAnchor;
 
@@ -111,282 +137,141 @@ impl AnchorStore for UnavailableAnchor {
     fn write(&self, _account: &str, _value: &str) {}
 }
 
-/// Write the anchor to an arbitrary store.
-pub fn store_counter_in(store: &dyn AnchorStore, vault_path: &Path, counter: u32, created_ts: u64) {
-    store.write(&account(vault_path), &format!("{counter}:{created_ts}"));
+/// Write the anchor: after a save, a re-wrap or a vault's creation.
+///
+/// # Accepted limitation
+///
+/// A failed write is swallowed. The anchor can then only fall BEHIND the
+/// vault, never ahead of it, so a legitimate vault is never refused for it;
+/// and the next unlock of the newer file writes it again ([`check_in`]
+/// ratchets a pinned anchor forward). Failing the save outright would block
+/// the user from writing their own vault over a transient keychain error.
+pub fn store_in(store: &dyn AnchorStore, vault_path: &Path, seen: &Seen) {
+    store.write(&account(vault_path), &seen.encode());
 }
 
-/// Verify that the vault's counter has not regressed.
-/// Returns Ok(()) if the counter is >= the stored counter, or if no stored
-/// counter exists (first unlock). Returns Err on rollback detection.
+/// How the anchor stands against a vault, read only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Verdict {
+    /// The anchor pins this vault's key and the vault has not gone back;
+    /// `current` when the anchor already holds exactly these values.
+    Pinned { current: bool },
+    /// An anchor from before keys were pinned, and the vault has not gone back.
+    Legacy,
+    /// No anchor: the first unlock of this path on this machine.
+    Absent,
+    /// The store could not be read, or holds something unparseable.
+    Unknown,
+}
+
+/// Compare `seen` against the anchor for `vault_path`. Writes nothing.
 ///
 /// # Errors
-/// Returns `VaultError::RollbackDetected` if the counter or timestamp has regressed.
-pub fn check_counter(
-    vault_path: &Path,
-    counter: u32,
-    created_ts: u64,
-    use_keychain: bool,
-) -> Result<(), crate::VaultError> {
-    check_counter_if(
-        &KeychainAnchor::ROLLBACK,
-        use_keychain,
-        vault_path,
-        counter,
-        created_ts,
-    )
-}
-
-/// `check_counter` over `store`: consulted only when the keychain is allowed.
-fn check_counter_if(
-    store: &dyn AnchorStore,
-    use_keychain: bool,
-    vault_path: &Path,
-    counter: u32,
-    created_ts: u64,
-) -> Result<(), crate::VaultError> {
-    // The caller decides, and the same value drives `store_counter`, so the
-    // read and the write cannot disagree.
-    if !use_keychain {
-        return Ok(());
-    }
-    check_counter_in(store, vault_path, counter, created_ts)
-}
-
-/// Verify the counter against an arbitrary anchor store.
-///
-/// # Errors
-/// Returns `VaultError::RollbackDetected` if the counter or timestamp has regressed.
-pub fn check_counter_in(
+/// `VaultError::Corrupted` ([`NOT_THE_PINNED_KEY`]) if the anchor pins another
+/// key; `VaultError::RollbackDetected` if the counter or timestamp went back.
+pub fn verdict_in(
     store: &dyn AnchorStore,
     vault_path: &Path,
-    counter: u32,
-    created_ts: u64,
-) -> Result<(), crate::VaultError> {
-    let acct = account(vault_path);
-
-    let stored = match store.read(&acct) {
+    seen: &Seen,
+) -> Result<Verdict, crate::VaultError> {
+    let value = match store.read(&account(vault_path)) {
         AnchorRead::Value(v) => v,
-        AnchorRead::Absent => {
-            // First unlock: adopt the current values as the baseline.
-            store.write(&acct, &format!("{counter}:{created_ts}"));
-            return Ok(());
-        }
-        // Deliberately no write here: overwriting a good anchor with whatever
-        // this vault claims, on the strength of a read that just failed, would
-        // weaken detection instead of degrading it.
-        AnchorRead::Unavailable => return Ok(()),
+        AnchorRead::Absent => return Ok(Verdict::Absent),
+        AnchorRead::Unavailable => return Ok(Verdict::Unknown),
     };
-
-    // Parsed by the shared parser rather than re-implemented. The inline copy
-    // that used to live here used `unwrap_or(0)`, so a corrupt anchor such as
-    // "abc:123" became counter 0 and quietly passed the comparison below --
-    // while `parse_stored_counter`, which rejects exactly that, sat beside it
-    // fully tested and called by nothing outside its own tests.
-    let Some((stored_counter, stored_ts)) = parse_stored_counter(&stored) else {
-        return Ok(()); // Unparseable anchor, skip check
+    // An unparseable anchor skips the check rather than half doing it: the
+    // inline parser that used to live here turned "abc:123" into counter 0.
+    let Some(stored) = parse_anchor(&value) else {
+        return Ok(Verdict::Unknown);
     };
-
-    // Also checks created_ts, which catches a different vault file whose
-    // counter happens not to have regressed.
-    if counter < stored_counter || created_ts < stored_ts {
+    if stored.key.is_some_and(|k| k != seen.key) {
+        return Err(crate::VaultError::Corrupted(NOT_THE_PINNED_KEY.into()));
+    }
+    // Also checks created_ts, which catches a file whose counter did not move:
+    // a re-wrap's predecessor, or a different vault that happens to be high.
+    if seen.counter < stored.counter || seen.created_ts < stored.created_ts {
         return Err(crate::VaultError::RollbackDetected {
-            expected: stored_counter,
-            actual: counter,
+            expected: stored.counter,
+            actual: seen.counter,
         });
     }
-
-    Ok(())
+    Ok(if stored.key.is_some() {
+        Verdict::Pinned {
+            current: seen.counter == stored.counter && seen.created_ts == stored.created_ts,
+        }
+    } else {
+        Verdict::Legacy
+    })
 }
 
-/// Parse a stored counter value string
+/// Which kind of unlock is asking. Only the password proves the owner: a
+/// Secure Enclave or TPM2 wrapper is sealed with a PUBLIC key, so anyone who
+/// can write the file can seal a key of their own to this machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Opener {
+    Password,
+    Platform,
+}
+
+/// Check an opened vault against its anchor and move the anchor up to it.
+///
+/// A password unlock may pin: an absent or pre-key anchor is set to this
+/// vault, its key included. A platform unlock may not: it is admitted only by
+/// an anchor that already pins this key ([`VaultError::BiometricFailed`]
+/// otherwise, so the caller asks for the password once). Either way a pinned
+/// anchor that has fallen behind (a swallowed write) is ratcheted forward.
+///
+/// # Errors
+/// As [`verdict_in`], plus `VaultError::BiometricFailed` for a platform unlock
+/// the anchor does not pin.
+///
+/// [`VaultError::BiometricFailed`]: crate::VaultError::BiometricFailed
+pub fn check_in(
+    store: &dyn AnchorStore,
+    vault_path: &Path,
+    seen: &Seen,
+    opener: Opener,
+) -> Result<(), crate::VaultError> {
+    match (verdict_in(store, vault_path, seen)?, opener) {
+        (Verdict::Pinned { current: true }, _) | (Verdict::Unknown, Opener::Password) => Ok(()),
+        (Verdict::Pinned { current: false }, _)
+        | (Verdict::Legacy | Verdict::Absent, Opener::Password) => {
+            store_in(store, vault_path, seen);
+            Ok(())
+        }
+        (Verdict::Legacy | Verdict::Absent | Verdict::Unknown, Opener::Platform) => {
+            Err(crate::VaultError::BiometricFailed)
+        }
+    }
+}
+
+/// Parse an anchor: "counter:ts" (before keys were pinned) or
+/// "counter:ts:key" with the key as 64 lowercase hex digits.
 #[must_use]
-pub fn parse_stored_counter(stored: &str) -> Option<(u32, u64)> {
+pub fn parse_anchor(stored: &str) -> Option<Stored> {
     let parts: Vec<&str> = stored.split(':').collect();
-    if parts.len() != 2 {
+    let (counter, created_ts, key) = match parts.as_slice() {
+        [c, t] => (c, t, None),
+        [c, t, k] => (c, t, Some(parse_key(k)?)),
+        _ => return None,
+    };
+    Some(Stored {
+        counter: counter.parse().ok()?,
+        created_ts: created_ts.parse().ok()?,
+        key,
+    })
+}
+
+/// The header key as stored: 32 bytes, two lowercase hex digits each.
+const KEY_HEX_LEN: usize = 2 * 32;
+
+fn parse_key(text: &str) -> Option<[u8; 32]> {
+    if text.len() != KEY_HEX_LEN || text.bytes().any(|b| b.is_ascii_uppercase()) {
         return None;
     }
-    let counter = parts[0].parse().ok()?;
-    let ts = parts[1].parse().ok()?;
-    Some((counter, ts))
+    hex::decode(text).ok()?.try_into().ok()
 }
 
 #[cfg(test)]
-mod tests {
-
-    use super::*;
-
-    #[test]
-    fn test_account_deterministic() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let path = dir.path().join("vault.bin");
-        std::fs::write(&path, b"test").unwrap();
-
-        let acc1 = account(&path);
-        let acc2 = account(&path);
-        assert_eq!(acc1, acc2);
-        // Should be a 64-char hex string (SHA256)
-        assert_eq!(acc1.len(), 64);
-        assert!(acc1.chars().all(|c| c.is_ascii_hexdigit()));
-    }
-
-    #[test]
-    fn test_parse_stored_counter_valid() {
-        let result = parse_stored_counter("42:1234567890");
-        assert_eq!(result, Some((42, 1_234_567_890)));
-    }
-
-    #[test]
-    fn test_parse_stored_counter_invalid_format() {
-        assert_eq!(parse_stored_counter("invalid"), None);
-        assert_eq!(parse_stored_counter("42"), None);
-        assert_eq!(parse_stored_counter("42:123:456"), None);
-    }
-
-    #[test]
-    fn test_parse_stored_counter_invalid_numbers() {
-        assert_eq!(parse_stored_counter("abc:123"), None);
-        assert_eq!(parse_stored_counter("42:xyz"), None);
-    }
-
-    #[test]
-    fn test_parse_stored_counter_zero() {
-        let result = parse_stored_counter("0:0");
-        assert_eq!(result, Some((0, 0)));
-    }
-
-    #[test]
-    fn test_check_counter_skipped_in_test() {
-        // In test mode, check_counter always returns Ok
-        let dir = tempfile::TempDir::new().unwrap();
-        let path = dir.path().join("vault.bin");
-        std::fs::write(&path, b"test").unwrap();
-
-        // Even with a lower counter, should pass in test mode
-        let result = check_counter(&path, 0, 0, false);
-        assert!(result.is_ok());
-    }
-
-    // -----------------------------------------------------------------------
-    // Detection logic
-    //
-    // None of this could be tested before: `check_counter` went straight to the
-    // keychain, and the suite runs with the keychain disabled, so every branch
-    // below -- including the one that actually refuses a rolled-back vault --
-    // was unreachable from any test in a security control.
-    // -----------------------------------------------------------------------
-
-    fn vault_file() -> (tempfile::TempDir, std::path::PathBuf) {
-        let dir = tempfile::TempDir::new().unwrap();
-        let path = dir.path().join("vault.bin");
-        std::fs::write(&path, b"test").unwrap();
-        (dir, path)
-    }
-
-    #[test]
-    fn a_regressed_counter_is_refused() {
-        let (_d, path) = vault_file();
-        let store = MemoryAnchor::new();
-        store_counter_in(&store, &path, 10, 1_000);
-
-        let err = check_counter_in(&store, &path, 5, 1_000).unwrap_err();
-        assert!(
-            matches!(
-                err,
-                crate::VaultError::RollbackDetected {
-                    expected: 10,
-                    actual: 5
-                }
-            ),
-            "restoring an older vault must be refused, got {err:?}"
-        );
-    }
-
-    #[test]
-    fn a_regressed_timestamp_is_refused_even_when_the_counter_is_not() {
-        let (_d, path) = vault_file();
-        let store = MemoryAnchor::new();
-        store_counter_in(&store, &path, 10, 9_000);
-
-        // A different vault file whose counter happens to be high enough.
-        assert!(check_counter_in(&store, &path, 11, 1_000).is_err());
-    }
-
-    #[test]
-    fn the_same_or_a_newer_vault_is_accepted() {
-        let (_d, path) = vault_file();
-        let store = MemoryAnchor::new();
-        store_counter_in(&store, &path, 10, 1_000);
-
-        assert!(check_counter_in(&store, &path, 10, 1_000).is_ok(), "same");
-        assert!(check_counter_in(&store, &path, 11, 1_001).is_ok(), "newer");
-    }
-
-    #[test]
-    fn the_first_unlock_adopts_the_current_values() {
-        let (_d, path) = vault_file();
-        let store = MemoryAnchor::new();
-
-        assert!(check_counter_in(&store, &path, 7, 500).is_ok());
-        // Having adopted 7, going backwards is now refused.
-        assert!(check_counter_in(&store, &path, 6, 500).is_err());
-    }
-
-    #[test]
-    fn a_corrupt_anchor_skips_the_check_rather_than_half_doing_it() {
-        let (_d, path) = vault_file();
-        let store = MemoryAnchor::new();
-        store.write(&account(&path), "abc:123");
-
-        // The old inline parser turned "abc" into 0 and compared against it.
-        assert!(
-            check_counter_in(&store, &path, 5, 0).is_ok(),
-            "an unparseable anchor must skip the check, not compare against zero"
-        );
-    }
-
-    #[test]
-    fn an_unavailable_anchor_skips_the_check_and_writes_nothing() {
-        let (_d, path) = vault_file();
-        assert!(check_counter_in(&UnavailableAnchor, &path, 1, 1).is_ok());
-
-        // And a transient read failure must not clobber a good anchor: the
-        // memory store still holds the higher counter afterwards.
-        let store = MemoryAnchor::new();
-        store_counter_in(&store, &path, 10, 1_000);
-        let _ = check_counter_in(&UnavailableAnchor, &path, 1, 1);
-        assert_eq!(
-            store.read(&account(&path)),
-            AnchorRead::Value("10:1000".to_string())
-        );
-    }
-
-    #[test]
-    fn test_rollback_error_display() {
-        let err = crate::VaultError::RollbackDetected {
-            expected: 10,
-            actual: 5,
-        };
-        let msg = err.to_string();
-        assert!(msg.contains("10"));
-        assert!(msg.contains('5'));
-    }
-
-    #[test]
-    fn the_keychain_policy_gates_both_the_write_and_the_check() {
-        let (_dir, path) = vault_file();
-        let store = MemoryAnchor::new();
-
-        store_counter_if(&store, false, &path, 5, 100);
-        assert_eq!(store.read(&account(&path)), AnchorRead::Absent);
-        store_counter_if(&store, true, &path, 5, 100);
-        assert_eq!(
-            store.read(&account(&path)),
-            AnchorRead::Value("5:100".into())
-        );
-
-        // A regressed vault passes only where the anchor may not be read.
-        assert!(check_counter_if(&store, false, &path, 4, 100).is_ok());
-        assert!(check_counter_if(&store, true, &path, 4, 100).is_err());
-    }
-}
+#[path = "rollback_tests.rs"]
+mod tests;

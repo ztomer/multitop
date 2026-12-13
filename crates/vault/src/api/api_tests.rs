@@ -184,7 +184,11 @@ fn the_vault_holds_no_second_copy_of_an_unlocked_one() {
     let vault = Vault::new(fast_vault_config(path));
     // Every field, spelled out: a cache added here would have to be added
     // to this list too, which is the point at which someone asks why.
-    let Vault { config: _ } = vault;
+    // `anchor` is the rollback anchor's store handle, not vault state.
+    let Vault {
+        config: _,
+        anchor: _,
+    } = vault;
 }
 
 #[tokio::test]

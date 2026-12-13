@@ -69,7 +69,7 @@ impl Vault {
     // `unused_async_trait_impl` landed on stable; the `unknown_lints` guard it
     // once needed was retired as a stale expectation on 2026-09-14.
     /// The vault file, with its signature verified BEFORE anything decrypts.
-    fn read_verified(&self) -> Result<format::VaultFile, VaultError> {
+    pub(super) fn read_verified(&self) -> Result<format::VaultFile, VaultError> {
         let vault_file = format::read_vault_file(&self.config.vault_path)?;
         crypto::verify_vault_signature(
             &vault_file.header.ed25519_pk,
@@ -93,6 +93,9 @@ impl Vault {
     #[cfg(target_os = "macos")]
     fn try_unlock_enclave(&self) -> Result<UnlockedVault, VaultError> {
         let vault_file = self.read_verified()?;
+        // Before the enclave is asked: a wrapper anyone could have sealed is
+        // only worth a prompt under the key the anchor pins.
+        self.admit_platform(&vault_file)?;
         if self.config.use_os_keychain {
             if let Some(se_wrapper) = vault_file.header.get_wrapper(WrapperType::SecureEnclave) {
                 // Load-only, never create. `get_secure_enclave` falls through to
@@ -104,23 +107,18 @@ impl Vault {
                 if let Ok(se) = secure_enclave::get_secure_enclave_existing() {
                     match se.unwrap_key(se_wrapper) {
                         Ok(vault_key) => {
-                            let unlocked = self.decrypt_and_load(vault_key, &vault_file)?;
                             // Rollback detection has to happen on this path too.
                             // It used to live only in `unlock_with_password`, so
                             // restoring an old vault file -- reverting a changed
                             // password, reinstating a revoked credential -- was
                             // refused when the user typed their password and
                             // accepted in silence when they used Touch ID. The
-                            // more convenient unlock skipped the defence.
-                            //
-                            // It stays out of `decrypt_and_load`, which both
-                            // paths share, so each path states its own order:
-                            // decrypt, then the rollback check.
-                            crate::rollback::check_counter(
-                                &self.config.vault_path,
-                                unlocked.header.counter,
-                                unlocked.header.created_timestamp_ms,
-                                self.config.use_os_keychain,
+                            // more convenient unlock skipped the defence. The
+                            // tail is shared now, so the paths cannot drift.
+                            let unlocked = self.open_released(
+                                vault_key,
+                                &vault_file,
+                                crate::rollback::Opener::Platform,
                             )?;
                             return Ok(unlocked);
                         }
@@ -145,6 +143,7 @@ impl Vault {
     #[cfg(target_os = "linux")]
     async fn try_unlock_biometric(&self) -> Result<UnlockedVault, VaultError> {
         let vault_file = self.read_verified()?;
+        self.admit_platform(&vault_file)?;
         // Try fprintd, then the TPM (Linux).
         //
         // Only ask for a fingerprint if there is a wrapper a fingerprint can
@@ -165,15 +164,13 @@ impl Vault {
                     Ok(crate::fprintd::FingerprintResult::Verified) => {
                         // The finger was accepted, so release the key.
                         let vault_key = crate::tpm2::unseal(&tpm_wrapper.data)?;
-                        let unlocked = self.decrypt_and_load(vault_key, &vault_file)?;
                         // Rollback detection belongs on every path that opens a
                         // vault, not only the password one -- restoring an old
                         // file is how a deleted credential comes back.
-                        crate::rollback::check_counter(
-                            &self.config.vault_path,
-                            unlocked.header.counter,
-                            unlocked.header.created_timestamp_ms,
-                            self.config.use_os_keychain,
+                        let unlocked = self.open_released(
+                            vault_key,
+                            &vault_file,
+                            crate::rollback::Opener::Platform,
                         )?;
                         return Ok(unlocked);
                     }

@@ -5,7 +5,7 @@
 //! which is why it locks that memory, redacts itself in `Debug`, and zeroizes
 //! on drop.
 
-use crate::crypto::{self, now_ms};
+use crate::crypto;
 use crate::format;
 use crate::{VaultContents, VaultError};
 use secrecy::SecretString;
@@ -30,9 +30,9 @@ pub struct UnlockedVault {
     pub(super) contents: VaultContents,
     pub(super) header: crate::format::VaultHeader,
     pub(super) file_path: PathBuf,
-    /// Carried from `VaultConfig` so a save cannot write a rollback counter to
-    /// the OS keychain that the matching read would skip.
-    pub(super) use_os_keychain: bool,
+    /// The opening `Vault`'s anchor, so a save writes exactly the store the
+    /// matching check reads.
+    pub(super) anchor: Option<crate::rollback::AnchorHandle>,
 }
 
 impl std::fmt::Debug for UnlockedVault {
@@ -101,7 +101,8 @@ impl UnlockedVault {
     /// or encryption-related errors.
     pub fn save(&mut self) -> Result<(), VaultError> {
         self.header.counter += 1;
-        self.header.created_timestamp_ms = now_ms();
+        self.header.created_timestamp_ms =
+            crate::rollback::next_ts(self.header.created_timestamp_ms);
 
         let mut plaintext = serde_json::to_vec(&self.contents)
             .map_err(|e| VaultError::Serialization(e.to_string()))?;
@@ -120,13 +121,10 @@ impl UnlockedVault {
         // Write atomically
         format::atomic_write_vault(&self.file_path, &self.header, &ciphertext)?;
 
-        // Update rollback counter in keychain
-        crate::rollback::store_counter(
-            &self.file_path,
-            self.header.counter,
-            self.header.created_timestamp_ms,
-            self.use_os_keychain,
-        );
+        // Move the rollback anchor up to the file just written, key included.
+        if let Some(anchor) = &self.anchor {
+            crate::rollback::store_in(anchor.as_ref(), &self.file_path, &super::seen(&self.header));
+        }
 
         Ok(())
     }

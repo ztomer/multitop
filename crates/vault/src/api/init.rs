@@ -127,6 +127,14 @@ impl Vault {
         // Write atomically
         format::atomic_write_vault(&self.config.vault_path, &header, &ciphertext)?;
 
+        // Pin the new vault, key included, once it is on disk. Creating a vault
+        // is the owner's own act and holds the new key, so it replaces any
+        // anchor a previous vault at this path left (which would otherwise
+        // refuse the new one as another key, or as a rollback to counter 0).
+        if let Some(anchor) = self.anchor() {
+            crate::rollback::store_in(anchor, &self.config.vault_path, &super::seen(&header));
+        }
+
         Ok(())
     }
 }

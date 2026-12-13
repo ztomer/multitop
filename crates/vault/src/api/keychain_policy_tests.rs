@@ -15,3 +15,17 @@ fn the_config_default_fails_loudly_rather_than_silently() {
         "the default must be the fail-loud direction"
     );
 }
+
+/// The same flag decides whether the rollback anchor exists at all, so its
+/// check and its write cannot disagree: no anchor without the keychain, the
+/// keychain anchor with it. (Constructing one touches nothing.)
+#[test]
+fn the_keychain_policy_decides_whether_there_is_an_anchor() {
+    let config = |use_os_keychain| VaultConfig {
+        vault_path: std::path::PathBuf::from("/nonexistent/vault.bin"),
+        argon2_params: None,
+        use_os_keychain,
+    };
+    assert!(crate::Vault::new(config(false)).anchor.is_none());
+    assert!(crate::Vault::new(config(true)).anchor.is_some());
+}

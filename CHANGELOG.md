@@ -9,6 +9,20 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — the rollback anchor pins the vault's key, and a re-wrap moves it (MON.VAULTANCHORKEY)
+
+The anchor kept outside `vault.bin` held only a counter and a timestamp, so a whole vault built
+under someone else's key, its counter set high and its key sealed to this machine's Secure Enclave
+or TPM2 (which needs only a public key), opened by touch and raised the anchor. It now also holds
+the vault's header key: a vault under another key is refused ("the vault's key is not the one this
+machine pinned") on every path. Only a password unlock (or creating the vault) pins a key; Touch ID
+and the TPM2 are offered only once the anchor pins the key the header names, and are refused before
+the platform store is asked. The re-wrap to the standard Argon2id parameters now stamps a later
+timestamp and moves the anchor, so the pre-re-wrap file put back is refused as a rollback. The
+anchor's account is the vault's path as configured, no longer one resolved through a symlink.
+An anchor written before this release opens as before; the next password unlock adds the key, so
+Touch ID is offered again from the unlock after that.
+
 ## v0.70.1
 
 ### Fixed — the vault opens only under a header signed by its own key (MON.VAULTUNLOCKPK)
