@@ -386,6 +386,30 @@ async fn a_touch_attempt_against_a_missing_vault_file_still_reports_back() {
 }
 
 #[tokio::test]
+async fn a_touch_attempt_against_a_tampered_vault_reports_the_tamper() {
+    // MON.VAULTBIOMETRICMSG: a vault file that fails its signature is not a
+    // finger the sensor refused. The password prompt still comes up, but with
+    // the reason on it.
+    let _g = isolate().await;
+    let dir = tempfile::tempdir().unwrap();
+    let vault = password_only_vault(dir.path()).expect("a vault on disk");
+    let path = dir.path().join("vault.bin");
+    let mut bytes = std::fs::read(&path).unwrap();
+    *bytes.last_mut().unwrap() ^= 1;
+    std::fs::write(&path, bytes).unwrap();
+    let (tx, mut rx) = mpsc::channel::<Msg>(4);
+
+    spawn_biometric_unlock(vault, 3, tx)
+        .await
+        .expect("the attempt must finish");
+    let msg = rx.try_recv().expect("it must report back");
+    let Msg::VaultUnlockFailed { epoch: 3, error } = msg else {
+        panic!("a tampered vault read as {msg:?}");
+    };
+    assert!(error.contains("Corrupted"), "{error}");
+}
+
+#[tokio::test]
 async fn a_touch_failure_hands_the_user_to_the_password_prompt_end_to_end() {
     // The two halves joined: the task reports, `apply` acts on it, and what the
     // user is left looking at is the master password prompt.

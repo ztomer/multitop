@@ -35,8 +35,18 @@ impl Vault {
         if !self.config.use_os_keychain || !crate::secure_enclave::is_available() {
             return false;
         }
-        format::read_vault_file(&self.config.vault_path)
-            .is_ok_and(|f| f.header.has_wrapper(WrapperType::SecureEnclave))
+        self.se_wrapper_offered()
+    }
+
+    /// Whether the vault file carries a Secure Enclave wrapper worth a prompt:
+    /// a header whose signature verifies (MON.VAULTBIOMETRICMSG), naming the
+    /// key the rollback anchor pins and not older than it. Without the vault
+    /// key that is all that can be known before the prompt; the unlock checks
+    /// everything again.
+    pub(super) fn se_wrapper_offered(&self) -> bool {
+        self.read_verified().is_ok_and(|f| {
+            f.header.has_wrapper(WrapperType::SecureEnclave) && self.admit_platform(&f).is_ok()
+        })
     }
 
     /// Before a Secure Enclave or TPM2 is asked for the key: the anchor must

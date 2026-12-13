@@ -40,14 +40,15 @@ impl Vault {
     ///
     /// # Errors
     /// Returns `VaultError::BiometricFailed` if biometric is unavailable or the
-    /// verification does not succeed.
+    /// verification does not succeed; `VaultError::Corrupted`,
+    /// `VaultError::RollbackDetected`, `VaultError::InvalidFormat` or
+    /// `VaultError::UnsupportedVersion` if the vault file itself is refused.
     pub async fn unlock_biometric(&self) -> Result<(UnlockedVault, UnlockResult), VaultError> {
-        // Try biometric first
-        if let Ok(vault) = self.try_unlock_biometric().await {
-            return Ok((vault, UnlockResult::Biometric));
-        }
-
-        // Biometric failed or unavailable.
+        // Biometric failed or unavailable: `BiometricFailed`, and the caller
+        // asks for the password. A vault found tampered with or rolled back
+        // says so instead (MON.VAULTBIOMETRICMSG): reported as a failed touch,
+        // it read as a finger problem and the owner was sent to the password
+        // prompt with nothing saying the file had been changed.
         //
         // This deliberately does NOT prompt for a password. It used to call
         // `rpassword::prompt_password`, a blocking stdin read -- from a library
@@ -56,7 +57,10 @@ impl Vault {
         // typed into, and blocks the caller forever. The caller owns the
         // terminal, so the caller owns the prompt: it asks the user and calls
         // `unlock_with_password` itself.
-        Err(VaultError::BiometricFailed)
+        self.try_unlock_biometric()
+            .await
+            .map(|vault| (vault, UnlockResult::Biometric))
+            .map_err(super::biometric::reported)
     }
 
     /// Try to unlock with biometric only (no password fallback)

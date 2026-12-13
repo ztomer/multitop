@@ -119,8 +119,8 @@ fn anchor_value(anchor: &MemoryAnchor, path: &Path) -> String {
     }
 }
 
-#[test]
-fn a_vault_sealed_under_another_key_does_not_open_on_the_pinned_key() {
+#[tokio::test]
+async fn a_vault_sealed_under_another_key_does_not_open_on_the_pinned_key() {
     let dir = TempDir::new().unwrap();
     let anchor = Arc::new(MemoryAnchor::new());
     let (vault, path) = pinned(&dir, &anchor);
@@ -133,6 +133,14 @@ fn a_vault_sealed_under_another_key_does_not_open_on_the_pinned_key() {
 
     // The platform path refuses it before the store is asked for a key.
     assert!(is_not_the_pinned_key(&vault.admit_platform(&forged)));
+    // The biometric unlock says why rather than reporting a failed touch
+    // (MON.VAULTBIOMETRICMSG), and Touch ID is not offered on it.
+    let biometric = vault.unlock_biometric().await;
+    assert!(is_not_the_pinned_key(&biometric), "{biometric:?}");
+    assert!(
+        !vault.se_wrapper_offered(),
+        "Touch ID offered on the forgery"
+    );
     // What the Secure Enclave / TPM2 path does with the key the platform
     // store releases for that wrapper: refused on the pin.
     let released = vault.open_released(attackers_key, &forged, Opener::Platform);
@@ -197,6 +205,10 @@ fn a_vault_with_todays_anchor_opens_and_its_next_password_unlock_pins_its_key() 
     plant(&anchor, &path, &legacy);
     let vault = with_anchor(cheap(&path), Arc::clone(&anchor));
 
+    assert!(
+        !vault.se_wrapper_offered(),
+        "offered before the key is pinned"
+    );
     assert!(matches!(
         vault.admit_platform(&f),
         Err(VaultError::BiometricFailed)
@@ -207,6 +219,7 @@ fn a_vault_with_todays_anchor_opens_and_its_next_password_unlock_pins_its_key() 
     let stored = rollback::parse_anchor(&anchor_value(&anchor, &path)).unwrap();
     assert_eq!(stored.key, Some(f.header.ed25519_pk.0), "not pinned");
     assert!(vault.admit_platform(&f).is_ok(), "not admitted once pinned");
+    assert!(vault.se_wrapper_offered(), "not offered once pinned");
 
     // A save keeps the key in the anchor.
     unlocked
@@ -235,4 +248,88 @@ fn a_vault_created_again_at_the_same_path_is_pinned_afresh() {
     vault.delete().unwrap();
     vault.initialize("a new password").unwrap();
     assert!(vault.unlock_with_password("a new password").is_ok());
+}
+
+#[tokio::test]
+async fn a_tampered_vault_reports_the_tamper_through_biometric_unlock() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("vault.bin");
+    let vault = unanchored(cheap(&path));
+    vault.initialize(PASSWORD).unwrap();
+    let mut bytes = std::fs::read(&path).unwrap();
+    *bytes.last_mut().unwrap() ^= 1;
+    std::fs::write(&path, bytes).unwrap();
+
+    let r = vault.unlock_biometric().await;
+    assert!(matches!(r, Err(VaultError::Corrupted(_))), "{r:?}");
+}
+
+#[tokio::test]
+async fn a_rolled_back_vault_reports_the_rollback_through_biometric_unlock() {
+    let dir = TempDir::new().unwrap();
+    let anchor = Arc::new(MemoryAnchor::new());
+    let (vault, path) = pinned(&dir, &anchor);
+    let older = std::fs::read(&path).unwrap();
+    {
+        let mut u = vault.unlock_with_password(PASSWORD).unwrap();
+        u.set_password("h".into(), &secrecy::SecretString::from("p"))
+            .unwrap();
+    }
+    std::fs::write(&path, older).unwrap();
+
+    let r = vault.unlock_biometric().await;
+    assert!(
+        matches!(r, Err(VaultError::RollbackDetected { .. })),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn only_a_refusal_of_the_file_is_reported_as_itself() {
+    use super::biometric::reported;
+    for kept in [
+        VaultError::Corrupted("x".into()),
+        VaultError::RollbackDetected {
+            expected: 2,
+            actual: 1,
+        },
+        VaultError::InvalidFormat("x".into()),
+        VaultError::UnsupportedVersion(9),
+    ] {
+        let shown = format!("{kept:?}");
+        assert_eq!(format!("{:?}", reported(kept)), shown);
+    }
+    for hidden in [
+        VaultError::BiometricFailed,
+        VaultError::SecureEnclaveError("cancelled".into()),
+        VaultError::Tpm2Error("x".into()),
+    ] {
+        assert!(matches!(reported(hidden), VaultError::BiometricFailed));
+    }
+}
+
+#[test]
+fn biometric_is_offered_only_on_a_signed_wrapper_under_the_pinned_key() {
+    let dir = TempDir::new().unwrap();
+    let anchor = Arc::new(MemoryAnchor::new());
+    let (vault, path) = pinned(&dir, &anchor);
+    let mut f = read_vault_file(&path).unwrap();
+    let key = key_of(&f, PASSWORD);
+    f.header.add_wrapper(platform_wrapper()).unwrap();
+
+    // Added without re-signing: the signature no longer verifies.
+    write(&path, &f);
+    assert!(!vault.se_wrapper_offered(), "unsigned wrapper offered");
+
+    // Re-signed by the vault key: offered.
+    resign(&mut f, &key);
+    write(&path, &f);
+    assert!(vault.se_wrapper_offered(), "signed wrapper not offered");
+
+    // Re-signed by another key, naming it: refused on the pin.
+    let other = VaultKey::new();
+    f.header.ed25519_pk = crypto::Ed25519PublicKey(other.derive_verifying_key().to_bytes());
+    resign(&mut f, &other);
+    write(&path, &f);
+    assert!(!vault.se_wrapper_offered(), "another key's wrapper offered");
 }

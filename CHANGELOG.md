@@ -9,6 +9,15 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — a tampered vault says so on the Touch ID path (MON.VAULTBIOMETRICMSG)
+
+Biometric unlock reported every failure as a failed touch, so a vault that failed its signature,
+had been rolled back, or was not the vault this machine pinned put up the master password prompt as
+if the sensor had not liked a finger. It now reports the refusal itself (Corrupted,
+RollbackDetected, a malformed file) and the prompt comes up carrying that reason. Touch ID is also
+offered only on a header whose signature verifies and whose key the rollback anchor pins; an
+unsigned or wrongly signed Secure Enclave wrapper no longer earns a prompt.
+
 ### Fixed — the rollback anchor pins the vault's key, and a re-wrap moves it (MON.VAULTANCHORKEY)
 
 The anchor kept outside `vault.bin` held only a counter and a timestamp, so a whole vault built

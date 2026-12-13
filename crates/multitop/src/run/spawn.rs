@@ -86,7 +86,15 @@ pub fn spawn_biometric_unlock(
             // Refused, cancelled, or no sensor: `VaultBiometricFailed` is what
             // puts the master password prompt up. Not distinguished, because
             // there is nothing different for the user to do about any of them.
-            Err(_) => Msg::VaultBiometricFailed { epoch },
+            Err(multitop_vault::VaultError::BiometricFailed) => Msg::VaultBiometricFailed { epoch },
+            // The vault file itself was refused -- tampered with, rolled back,
+            // or not the vault this machine pinned (MON.VAULTBIOMETRICMSG). The
+            // password prompt still comes up, carrying the reason, so it does
+            // not read as a finger the sensor did not like.
+            Err(e) => Msg::VaultUnlockFailed {
+                epoch,
+                error: e.to_string(),
+            },
         };
         let _ = tx.blocking_send(msg);
     })

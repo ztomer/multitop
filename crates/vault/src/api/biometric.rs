@@ -51,6 +51,22 @@ pub(super) enum Biometrics {
     Absent,
 }
 
+/// What a failed biometric unlock reports. A refusal of the vault file itself
+/// -- a bad signature, another key than the pinned one, a rolled-back or
+/// malformed file -- is reported as what it is; anything else (no sensor, a
+/// refused or cancelled touch, an invalidated enclave key, nothing pinned
+/// yet) is `BiometricFailed`, which sends the caller to the password prompt.
+pub(super) fn reported(e: crate::VaultError) -> crate::VaultError {
+    use crate::VaultError as E;
+    match e {
+        E::Corrupted(_)
+        | E::RollbackDetected { .. }
+        | E::InvalidFormat(_)
+        | E::UnsupportedVersion(_) => e,
+        _ => E::BiometricFailed,
+    }
+}
+
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::{should_rebind_biometric, Biometrics, EnclaveKey};
