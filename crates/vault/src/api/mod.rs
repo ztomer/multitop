@@ -19,6 +19,9 @@ mod api_tests;
 #[path = "kdf_migration_tests.rs"]
 mod kdf_migration_tests;
 #[cfg(test)]
+#[path = "key_binding_tests.rs"]
+mod key_binding_tests;
+#[cfg(test)]
 #[path = "keychain_policy_tests.rs"]
 mod keychain_policy_tests;
 

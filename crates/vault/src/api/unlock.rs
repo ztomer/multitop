@@ -42,8 +42,10 @@ impl Vault {
     /// Unlock vault with password
     ///
     /// # Errors
-    /// Returns `VaultError::Corrupted` if signature verification fails,
-    /// `VaultError::Argon2Error` if key unwrapping fails,
+    /// Returns `VaultError::Corrupted` if signature verification fails or the
+    /// header names a signing key other than the vault key's,
+    /// `VaultError::DecryptionFailed` if the password does not unwrap the key,
+    /// `VaultError::Argon2Error` if hashing fails,
     /// `VaultError::DecryptionFailed` if decryption fails,
     /// `VaultError::Serialization` if contents cannot be parsed,
     /// `VaultError::Corrupted` if canary verification fails,
@@ -113,10 +115,21 @@ impl Vault {
         Ok(unlocked)
     }
 
-    /// Decrypt vault contents with key
+    /// Decrypt vault contents with key: the funnel every opening path (password,
+    /// Secure Enclave, TPM2, and the re-wrap's check of its own file) ends in.
+    ///
+    /// The header is first bound to `vault_key` (MON.VAULTUNLOCKPK). The
+    /// callers check the signature against the key the header names, before
+    /// any key is at hand; anyone who can write the file can name their own
+    /// key and re-sign a header of their choosing, a raised rollback counter
+    /// over an old ciphertext say. Here the key is at hand, so the header must
+    /// name the key `vault_key` derives and be signed by it, before anything
+    /// decrypts and before the caller's rollback check can trust its counter.
     ///
     /// # Errors
-    /// Returns `VaultError::DecryptionFailed` if decryption fails,
+    /// Returns `VaultError::Corrupted` if the header names another signing key
+    /// or its signature does not verify under the vault key's,
+    /// `VaultError::DecryptionFailed` if decryption fails,
     /// `VaultError::Serialization` if contents cannot be parsed,
     /// or `VaultError::Corrupted` if canary verification fails.
     pub(super) fn decrypt_and_load(
@@ -124,6 +137,19 @@ impl Vault {
         vault_key: crypto::VaultKey,
         vault_file: &format::VaultFile,
     ) -> Result<UnlockedVault, VaultError> {
+        let own = crypto::Ed25519PublicKey(vault_key.derive_verifying_key().to_bytes());
+        if vault_file.header.ed25519_pk != own {
+            return Err(VaultError::Corrupted(
+                "header signing key is not the vault key's".into(),
+            ));
+        }
+        crypto::verify_vault_signature(
+            &own,
+            &vault_file.header.signed_data(&vault_file.ciphertext),
+            &vault_file.header.signature,
+        )
+        .map_err(|_| VaultError::Corrupted("signature verification failed".into()))?;
+
         let mut plaintext =
             crypto::decrypt_vault(&vault_key, &vault_file.header.nonce, &vault_file.ciphertext)?;
 

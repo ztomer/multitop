@@ -356,8 +356,9 @@ async fn test_vault_concurrent_access() {
     assert_eq!(unlocked.hosts().len(), 5);
 }
 
-// `decrypt_and_load` past a correct key: what decrypts must still parse as
-// vault contents and carry the header's canary, or the vault is refused.
+// `decrypt_and_load` past a correct key and a valid signature: what decrypts
+// must still parse as vault contents and carry the header's canary, or the
+// vault is refused.
 fn reencrypted(plaintext: &[u8]) -> (Vault, crate::crypto::VaultKey, crate::VaultFile, TempDir) {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join("test_vault.bin");
@@ -381,6 +382,10 @@ fn reencrypted(plaintext: &[u8]) -> (Vault, crate::crypto::VaultKey, crate::Vaul
     let (ciphertext, nonce) = crate::crypto::encrypt_vault(&sealing_key, plaintext).unwrap();
     file.header.nonce = nonce;
     file.ciphertext = ciphertext;
+    // Re-signed as a save would: `decrypt_and_load` checks the signature itself
+    // (MON.VAULTUNLOCKPK), and these tests are about what lies past it.
+    file.header.signature =
+        crate::crypto::sign_vault(&sealing_key, &file.header.signed_data(&file.ciphertext));
     (vault, key, file, dir)
 }
 
