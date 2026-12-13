@@ -17,7 +17,7 @@ fn state_save_and_load_roundtrip() {
         saved_filters: Vec::new(),
     };
 
-    save_state(&config_path, &state).unwrap();
+    save_state(&config_path, &state, &crate::state::Durability::Sync).unwrap();
     let loaded = load_state(&config_path);
 
     assert_eq!(loaded.state, state);
@@ -61,7 +61,7 @@ fn per_host_records_roundtrip() {
         views: BTreeMap::new(),
         saved_filters: Vec::new(),
     };
-    save_state(&config_path, &state).unwrap();
+    save_state(&config_path, &state, &crate::state::Durability::Sync).unwrap();
     let loaded = load_state(&config_path);
 
     assert_eq!(loaded.state, state);
@@ -148,7 +148,7 @@ fn upgrade_started_at_roundtrip() {
         saved_filters: Vec::new(),
     };
 
-    save_state(&config_path, &state).unwrap();
+    save_state(&config_path, &state, &crate::state::Durability::Sync).unwrap();
     let loaded = load_state(&config_path);
 
     assert_eq!(loaded.state, state);
@@ -178,7 +178,7 @@ fn layout_state_roundtrip() {
         saved_filters: Vec::new(),
     };
 
-    save_state(&config_path, &state).unwrap();
+    save_state(&config_path, &state, &crate::state::Durability::Sync).unwrap();
     let loaded = load_state(&config_path);
 
     assert_eq!(loaded.state, state);
@@ -192,4 +192,25 @@ fn layout_state_roundtrip() {
     assert_eq!(loaded.state.views["ztomer@192.168.0.33:22"], "docker");
 
     let _ = std::fs::remove_dir_all(&temp_dir);
+}
+
+/// The production value fsyncs the file before the rename and the directory
+/// after it; `Skip` makes neither and counts both (MON.TESTFSYNC).
+#[test]
+fn production_durability_syncs_file_and_directory_and_skip_syncs_neither() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.toml");
+    let synced = || SYNCED.with(std::cell::Cell::get);
+
+    let before = synced();
+    write_atomic(&path, "a = 1\n", &Durability::default()).unwrap();
+    assert_eq!(synced() - before, 2, "the file and its directory");
+    assert!(matches!(Durability::default(), Durability::Sync));
+
+    let skipped = Arc::new(AtomicUsize::new(0));
+    let before = synced();
+    write_atomic(&path, "a = 2\n", &Durability::Skip(Arc::clone(&skipped))).unwrap();
+    assert_eq!(synced() - before, 0, "Skip made an fsync");
+    assert_eq!(skipped.load(Ordering::Relaxed), 2);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "a = 2\n");
 }

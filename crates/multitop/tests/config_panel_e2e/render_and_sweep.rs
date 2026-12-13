@@ -28,6 +28,12 @@ async fn removing_a_server_leaves_a_renderable_panel() {
 
     assert_eq!(h.app.panels.len(), 1, "{}", h.notice());
     h.press(KeyCode::Enter);
+    // The removal wrote the server list through the harness's `Skip`: no fsync
+    // under a test-owned root (MON.TESTFSYNC).
+    assert!(
+        h.skipped.load(std::sync::atomic::Ordering::Relaxed) > 0,
+        "the config write did not go through the harness's Durability"
+    );
 }
 
 // ---------------------------------------------------------------------------

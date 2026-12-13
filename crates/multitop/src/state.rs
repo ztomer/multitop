@@ -2,6 +2,63 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
+/// Whether a write waits for the disk before it returns (MON.TESTFSYNC).
+///
+/// The config and state files are written on a keystroke, and a real one has
+/// to survive a power cut: `Sync` flushes the file before the rename and the
+/// directory after it. A test-owned root under a temporary directory has no
+/// crash to survive, and those two fsyncs were most of the key handling's
+/// time in the config-panel sweep (7.98 s, `i` alone 4.6 s, MON.TAUDSWEEP).
+/// So the choice is a value the caller holds -- `App::durability`, set by the
+/// harness that owns the root -- never an environment check in the write path.
+#[derive(Debug, Clone, Default)]
+pub enum Durability {
+    /// fsync the file and its directory: every path the binary writes.
+    #[default]
+    Sync,
+    /// Skip both fsyncs and count each one skipped, so the holder can see the
+    /// writes went through the seam.
+    Skip(Arc<AtomicUsize>),
+}
+
+thread_local! {
+    /// The fsyncs `Durability::Sync` made on this thread, for the test that
+    /// pins the production value to its two syncs.
+    pub(crate) static SYNCED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+impl Durability {
+    /// fsync `file` (or count the skip).
+    fn sync(&self, file: &std::fs::File) -> std::io::Result<()> {
+        match self {
+            Self::Sync => {
+                SYNCED.with(|n| n.set(n.get() + 1));
+                file.sync_all()
+            }
+            Self::Skip(skipped) => {
+                skipped.fetch_add(1, Ordering::Relaxed);
+                Ok(())
+            }
+        }
+    }
+
+    /// fsync the directory `dir`, best effort (or count the skip).
+    fn sync_dir(&self, dir: &Path) {
+        match self {
+            Self::Sync => {
+                if let Ok(handle) = std::fs::File::open(dir) {
+                    let _ = self.sync(&handle);
+                }
+            }
+            Self::Skip(skipped) => {
+                skipped.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+    }
+}
 
 /// What happened the last time an upgrade ran on one host.
 ///
@@ -237,7 +294,11 @@ fn insert_opt_u64(table: &mut toml::Table, key: &str, val: Option<u64>) {
 /// # Errors
 ///
 /// Returns an error if the file cannot be written.
-pub fn save_state(config_path: &Path, state: &AppState) -> Result<(), String> {
+pub fn save_state(
+    config_path: &Path,
+    state: &AppState,
+    durability: &Durability,
+) -> Result<(), String> {
     let path = state_file_path(config_path);
     let mut table = toml::Table::new();
     insert_opt_u64(&mut table, "last_update", state.last_update);
@@ -283,7 +344,7 @@ pub fn save_state(config_path: &Path, state: &AppState) -> Result<(), String> {
     }
 
     let content = toml::to_string(&table).map_err(|e| e.to_string())?;
-    write_atomic(&path, &content)
+    write_atomic(&path, &content, durability)
 }
 
 /// Write via a temporary file and a rename, so the destination is only ever the
@@ -306,7 +367,11 @@ pub fn save_state(config_path: &Path, state: &AppState) -> Result<(), String> {
 /// The temporary name carries the pid so two instances cannot write the same
 /// scratch file, and it is removed on every failure path -- a leftover would
 /// otherwise accumulate beside the config forever.
-pub(crate) fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
+pub(crate) fn write_atomic(
+    path: &Path,
+    content: &str,
+    durability: &Durability,
+) -> Result<(), String> {
     use std::io::Write as _;
 
     let tmp = path.with_extension(format!("toml.{}.tmp", std::process::id()));
@@ -316,14 +381,12 @@ pub(crate) fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
         // Flush the contents before the rename publishes them; a rename of a
         // file whose data has not reached the disk can still surface as empty
         // after a crash.
-        file.sync_all()?;
+        durability.sync(&file)?;
         drop(file);
         std::fs::rename(&tmp, path)?;
         // Persist the rename itself, for the same reason.
         if let Some(parent) = path.parent() {
-            if let Ok(dir) = std::fs::File::open(parent) {
-                let _ = dir.sync_all();
-            }
+            durability.sync_dir(parent);
         }
         Ok(())
     })();

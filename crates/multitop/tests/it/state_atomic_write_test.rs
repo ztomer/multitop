@@ -53,7 +53,7 @@ fn populated() -> AppState {
 #[test]
 fn a_save_leaves_no_temporary_file_behind() {
     let cfg = scratch("tmp").expect("a scratch dir");
-    save_state(&cfg, &populated()).unwrap();
+    save_state(&cfg, &populated(), &multitop::state::Durability::Sync).unwrap();
 
     let leftovers: Vec<String> = std::fs::read_dir(cfg.parent().unwrap())
         .unwrap()
@@ -76,7 +76,8 @@ fn a_leftover_temp_file_does_not_block_saving() {
     let stale = cfg.with_extension(format!("toml.{}.tmp", std::process::id()));
     std::fs::write(&stale, b"garbage from a killed run").unwrap();
 
-    save_state(&cfg, &populated()).expect("a stale scratch file must not stop a save");
+    save_state(&cfg, &populated(), &multitop::state::Durability::Sync)
+        .expect("a stale scratch file must not stop a save");
     assert_eq!(load_state(&cfg).state.last_update, Some(1_722_000_600));
 
     let _ = std::fs::remove_dir_all(cfg.parent().unwrap());
@@ -85,12 +86,12 @@ fn a_leftover_temp_file_does_not_block_saving() {
 #[test]
 fn a_second_save_replaces_the_first_without_an_empty_window() {
     let cfg = scratch("replace").expect("a scratch dir");
-    save_state(&cfg, &populated()).unwrap();
+    save_state(&cfg, &populated(), &multitop::state::Durability::Sync).unwrap();
 
     let mut next = populated();
     next.last_update = Some(1_722_999_999);
     next.upgrade_started_at = None;
-    save_state(&cfg, &next).unwrap();
+    save_state(&cfg, &next, &multitop::state::Durability::Sync).unwrap();
 
     let loaded = load_state(&cfg);
     assert_eq!(loaded.state.last_update, Some(1_722_999_999));
@@ -124,12 +125,12 @@ fn each_save_publishes_a_new_file_rather_than_truncating_in_place() {
     let cfg = scratch("inode").expect("a scratch dir");
     let state_file = cfg.parent().unwrap().join("state.toml");
 
-    save_state(&cfg, &populated()).unwrap();
+    save_state(&cfg, &populated(), &multitop::state::Durability::Sync).unwrap();
     let first = std::fs::metadata(&state_file).unwrap().ino();
 
     let mut next = populated();
     next.last_update = Some(1_722_999_999);
-    save_state(&cfg, &next).unwrap();
+    save_state(&cfg, &next, &multitop::state::Durability::Sync).unwrap();
     let second = std::fs::metadata(&state_file).unwrap().ino();
 
     assert_ne!(
@@ -159,7 +160,7 @@ fn views_and_saved_filters_round_trip_and_only_three_are_kept() {
         saved_filters: vec!["a".into(), "b".into(), "c".into(), "d".into()],
         ..populated()
     };
-    save_state(&path, &state).unwrap();
+    save_state(&path, &state, &multitop::state::Durability::Sync).unwrap();
     let back = load_state(&path).state;
     assert_eq!(back.views, views);
     assert_eq!(back.saved_filters, vec!["a", "b", "c"]);

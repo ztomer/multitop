@@ -66,6 +66,7 @@ fn saving_servers_keeps_comments_and_other_settings() {
             server("192.168.0.90", None),
             server("192.168.0.158", Some("./update_sys.sh")),
         ],
+        &multitop::state::Durability::Sync,
     )
     .unwrap();
 
@@ -98,7 +99,12 @@ fn removing_a_server_keeps_the_remaining_comments() {
     let path = scratch("remove").expect("a scratch dir");
     std::fs::write(&path, ANNOTATED).unwrap();
 
-    save_servers(&path, &[server("192.168.0.90", None)]).unwrap();
+    save_servers(
+        &path,
+        &[server("192.168.0.90", None)],
+        &multitop::state::Durability::Sync,
+    )
+    .unwrap();
 
     let after = std::fs::read_to_string(&path).unwrap();
     assert!(
@@ -121,7 +127,10 @@ fn stripping_a_plaintext_password_keeps_comments() {
     );
     std::fs::write(&path, &with_secret).unwrap();
 
-    assert_eq!(strip_plaintext_passwords(&path).unwrap(), 1);
+    assert_eq!(
+        strip_plaintext_passwords(&path, &multitop::state::Durability::Sync).unwrap(),
+        1
+    );
 
     let after = std::fs::read_to_string(&path).unwrap();
     assert!(
@@ -170,7 +179,7 @@ user = "deploy"
 "#;
     std::fs::write(&path, original).unwrap();
 
-    multitop::config::save_theme(&path, "dracula");
+    multitop::config::save_theme(&path, "dracula", &multitop::state::Durability::Sync);
 
     let after = std::fs::read_to_string(&path).unwrap();
     assert!(
@@ -218,7 +227,7 @@ fn a_config_write_that_fails_leaves_the_old_file_intact() {
     }
     std::fs::set_permissions(&dir, perms).unwrap();
 
-    multitop::config::save_theme(&path, "dracula");
+    multitop::config::save_theme(&path, "dracula", &multitop::state::Durability::Sync);
 
     // Put it back before asserting, so a failure cannot leave an unwritable dir.
     let mut perms = std::fs::metadata(&dir).unwrap().permissions();

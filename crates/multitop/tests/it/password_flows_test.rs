@@ -227,14 +227,22 @@ async fn a_config_that_cannot_be_parsed_is_left_alone_rather_than_rewritten() {
     let damaged = "this is not = = toml\n";
     std::fs::write(&config, damaged).unwrap();
 
-    multitop::config::save_theme(&config, "kare");
-    multitop::config::save_banner_style(&config, multitop::layout::BannerStyle::parse("plain"));
+    multitop::config::save_theme(&config, "kare", &multitop::state::Durability::Sync);
+    multitop::config::save_banner_style(
+        &config,
+        multitop::layout::BannerStyle::parse("plain"),
+        &multitop::state::Durability::Sync,
+    );
     assert_eq!(std::fs::read_to_string(&config).unwrap(), damaged);
 
     // A file that is not there at all is also left alone rather than created.
     let absent = dir.path().join("nope.toml");
-    multitop::config::save_theme(&absent, "kare");
-    multitop::config::save_banner_style(&absent, multitop::layout::BannerStyle::parse("plain"));
+    multitop::config::save_theme(&absent, "kare", &multitop::state::Durability::Sync);
+    multitop::config::save_banner_style(
+        &absent,
+        multitop::layout::BannerStyle::parse("plain"),
+        &multitop::state::Durability::Sync,
+    );
     assert!(!absent.exists());
 }
 
@@ -252,7 +260,7 @@ async fn saving_a_theme_keeps_the_rest_of_the_file_as_written() {
     )
     .unwrap();
 
-    multitop::config::save_theme(&config, "kare");
+    multitop::config::save_theme(&config, "kare", &multitop::state::Durability::Sync);
     let after = std::fs::read_to_string(&config).unwrap();
     assert!(after.contains("kare"), "{after}");
     assert!(after.contains("# keep me"), "a comment was lost:\n{after}");
@@ -272,7 +280,8 @@ async fn stripping_a_plaintext_password_touches_the_file_only_when_there_is_one(
     let clean = "# untouched\n[[servers]]\nhost = \"alpha\"\n";
     std::fs::write(&config, clean).unwrap();
     assert_eq!(
-        multitop::config::strip_plaintext_passwords(&config).unwrap(),
+        multitop::config::strip_plaintext_passwords(&config, &multitop::state::Durability::Sync)
+            .unwrap(),
         0
     );
     assert_eq!(std::fs::read_to_string(&config).unwrap(), clean);
@@ -284,7 +293,8 @@ async fn stripping_a_plaintext_password_touches_the_file_only_when_there_is_one(
     )
     .unwrap();
     assert_eq!(
-        multitop::config::strip_plaintext_passwords(&config).unwrap(),
+        multitop::config::strip_plaintext_passwords(&config, &multitop::state::Durability::Sync)
+            .unwrap(),
         1
     );
     let after = std::fs::read_to_string(&config).unwrap();

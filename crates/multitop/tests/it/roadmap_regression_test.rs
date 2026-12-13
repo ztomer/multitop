@@ -106,7 +106,8 @@ fn test_state_persistence_roundtrip() {
         saved_filters: vec![],
     };
 
-    state::save_state(&config_path, &initial).expect("save state");
+    state::save_state(&config_path, &initial, &multitop::state::Durability::Sync)
+        .expect("save state");
     let loaded = state::load_state(&config_path);
 
     assert_eq!(loaded.state, initial);

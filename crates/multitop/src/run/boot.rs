@@ -282,7 +282,7 @@ mod restore_tests {
         state
             .views
             .insert("gone@nowhere:22".into(), "graphs".into());
-        save_state(&path, &state).unwrap();
+        save_state(&path, &state, &crate::state::Durability::Sync).unwrap();
 
         let mut app = App::new(vec![a, b, c]);
         app.panels[2].mode = Mode::Graphs;
@@ -295,11 +295,11 @@ mod restore_tests {
         assert_eq!(modes, vec![Mode::Graphs, Mode::Monitor, Mode::Graphs]);
 
         state.sort = Some("cpu".into());
-        save_state(&path, &state).unwrap();
+        save_state(&path, &state, &crate::state::Durability::Sync).unwrap();
         restore_state(&mut app, &path);
         assert_eq!(app.sort, multitop_agent::SortBy::Cpu);
         state.sort = Some("bogus".into());
-        save_state(&path, &state).unwrap();
+        save_state(&path, &state, &crate::state::Durability::Sync).unwrap();
         restore_state(&mut app, &path);
         assert_eq!(
             app.sort,

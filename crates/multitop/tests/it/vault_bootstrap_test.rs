@@ -116,7 +116,8 @@ fn stripping_removes_the_secret_and_keeps_everything_else() {
     let path = dir.join("config.toml");
     std::fs::write(&path, WITH_SECRETS).unwrap();
 
-    let removed = config::strip_plaintext_passwords(&path).unwrap();
+    let removed =
+        config::strip_plaintext_passwords(&path, &multitop::state::Durability::Sync).unwrap();
     assert_eq!(removed, 1);
 
     let text = std::fs::read_to_string(&path).unwrap();
@@ -149,9 +150,12 @@ fn stripping_is_idempotent() {
     let path = dir.join("config.toml");
     std::fs::write(&path, WITH_SECRETS).unwrap();
 
-    assert_eq!(config::strip_plaintext_passwords(&path).unwrap(), 1);
     assert_eq!(
-        config::strip_plaintext_passwords(&path).unwrap(),
+        config::strip_plaintext_passwords(&path, &multitop::state::Durability::Sync).unwrap(),
+        1
+    );
+    assert_eq!(
+        config::strip_plaintext_passwords(&path, &multitop::state::Durability::Sync).unwrap(),
         0,
         "a second pass must find nothing and rewrite nothing"
     );

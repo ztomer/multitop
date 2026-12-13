@@ -28,7 +28,7 @@ fn write_servers(
         .config_path
         .clone()
         .ok_or_else(|| "No configuration file is active.".to_string())?;
-    crate::config::save_servers(&path, &new_servers)?;
+    crate::config::save_servers(&path, &new_servers, &app.durability)?;
     // Read before the swap: `replace_panels` builds fresh panels, and a fresh
     // panel does not remember that a run was under way.
     let interrupted = app.running_upgrade_hosts();
@@ -251,7 +251,7 @@ fn on_rotate_vault_password(current: String, new: String, app: &mut App, tx: &Se
 fn on_cycle_banner_style(app: &mut App) {
     let style = app.cycle_banner_style();
     if let Some(path) = &app.config_path {
-        crate::config::save_banner_style(path, style);
+        crate::config::save_banner_style(path, style, &app.durability);
     }
     if let Some(manager) = app.password_manager.as_mut() {
         manager.notice = Some(format!(
@@ -438,7 +438,7 @@ pub fn port_plaintext_passwords(
     // to survive on the grounds that the keychain write failed -- that would
     // keep the secret exactly where it must not be. Anything that failed is
     // named loudly instead, and can be re-entered with `p`.
-    let strip = crate::config::strip_plaintext_passwords(config_path);
+    let strip = crate::config::strip_plaintext_passwords(config_path, &app.durability);
 
     let mut note = match strip {
         Ok(n) => format!(

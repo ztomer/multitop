@@ -117,7 +117,11 @@ async fn a_state_write_into_a_directory_that_will_not_take_it_leaves_nothing_beh
     std::fs::set_permissions(&nested, std::fs::Permissions::from_mode(0o500)).unwrap();
 
     // The write is expected to fail here; what matters is the aftermath.
-    let _ = state::save_state(&config_path, &state::AppState::default());
+    let _ = state::save_state(
+        &config_path,
+        &state::AppState::default(),
+        &multitop::state::Durability::Sync,
+    );
 
     let left_over: Vec<_> = std::fs::read_dir(&nested)
         .unwrap()

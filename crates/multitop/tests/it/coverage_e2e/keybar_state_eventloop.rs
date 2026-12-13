@@ -107,7 +107,8 @@ async fn state_save_and_load_roundtrip() {
         saved_filters: vec![],
     };
 
-    multitop::state::save_state(&config_path, &state).expect("save ok");
+    multitop::state::save_state(&config_path, &state, &multitop::state::Durability::Sync)
+        .expect("save ok");
     let loaded = multitop::state::load_state(&config_path);
 
     assert_eq!(loaded.state.last_update, Some(172));

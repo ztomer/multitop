@@ -295,7 +295,7 @@ impl Cache {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
         let text = serde_json::to_string_pretty(raw).map_err(|e| e.to_string())?;
-        crate::state::write_atomic(&path, &text)
+        crate::state::write_atomic(&path, &text, &crate::state::Durability::Sync)
     }
 
     /// The answer for `key`, if it is younger than `every`.

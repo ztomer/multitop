@@ -92,7 +92,7 @@ fn test_config_save_servers_roundtrip() {
         test_server("host2", "user2", 2222, None),
     ];
 
-    save_servers(&config_path, &servers).unwrap();
+    save_servers(&config_path, &servers, &multitop::state::Durability::Sync).unwrap();
 
     let content = fs::read_to_string(&config_path).unwrap();
     let config = parse(&content).unwrap();
@@ -405,7 +405,12 @@ notes = "staging"
     assert_eq!(loaded.servers.len(), 2, "both entries must load");
 
     // A save that changes nothing at all.
-    multitop::config::save_servers(&config_path, &loaded.servers).unwrap();
+    multitop::config::save_servers(
+        &config_path,
+        &loaded.servers,
+        &multitop::state::Durability::Sync,
+    )
+    .unwrap();
 
     let text = fs::read_to_string(&config_path).unwrap();
     assert!(
@@ -462,7 +467,12 @@ user = ""
             None
         ]
     );
-    multitop::config::save_servers(&config_path, &loaded.servers).unwrap();
+    multitop::config::save_servers(
+        &config_path,
+        &loaded.servers,
+        &multitop::state::Durability::Sync,
+    )
+    .unwrap();
     let again = load(&config_path).unwrap();
     assert_eq!(
         again.servers[0].mcp, loaded.servers[0].mcp,

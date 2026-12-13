@@ -1,11 +1,12 @@
 use crate::config::Server;
+use crate::state::Durability;
 use std::path::Path;
 
 /// Remove every `sudo_password` key from the config, returning how many went.
 ///
 /// # Errors
 /// Returns the write failure as a string if the rewritten file cannot be saved.
-pub fn strip_plaintext_passwords(path: &Path) -> Result<usize, String> {
+pub fn strip_plaintext_passwords(path: &Path, durability: &Durability) -> Result<usize, String> {
     let content = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let mut doc = content
         .parse::<toml_edit::DocumentMut>()
@@ -23,12 +24,12 @@ pub fn strip_plaintext_passwords(path: &Path) -> Result<usize, String> {
         }
     }
     if removed > 0 {
-        crate::state::write_atomic(path, &doc.to_string())?;
+        crate::state::write_atomic(path, &doc.to_string(), durability)?;
     }
     Ok(removed)
 }
 
-pub fn save_theme(path: &Path, theme_name: &str) {
+pub fn save_theme(path: &Path, theme_name: &str, durability: &Durability) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
     };
@@ -46,10 +47,10 @@ pub fn save_theme(path: &Path, theme_name: &str) {
         return;
     };
     doc["theme"] = toml_edit::value(theme_name);
-    let _ = crate::state::write_atomic(path, &doc.to_string());
+    let _ = crate::state::write_atomic(path, &doc.to_string(), durability);
 }
 
-pub fn save_banner_style(path: &Path, style: crate::layout::BannerStyle) {
+pub fn save_banner_style(path: &Path, style: crate::layout::BannerStyle, durability: &Durability) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
     };
@@ -57,7 +58,7 @@ pub fn save_banner_style(path: &Path, style: crate::layout::BannerStyle) {
         return;
     };
     doc["banner_style"] = toml_edit::value(style.as_str());
-    let _ = crate::state::write_atomic(path, &doc.to_string());
+    let _ = crate::state::write_atomic(path, &doc.to_string(), durability);
 }
 
 /// Write the server list, preserving everything else the file holds.
@@ -65,7 +66,11 @@ pub fn save_banner_style(path: &Path, style: crate::layout::BannerStyle) {
 /// # Errors
 /// Returns a string if the config directory cannot be created or the file
 /// cannot be written.
-pub fn save_servers(path: &Path, servers: &[Server]) -> Result<(), String> {
+pub fn save_servers(
+    path: &Path,
+    servers: &[Server],
+    durability: &Durability,
+) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
@@ -139,5 +144,5 @@ pub fn save_servers(path: &Path, servers: &[Server]) -> Result<(), String> {
         out.push(table);
     }
     doc["servers"] = toml_edit::Item::ArrayOfTables(out);
-    crate::state::write_atomic(path, &doc.to_string())
+    crate::state::write_atomic(path, &doc.to_string(), durability)
 }

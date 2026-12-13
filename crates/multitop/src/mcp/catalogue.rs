@@ -438,6 +438,6 @@ impl Store {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
-        crate::state::write_atomic(path, &text)
+        crate::state::write_atomic(path, &text, &crate::state::Durability::Sync)
     }
 }

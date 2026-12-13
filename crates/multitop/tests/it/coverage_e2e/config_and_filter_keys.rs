@@ -30,7 +30,8 @@ fn config_save_and_load_servers_roundtrip() {
             mcp: None,
         },
     ];
-    multitop::config::save_servers(&path, &servers).expect("save ok");
+    multitop::config::save_servers(&path, &servers, &multitop::state::Durability::Sync)
+        .expect("save ok");
 
     // Servers are loaded as part of Config.
     let loaded = multitop::config::load(&path).expect("load ok");

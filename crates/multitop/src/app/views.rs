@@ -45,6 +45,7 @@ impl App {
             kill_confirm: None,
             status_note: None,
             clipboard: crate::clipboard::Clipboard::default(),
+            durability: crate::state::Durability::Sync,
         }
     }
 

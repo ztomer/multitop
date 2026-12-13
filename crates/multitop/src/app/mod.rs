@@ -80,6 +80,9 @@ pub struct App {
     /// Where `y` and the palette's `yank` put the selected host: the fake from
     /// [`App::new`], the system clipboard only from the binary's boot path.
     pub clipboard: crate::clipboard::Clipboard,
+    /// Whether config and state writes fsync: `Sync` everywhere the binary
+    /// runs, `Skip` only where a test harness owns the root (MON.TESTFSYNC).
+    pub durability: crate::state::Durability,
 }
 
 pub const LOG_AMORTIZE: usize = 512;

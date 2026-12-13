@@ -233,7 +233,8 @@ async fn a_state_file_round_trips_through_a_save_and_a_load() {
         views: std::collections::BTreeMap::default(),
         saved_filters: vec![],
     };
-    state::save_state(&config_path, &saved).expect("the state must save");
+    state::save_state(&config_path, &saved, &multitop::state::Durability::Sync)
+        .expect("the state must save");
 
     let loaded = state::load_state(&config_path).state;
     assert_eq!(loaded.last_update, saved.last_update);

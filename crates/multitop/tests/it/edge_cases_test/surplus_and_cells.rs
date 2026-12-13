@@ -23,6 +23,7 @@ async fn writing_the_server_list_creates_the_directory_it_needs() {
             custom_command: None,
             mcp: None,
         }],
+        &multitop::state::Durability::Sync,
     )
     .expect("the directory must be created");
 

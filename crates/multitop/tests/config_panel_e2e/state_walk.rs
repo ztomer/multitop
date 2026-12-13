@@ -203,6 +203,7 @@ impl Harness {
             kill_confirm: a.kill_confirm.clone(),
             status_note: a.status_note.clone(),
             clipboard: a.clipboard.clone(),
+            durability: a.durability.clone(),
         };
         let (tx, rx) = mpsc::channel::<Msg>(256);
         let terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
@@ -215,6 +216,7 @@ impl Harness {
             dims_rx: Arc::clone(&self.dims_rx),
             terminal,
             known_epoch: self.known_epoch,
+            skipped: Arc::clone(&self.skipped),
             _dir: dir,
         })
     }

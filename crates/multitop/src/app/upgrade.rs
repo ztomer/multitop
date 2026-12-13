@@ -294,7 +294,7 @@ impl App {
                 })
                 .collect(),
         };
-        if let Err(e) = crate::state::save_state(&path, &state) {
+        if let Err(e) = crate::state::save_state(&path, &state, &self.durability) {
             let note = format!(
                 "could not save upgrade state ({e}) -- an interrupted run will not be \
                  detectable after a restart."

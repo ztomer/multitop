@@ -87,6 +87,9 @@ struct Harness {
     /// `servers` and resizes `tasks` at the same moment `run` does -- after the
     /// press, never during it.
     known_epoch: u64,
+    /// The fsyncs the config writes skipped: the root is this harness's own
+    /// temporary directory, so no write here waits for the disk (MON.TESTFSYNC).
+    skipped: Arc<std::sync::atomic::AtomicUsize>,
     _dir: tempfile::TempDir,
 }
 
@@ -97,6 +100,8 @@ impl Harness {
         let mut app = App::new(servers.clone());
         let dir = tempfile::tempdir().unwrap();
         app.config_path = Some(dir.path().join("config.toml"));
+        let skipped = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        app.durability = multitop::state::Durability::Skip(Arc::clone(&skipped));
         let (tx, rx) = mpsc::channel::<Msg>(256);
         let (dims_tx, drx) = watch::channel((80u16, 24u16));
         drop(dims_tx);
@@ -110,6 +115,7 @@ impl Harness {
             rx,
             dims_rx: Arc::new(drx),
             known_epoch,
+            skipped,
             _dir: dir,
         }
     }

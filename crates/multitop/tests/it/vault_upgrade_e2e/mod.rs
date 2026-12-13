@@ -105,7 +105,12 @@ fn app_with_vault(
         alert_disk: None,
         alerts: Vec::new(),
     };
-    multitop::config::save_servers(&config_path, &config.servers).unwrap();
+    multitop::config::save_servers(
+        &config_path,
+        &config.servers,
+        &multitop::state::Durability::Sync,
+    )
+    .unwrap();
 
     // Create app with vault
     let mut app = App::new(servers);
