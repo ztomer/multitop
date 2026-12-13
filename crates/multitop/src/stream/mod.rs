@@ -1,5 +1,6 @@
 //! SSH stream protocol: packet framing, agent bootstrap, and connection.
 
+mod frame;
 mod prod;
 mod resize;
 
