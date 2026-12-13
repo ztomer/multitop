@@ -96,7 +96,7 @@ fn stream_from_script(script: &str) -> PacketStream {
     let stdout = BufReader::new(child.stdout.take().unwrap());
     let stderr = BufReader::new(child.stderr.take().unwrap());
     PacketStream {
-        child,
+        child: multitop::ssh::ExecChild::closing_stdin(child),
         stdout,
         stderr: stderr.lines(),
         pending_header: None,

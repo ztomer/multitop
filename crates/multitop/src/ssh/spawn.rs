@@ -11,25 +11,25 @@ use std::io;
 use std::path::PathBuf;
 use std::process::Stdio;
 use tokio::io::AsyncWriteExt;
-use tokio::process::{Child, Command};
+use tokio::process::Command;
 
 /// Spawn a local agent process.
 ///
 /// # Errors
 ///
 /// Returns an error if spawning the local process fails.
-pub fn spawn_local_agent(mode: Mode, sort: SortBy) -> io::Result<Child> {
+pub fn spawn_local_agent(mode: Mode, sort: SortBy) -> io::Result<ExecChild> {
     let mut cmd = local_agent_command();
     // stdin is a pipe the client holds: the agent learns the panel's size on
     // it (`PacketStream::tell_size`), and that the client is gone when it
-    // closes.
+    // closes. Not `kill_on_drop`: closing that pipe is the agent's stop, and a
+    // `SIGKILL` cut its exit short (`ExecChild::closing_stdin`).
     cmd.args([mode.word(), "127.0.0.1", "80", "24", sort.word()])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
+        .stderr(Stdio::piped());
 
-    cmd.spawn()
+    cmd.spawn().map(ExecChild::closing_stdin)
 }
 
 /// The command that runs this build's agent locally, with its mode word not yet
@@ -88,19 +88,20 @@ pub fn local_agent_command() -> Command {
 /// # Errors
 ///
 /// Returns an error if spawning the agent command fails.
-pub async fn spawn_agent(server: &Server, mode: Mode, sort: SortBy) -> io::Result<Child> {
+pub async fn spawn_agent(server: &Server, mode: Mode, sort: SortBy) -> io::Result<ExecChild> {
     if is_local(server) {
         return spawn_local_agent(mode, sort);
     }
     let script = bootstrap_script(mode, &server.host, sort)?;
     let mut cmd = ssh_command(server);
+    // Not `kill_on_drop`, as for the local agent: closing stdin
+    // (`ExecChild::closing_stdin`) ends the remote agent and then `ssh`.
     cmd.arg("sh")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
+        .stderr(Stdio::piped());
 
-    let mut child = cmd.spawn()?;
+    let mut child = ExecChild::closing_stdin(cmd.spawn()?);
     if let Some(stdin) = child.stdin.as_mut() {
         stdin.write_all(script.as_bytes()).await?;
     }

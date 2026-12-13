@@ -297,7 +297,7 @@ mod tell_size_tests {
         let stdout = BufReader::new(child.stdout.take().expect("stdout"));
         let stderr = BufReader::new(child.stderr.take().expect("stderr")).lines();
         let mut stream = PacketStream {
-            child,
+            child: crate::ssh::ExecChild::closing_stdin(child),
             stdout,
             stderr,
             pending_header: None,

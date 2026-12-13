@@ -217,7 +217,7 @@ mod tests {
             Self(PacketStream {
                 stdout: BufReader::new(child.stdout.take().expect("stdout")),
                 stderr: BufReader::new(child.stderr.take().expect("stderr")).lines(),
-                child,
+                child: crate::ssh::ExecChild::closing_stdin(child),
                 pending_header: None,
                 preamble: None,
                 told: None,

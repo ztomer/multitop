@@ -3,7 +3,7 @@ use crate::fmt::status_line;
 use crate::ssh::{self, Arch, Mode};
 use multitop_agent::SortBy;
 use tokio::io::{BufReader, Lines};
-use tokio::process::{Child, ChildStderr, ChildStdout};
+use tokio::process::{ChildStderr, ChildStdout};
 
 //  SSH stream protocol: packet framing, agent bootstrap, and connection.
 
@@ -11,7 +11,8 @@ use tokio::process::{Child, ChildStderr, ChildStdout};
 pub const MAX_STDERR_LINES: usize = 8;
 
 pub struct PacketStream {
-    pub child: Child,
+    /// Stopped by closing its stdin, not killed, when the stream is dropped.
+    pub child: ssh::ExecChild,
     pub stdout: BufReader<ChildStdout>,
     pub stderr: Lines<BufReader<ChildStderr>>,
     pub pending_header: Option<[u8; 4]>,
