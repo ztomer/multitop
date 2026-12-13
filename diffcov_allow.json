@@ -49,6 +49,26 @@
       "file": "crates/multitop/src/headless.rs",
       "text": "crate::server::spawn_collectors(servers, &live, sort);",
       "reason": "serve_headless after its runtime starts (MON.PUSHRETIRE): the block that builds AppState, starts the collectors and serves until the process is stopped; no in-process test can enter it and return, so tests/it serve_tls_test drives the same AppState through serve_on in process and the Android ServeEndToEndTest runs the whole path as the binary, where this build's line counts do not reach; the refusals before it are tested in headless_tests"
+    },
+    {
+      "file": "crates/multitop/src/clipboard.rs",
+      "text": "Self::System => copy_to_system(text),",
+      "reason": "Clipboard::System's path to the real pasteboard (MON.TESTCLIPBOARD): only the shipped binary's entry passes Clipboard::System, and no test may reach it, or a test run overwrites the owner's clipboard (83 pbcopy starts per coverage run before); pipe_into, the pipe it writes through, is tested with cat in clipboard_tests"
+    },
+    {
+      "file": "crates/multitop/src/clipboard.rs",
+      "text": "fn copy_to_system(text: &str) {",
+      "reason": "Clipboard::System's path to the real pasteboard (MON.TESTCLIPBOARD): only the shipped binary's entry passes Clipboard::System, and no test may reach it, or a test run overwrites the owner's clipboard (83 pbcopy starts per coverage run before); pipe_into, the pipe it writes through, is tested with cat in clipboard_tests"
+    },
+    {
+      "file": "crates/multitop/src/clipboard.rs",
+      "text": "pipe_into(multitop_spawn::command(\"pbcopy\"), text);",
+      "reason": "Clipboard::System's path to the real pasteboard (MON.TESTCLIPBOARD): only the shipped binary's entry passes Clipboard::System, and no test may reach it, or a test run overwrites the owner's clipboard (83 pbcopy starts per coverage run before); pipe_into, the pipe it writes through, is tested with cat in clipboard_tests"
+    },
+    {
+      "file": "crates/multitop/src/clipboard.rs",
+      "text": "}",
+      "reason": "the closing brace of the macOS copy_to_system, reached only through Clipboard::System, which no test may reach (MON.TESTCLIPBOARD); see the copy_to_system entry"
     }
   ]
 }

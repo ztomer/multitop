@@ -214,3 +214,13 @@ fn production_durability_syncs_file_and_directory_and_skip_syncs_neither() {
     assert_eq!(skipped.load(Ordering::Relaxed), 2);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "a = 2\n");
 }
+
+/// A directory that cannot be opened is skipped, best effort, never an error.
+#[test]
+fn a_directory_that_cannot_be_opened_is_not_synced() {
+    let dir = tempfile::tempdir().unwrap();
+    let synced = || SYNCED.with(std::cell::Cell::get);
+    let before = synced();
+    Durability::Sync.sync_dir(&dir.path().join("gone"));
+    assert_eq!(synced() - before, 0, "a missing directory was synced");
+}

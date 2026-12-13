@@ -77,3 +77,7 @@ fn pipe_into(mut cmd: std::process::Command, text: &str) -> bool {
     let _ = child.wait();
     true
 }
+
+#[cfg(test)]
+#[path = "clipboard_tests.rs"]
+mod tests;
