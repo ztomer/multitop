@@ -9,6 +9,8 @@ document for anything before this point.
 
 ## Unreleased
 
+## v0.70.0 — the AVX-512 scalar multiplication advisory _(2026-12-12)_
+
 ### Changed — the vault's Argon2id is RFC 9106's second option, and older vaults are re-wrapped at it (MON.VAULTKDFSTD)
 
 Owner ruling 1011. `Argon2Params::default()` was a per-machine pick, a quarter of free RAM clamped
