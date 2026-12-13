@@ -29,7 +29,7 @@ data class HealthSummary(
     val unread: Int,
 )
 
-/** Both read-only endpoints, read together. */
+/** Health and hosts, read together from one snapshot (`/api/overview`). */
 data class Overview(
     val health: HealthSummary,
     val hosts: List<HostRow>,
@@ -45,22 +45,29 @@ object OverviewJson {
         message: String,
     ) : Exception(message)
 
-    fun health(text: String): HealthSummary =
-        read("/api/health") {
+    fun health(text: String): HealthSummary = read("/api/health") { health(JSONObject(text)) }
+
+    fun hosts(text: String): List<HostRow> = read("/api/hosts") { hosts(JSONArray(text)) }
+
+    /** `/api/overview`: `{"health": <health>, "hosts": <hosts>}`, both from one snapshot. */
+    fun overview(text: String): Overview =
+        read("/api/overview") {
             val o = JSONObject(text)
-            HealthSummary(
-                total = o.int("total"),
-                healthy = o.int("healthy"),
-                breaching = o.int("breaching"),
-                unread = o.int("unread"),
+            Overview(
+                health(o.need("health") as? JSONObject ?: throw JSONException("health is not an object")),
+                hosts(o.need("hosts") as? JSONArray ?: throw JSONException("hosts is not an array")),
             )
         }
 
-    fun hosts(text: String): List<HostRow> =
-        read("/api/hosts") {
-            val array = JSONArray(text)
-            (0 until array.length()).map { i -> row(array.getJSONObject(i)) }
-        }
+    private fun health(o: JSONObject): HealthSummary =
+        HealthSummary(
+            total = o.int("total"),
+            healthy = o.int("healthy"),
+            breaching = o.int("breaching"),
+            unread = o.int("unread"),
+        )
+
+    private fun hosts(array: JSONArray): List<HostRow> = (0 until array.length()).map { i -> row(array.getJSONObject(i)) }
 
     private fun row(o: JSONObject): HostRow =
         HostRow(

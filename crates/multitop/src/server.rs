@@ -126,89 +126,89 @@ async fn index() -> Html<&'static str> {
         r#"<!doctype html><html><head><meta charset="utf-8"><title>multitop</title>
 <style>body{font-family:monospace;background:#1a1b26;color:#c0caf5;padding:2rem}a{color:#7aa2f7}</style>
 </head><body><h1>multitop --serve</h1>
-<p>JSON: <a href="/api/hosts">/api/hosts</a> <a href="/api/health">/api/health</a></p>
+<p>JSON: <a href="/api/hosts">/api/hosts</a> <a href="/api/health">/api/health</a> <a href="/api/overview">/api/overview</a></p>
 <p>Per-host: <code>/api/snapshot/:host</code> <code>/api/history/:host</code></p>
 <p>Every <code>/api</code> request needs <code>Authorization: Bearer &lt;token&gt;</code>.</p>
 </body></html>"#,
     )
 }
 
-async fn api_hosts(State(state): State<AppState>) -> impl IntoResponse {
-    let live = state.live.read().await;
-    let hosts: Vec<HostInfo> = state
+/// The snapshot `live` holds for a configured `host`: keyed by the server's
+/// host, or by a snap.host that contains it (e.g. "beelink (192.168.0.33)").
+fn snapshot_for<'a>(live: &'a LiveState, host: &str) -> Option<&'a Snapshot> {
+    live.snapshots.get(host).or_else(|| {
+        live.snapshots
+            .iter()
+            .find(|(k, _)| k.contains(host))
+            .map(|(_, v)| v)
+    })
+}
+
+/// `/api/hosts` as read from one `live`.
+fn hosts_of(state: &AppState, live: &LiveState) -> Vec<HostInfo> {
+    state
         .servers
         .iter()
         .map(|s| {
-            let _key = format!(
-                "{}@{}:{}",
-                if s.user.is_empty() {
-                    "default"
-                } else {
-                    &s.user
-                },
-                s.host,
-                s.port
-            );
-            // snapshots are keyed by snap.host (e.g. "beelink (192.168.0.33)"), but we also store by server.host
-            // Check both: first by server.host, then by any snap.host containing server.host
-            let snap = live.snapshots.get(&s.host).or_else(|| {
-                live.snapshots
-                    .iter()
-                    .find(|(k, _)| k.contains(&s.host))
-                    .map(|(_, v)| v)
-            });
-            let health = snap.map(|sn| health::health(sn, &state.config));
+            let snap = snapshot_for(live, &s.host);
             HostInfo {
                 host: s.host.clone(),
                 name: s.name.clone(),
                 port: s.port,
                 user: s.user.clone(),
                 has_snapshot: snap.is_some(),
-                health,
+                health: snap.map(|sn| health::health(sn, &state.config)),
                 breaching: snap.is_some_and(|sn| health::is_breaching(sn, &state.config)),
                 reachable: snap.is_some() || !live.errors.contains_key(&s.host),
             }
         })
-        .collect();
+        .collect()
+}
+
+/// `/api/health` as read from one `live`: the server's own count.
+fn health_of(state: &AppState, live: &LiveState) -> serde_json::Value {
+    let mut total = 0;
+    let mut breaching = 0;
+    let mut unread = 0;
+    for s in &state.servers {
+        total += 1;
+        match snapshot_for(live, &s.host) {
+            Some(sn) if health::is_breaching(sn, &state.config) => breaching += 1,
+            Some(_) => {}
+            // Not read yet: neither healthy nor breaching, and said so.
+            None => unread += 1,
+        }
+    }
+    serde_json::json!({
+        "total": total,
+        "breaching": breaching,
+        "healthy": total - breaching - unread,
+        "unread": unread,
+    })
+}
+
+async fn api_hosts(State(state): State<AppState>) -> impl IntoResponse {
+    let hosts = hosts_of(&state, &*state.live.read().await);
     (StatusCode::OK, Json(serde_json::json!(hosts))).into_response()
 }
 
 async fn api_health(State(state): State<AppState>) -> impl IntoResponse {
-    let (total, breaching, unread) = {
-        let snapshots = {
-            let live = state.live.read().await;
-            live.snapshots.clone()
-        };
-        let mut total = 0;
-        let mut breaching = 0;
-        let mut unread = 0;
-        for s in &state.servers {
-            let snap = snapshots.get(&s.host).or_else(|| {
-                snapshots
-                    .iter()
-                    .find(|(k, _)| k.contains(&s.host))
-                    .map(|(_, v)| v)
-            });
-            total += 1;
-            match snap {
-                Some(sn) if health::is_breaching(sn, &state.config) => breaching += 1,
-                Some(_) => {}
-                // Not read yet: neither healthy nor breaching, and said so.
-                None => unread += 1,
-            }
-        }
-        (total, breaching, unread)
+    let health = health_of(&state, &*state.live.read().await);
+    (StatusCode::OK, Json(health)).into_response()
+}
+
+/// `/api/health` and `/api/hosts` in one answer, both read under ONE lock of
+/// `live` (MON.OVERVIEWONEREAD): two requests let a reading land between them,
+/// and the phone showed a count that disagreed with its own rows.
+async fn api_overview(State(state): State<AppState>) -> impl IntoResponse {
+    let body = {
+        let live = state.live.read().await;
+        serde_json::json!({
+            "health": health_of(&state, &live),
+            "hosts": hosts_of(&state, &live),
+        })
     };
-    (
-        StatusCode::OK,
-        Json(serde_json::json!({
-            "total": total,
-            "breaching": breaching,
-            "healthy": total - breaching - unread,
-            "unread": unread,
-        })),
-    )
-        .into_response()
+    (StatusCode::OK, Json(body)).into_response()
 }
 
 async fn api_snapshot(
@@ -315,6 +315,7 @@ pub fn router(state: AppState) -> Router {
         .route("/", get(index))
         .route("/api/hosts", get(api_hosts))
         .route("/api/health", get(api_health))
+        .route("/api/overview", get(api_overview))
         .route("/api/snapshot/{host}", get(api_snapshot))
         .route("/api/history/{host}", get(api_history))
         .route("/api/mtop", get(api_mtop_raw))

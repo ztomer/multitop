@@ -23,8 +23,8 @@ sealed interface Fetch {
 }
 
 /**
- * The API of the paired `multitop --serve`: `/api/health` and
- * `/api/hosts`, over [PinnedTls] and nothing else. The socket factory trusts
+ * The API of the paired `multitop --serve`: `/api/overview` (its
+ * `/api/health` and `/api/hosts` from one snapshot), over [PinnedTls] and nothing else. The socket factory trusts
  * only the pinned certificate and the verifier requires the leaf to BE it; the
  * host name is not checked, because the LAN address may change and the pin may
  * not. There is no plain-HTTP path to fall back to (the manifest forbids
@@ -34,19 +34,32 @@ sealed interface Fetch {
  * the answer is NoLocalNetwork (MON.LOCALNET), never a timeout. It has no
  * default, so no caller can forget the permission.
  */
-class ServerApi(
+class ServerApi internal constructor(
     private val pairing: Pairing,
     private val allowed: () -> Boolean,
-    private val timeoutMs: Int = TIMEOUT_MS,
+    private val timeoutMs: Int,
+    transport: Transport?,
 ) {
+    constructor(pairing: Pairing, allowed: () -> Boolean, timeoutMs: Int = TIMEOUT_MS) :
+        this(pairing, allowed, timeoutMs, null)
+
+    /** One GET of a path on the paired server: its status code and body. Tests stand in a server here. */
+    internal fun interface Transport {
+        fun exchange(path: String): Pair<Int, String>
+    }
+
+    private val transport: Transport = transport ?: Transport(::https)
+
     private val tls by lazy { PinnedTls.context(pairing.certificate).socketFactory }
 
-    /** Both endpoints, or the first reason either could not be read. */
+    /**
+     * Health and hosts in ONE request, `/api/overview`, which the server reads
+     * under one lock: two requests let a reading land between them, and the
+     * count disagreed with the rows for a refresh (MON.OVERVIEWONEREAD).
+     */
     fun overview(): Fetch =
         try {
-            val health = OverviewJson.health(get("/api/health"))
-            val hosts = OverviewJson.hosts(get("/api/hosts"))
-            Fetch.Read(Overview(health, hosts))
+            Fetch.Read(OverviewJson.overview(get("/api/overview")))
         } catch (_: NotAllowed) {
             Fetch.NoLocalNetwork
         } catch (e: Refused) {
@@ -73,13 +86,16 @@ class ServerApi(
     private class NotAllowed : IOException(LocalNetwork.PERMISSION)
 
     private fun get(path: String): String {
-        val (code, body) = exchange(path)
+        if (!allowed()) throw NotAllowed()
+        val (code, body) = transport.exchange(path)
+        if (code == HttpURLConnection.HTTP_UNAUTHORIZED) {
+            throw Refused("the server at $where refused this phone's token: pair again")
+        }
         if (code != HttpURLConnection.HTTP_OK) throw Refused("the server at $where answered $path with HTTP $code")
         return body
     }
 
-    private fun exchange(path: String): Pair<Int, String> {
-        if (!allowed()) throw NotAllowed()
+    private fun https(path: String): Pair<Int, String> {
         val url = URI("https", null, bracketed(pairing.host), pairing.port, path, null, null).toURL()
         val connection = url.openConnection() as? HttpsURLConnection ?: throw IOException("$url is not HTTPS")
         connection.sslSocketFactory = tls
@@ -93,9 +109,6 @@ class ServerApi(
         connection.setRequestProperty("Accept", "application/json")
         try {
             val code = connection.responseCode
-            if (code == HttpURLConnection.HTTP_UNAUTHORIZED) {
-                throw Refused("the server at $where refused this phone's token: pair again")
-            }
             val stream = if (code < HttpURLConnection.HTTP_BAD_REQUEST) connection.inputStream else connection.errorStream
             val body = stream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
             return code to body

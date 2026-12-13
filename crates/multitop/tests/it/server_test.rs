@@ -269,3 +269,30 @@ async fn a_host_with_no_reading_is_never_counted_healthy() {
     assert_eq!(health["breaching"], 0, "{health}");
     assert_eq!(health["unread"], 1, "{health}");
 }
+
+/// MON.OVERVIEWONEREAD: the phone's one read. `/api/overview` is `/api/health`
+/// and `/api/hosts` side by side, taken under one lock of the live state, so
+/// its count always agrees with its own rows: one read host, one unread.
+#[tokio::test]
+async fn the_overview_is_health_and_hosts_from_one_read() {
+    let (mut state, _) = test_state("unread-tok");
+    let mut unread = state.servers[0].clone();
+    unread.host = "unread-host".into();
+    state.servers.push(unread);
+
+    let overview = get_json(state.clone(), "/api/overview").await;
+    assert_eq!(
+        overview["health"],
+        get_json(state.clone(), "/api/health").await,
+        "{overview}"
+    );
+    assert_eq!(
+        overview["hosts"],
+        get_json(state, "/api/hosts").await,
+        "{overview}"
+    );
+    let rows = overview["hosts"].as_array().expect("hosts is an array");
+    let unread_rows = rows.iter().filter(|r| r["has_snapshot"] == false).count();
+    assert_eq!(overview["health"]["unread"], unread_rows, "{overview}");
+    assert_eq!(overview["health"]["total"], rows.len(), "{overview}");
+}
