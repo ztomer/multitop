@@ -108,14 +108,26 @@ def self_test() -> int:
     if offenders(clean):
         print("self-test FAILED: the history file or a desktop notification was reported")
         return 1
+    if verdict([("README.md", "multitop")]) != 1:
+        print("self-test FAILED: an index without the crate and the app passed")
+        return 1
     print("self-test ok")
     return 0
 
 
-def main() -> int:
-    if "--self-test" in sys.argv[1:]:
-        return self_test()
-    hits = offenders(tracked_files())
+# Where the feature lived: an index without them is not this repo's tree, and
+# a scan of it would pass on nothing.
+SUBJECTS = ("crates/multitop/src/main.rs", "android/app/build.gradle.kts")
+
+
+def verdict(files: list[tuple[str, str]]) -> int:
+    """Exit code over `files`; an index missing the crate or the app is refused, never clean."""
+    read = {path for path, _ in files}
+    missing = [s for s in SUBJECTS if s not in read]
+    if missing:
+        print(f"the index holds no {', '.join(missing)}: refusing, a scan without its subject passes nothing")
+        return 1
+    hits = offenders(files)
     for path, lineno, line in hits:
         print(f"{path}:{lineno}: {line}")
     if hits:
@@ -123,6 +135,12 @@ def main() -> int:
         return 1
     print("no phone push mention outside " + HISTORY)
     return 0
+
+
+def main() -> int:
+    if "--self-test" in sys.argv[1:]:
+        return self_test()
+    return verdict(tracked_files())
 
 
 if __name__ == "__main__":
