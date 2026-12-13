@@ -164,9 +164,11 @@ def ceiling_check() -> int:
     exists to prevent. This file is the one entry point all three callers
     share.
 
-    The checker itself stays in gates_of_heck; nothing is vendored.
+    The checker itself stays in gates_of_heck; nothing is vendored. Since
+    gates_of_heck retired its Python forwarders (GOH.DEL.PHASEN3) it is the
+    native `goh ceiling`.
     """
-    checker = goh() / "checks" / ("check_" + "exclusion_has_ceiling.py")
+    checker = goh() / "bin" / "goh"
     if not checker.is_file():
         print(
             f"ratchet: cannot find {checker}\n  A gate that cannot run is not a gate that passed.",
@@ -180,8 +182,8 @@ def ceiling_check() -> int:
             exclude = m.group(1)
     return subprocess.run(
         [
-            sys.executable,
             str(checker),
+            "ceiling",
             "--max",
             str(LOC_LIMIT),
             "--baseline",
