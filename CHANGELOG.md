@@ -9,6 +9,16 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — the vault opens only under a header signed by its own key (MON.VAULTUNLOCKPK)
+
+Unlock checked the header's Ed25519 signature against the key the header itself names, so anyone
+able to write `vault.bin` could name their own key and re-sign a header of their choosing (a raised
+rollback counter over an old ciphertext) and it opened. Every opening path (password, Secure
+Enclave, TPM2, and the re-wrap's check of its own file) now refuses a header whose signing key is
+not the one the vault key derives ("header signing key is not the vault key's"), and verifies the
+signature under that key, before anything decrypts and before the rollback anchor is consulted.
+Vaults written by multitop are unaffected: every writer signs with the derived key.
+
 ### Removed — phone push: UnifiedPush over ntfy, the FCM fallback, the alert watcher (MON.PUSHRETIRE)
 
 Owner rulings 1009 ("remove the ntfy feature completely. it's useless") and 1010 ("Remove them
