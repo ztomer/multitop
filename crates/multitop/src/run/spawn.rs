@@ -18,11 +18,16 @@ use crate::app::Msg;
 
 /// One status line for a panel, stamped with the generation this task was
 /// started for so a later panel list rejects it.
+///
+/// The line is a body, not a rendered frame: row 0 is the host banner's, which
+/// `ui::draw` writes over whatever is there, so a one-row frame was eaten whole
+/// and an unreachable host showed an empty box (MON.RESIZECHECK). Every line
+/// this task sends goes through here, so the row is reserved in one place.
 fn frame(idx: usize, epoch: u64, line: String) -> Msg {
     Msg::Frame {
         panel: idx,
         epoch,
-        lines: vec![line],
+        lines: vec![String::new(), line],
     }
 }
 
@@ -178,13 +183,7 @@ pub fn spawn_monitor(
                             .last()
                             .cloned()
                             .unwrap_or_else(|| format!("Connection to {} closed", server.host));
-                        let _ = tx
-                            .send(Msg::Frame {
-                                panel: idx,
-                                epoch,
-                                lines: vec![error_line(detail)],
-                            })
-                            .await;
+                        let _ = tx.send(frame(idx, epoch, error_line(detail))).await;
                     }
 
                     if mismatched {
@@ -441,3 +440,7 @@ mod handshake_tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "spawn_tests.rs"]
+mod frame_tests;
