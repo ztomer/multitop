@@ -9,6 +9,8 @@ document for anything before this point.
 
 ## Unreleased
 
+## v0.70.1
+
 ### Fixed — the vault opens only under a header signed by its own key (MON.VAULTUNLOCKPK)
 
 Unlock checked the header's Ed25519 signature against the key the header itself names, so anyone
