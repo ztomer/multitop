@@ -83,11 +83,18 @@ if ! "$DOCKER" image inspect "$IMAGE" >/dev/null 2>&1; then
         || fail_with "image build"
 fi
 
-info "clippy on $PLATFORM ($IMAGE, rustc $RUST_VERSION)"
-# The host's ~/.cargo/config.toml (sccache wrapper, shared target dir) must
-# not leak in: the source is copied and its .cargo/config.toml dropped.
+# THE COMMIT, NOT THE TREE (MON.LINTLINUXTREE). The container used to tar the live checkout through
+# a read-only bind mount, so a land whose checkout was edited meanwhile failed with `tar: .: file
+# changed as we read it` (land run 01797155294950201000), and the lint judged whatever the tree held
+# then -- files no commit has. The sha is read once, here, and `git archive` of it is the whole
+# input: no history, no host build cache and no untracked .cargo/config.toml (its sccache wrapper
+# and shared target dir point at paths the container lacks) can reach it, because none is in a
+# commit. MONITOR_LINT_REV names another revision; HEAD is the commit a push or a land is judging.
+SHA="$(git -C "$ROOT" rev-parse --verify "${MONITOR_LINT_REV:-HEAD}^{commit}")" \
+    || { err "lint_linux: FAILED -- no commit to lint (${MONITOR_LINT_REV:-HEAD} in $ROOT)"; exit 1; }
+info "clippy on $PLATFORM ($IMAGE, rustc $RUST_VERSION) over ${SHA:0:12}"
 set +e
-"$DOCKER" run --rm --platform "$PLATFORM" -v "$ROOT":/src:ro \
+git -C "$ROOT" archive --format=tar "$SHA" | "$DOCKER" run -i --rm --platform "$PLATFORM" \
   -v "$TARGET_VOLUME":/cache/target -v "$CARGO_VOLUME":/cache/cargo \
   -e CARGO_TARGET_DIR=/cache/target -e CARGO_HOME=/cache/cargo -e RUSTC_WRAPPER= \
   -e RUSTUP_TOOLCHAIN="$RUST_VERSION" -e WANT_RUST="$RUST_VERSION" -e SENTINEL="$SENTINEL" \
@@ -96,24 +103,11 @@ set +e
     # pipefail and nounset are what the old `a && b` lines and the bare tar pipe lacked: every
     # failure here stops the script, and the SENTINEL below is reachable only past all of them.
     set -euo pipefail
-    # Copy the tree without .git, target, or the host .cargo -- and say so when
-    # the copy fails.
-    #
-    # It used to be `cp -r /src /tmp/src && cd /tmp/src && rm -rf target
-    # .cargo/config.toml`, and on any machine whose repository has a git
-    # fsmonitor socket in it, `cp` cannot stat that socket through the bind
-    # mount and fails. Because the three commands shared one `&&` line, the
-    # failure skipped only the `cd`, and cargo then ran in the image WORKDIR
-    # (`/tmp`) and reported `could not find Cargo.toml in /tmp` -- a message
-    # naming neither the cause nor the directory it was in.
-    #
-    # tar with excludes, because clippy needs none of the three: no history,
-    # no host build cache, and -- the reason the host config must not leak --
-    # no sccache wrapper and no shared target dir, either of which would point
-    # the container at paths that do not exist inside it.
+    # The commit arrives on stdin as a tar (git archive). It once came from a `cp -r` of a bind
+    # mount, which failed on a git fsmonitor socket and then ran cargo in /tmp with a message that
+    # named neither; then from a tar of that mount, which read a tree that moved under it.
     mkdir -p /tmp/src
-    tar -C /src --exclude=./.git --exclude=./target --exclude=./.cargo -cf - . \
-      | tar -C /tmp/src -xf -
+    tar -C /tmp/src -xf -
     cd /tmp/src
     test -f Cargo.toml || { echo "the copy produced no Cargo.toml" >&2; exit 1; }
     ver="$(rustc --version)"
@@ -123,12 +117,17 @@ set +e
     esac
     cargo clippy --workspace --all-targets --all-features -- -D warnings
     echo "$SENTINEL $ver"' >"$LOG" 2>&1
-rc=$?
+status=("${PIPESTATUS[@]}")
 set -e
+rc="${status[1]}"
 # A signal's exit (130 INT, 143 TERM) is the caller stopping the step, not a lint verdict: pass it
 # on as the trap would, whichever of the status and the trap bash happens to act on first.
 case "$rc" in 130|143) exit "$rc" ;; esac
 [ "$rc" -eq 0 ] || fail_with "the container exited $rc"
+# After the container's verdict, so a container that died first shows its own reason. A reader that
+# stopped once it had a whole archive (tar refuses a truncated one, and the sentinel needs its
+# Cargo.toml) ends git archive with SIGPIPE (141): that is not a failure; any other status is.
+case "${status[0]}" in 0|141) ;; *) fail_with "git archive of $SHA exited ${status[0]}" ;; esac
 # Exit 0 is not proof: the verdict is the sentinel, on the pinned compiler.
 got="$(grep -m 1 "^$SENTINEL " "$LOG" || true)"
 [ -n "$got" ] || fail_with "the container exited 0 but never reported clippy clean (no $SENTINEL line)"
