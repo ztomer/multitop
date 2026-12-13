@@ -1,0 +1,10 @@
+# The Android lint ids whose verdict moves when a THIRD PARTY publishes a release (MON.ANDROIDLINTNEWER).
+# android/app/build.gradle.kts sets exactly these `informational`, so a release published upstream never
+# turns the push gate red; tools/android_gate.sh prints each finding as a warning, and the upgrade lane's
+# step (.gatesrc GOH_UPGRADE_STEPS: tools/android_lint_upstream.sh) fails on it, so the upgrade window
+# takes it (loop.db rules.upgrade_window). tools/android_lint_upstream.py fails the push on a listed id
+# whose message is not "A newer version of X than Y is available: Z", and on every id not listed.
+# tests/test_android_lint_upstream.py pins this set: one id per line, the id first, then why.
+GradleDependency            a newer release of a library on Google Maven
+NewerVersionAvailable       a newer release of a library on Maven Central
+AndroidGradlePluginVersion  a newer release of the Android Gradle Plugin or of Gradle

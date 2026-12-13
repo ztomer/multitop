@@ -57,7 +57,23 @@ android {
         abortOnError = true
         checkAllWarnings = true
         checkTestSources = true
-        // No baseline and no disabled id.
+        // No baseline and no disabled id. One severity override: the ids whose
+        // verdict moves when a third party publishes a release (a newer library,
+        // AGP or Gradle) are informational, so an upstream release never turns
+        // the push red; tools/android_gate.sh prints each one, and the upgrade
+        // lane's step (tools/android_lint_upstream.sh) fails on it
+        // (MON.ANDROIDLINTNEWER, android/lint_upstream_ids.txt).
+        informational +=
+            providers
+                .fileContents(rootProject.layout.projectDirectory.file("lint_upstream_ids.txt"))
+                .asText
+                .get()
+                .lines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
+                .map { it.split(Regex("\\s+"))[0] }
+        xmlReport = true
+        xmlOutput = file("build/reports/lint-results-debug.xml")
     }
 
     testOptions {

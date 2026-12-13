@@ -112,6 +112,12 @@ if ! (cd android && ./gradlew --no-daemon --console=plain --stacktrace \
 fi
 ok "ktlint, lint, unit tests, coverage floor ${floor}% and build"
 
+# A newer upstream release (library, AGP, Gradle) is the upgrade window's finding, not a push red
+# (MON.ANDROIDLINTNEWER): lint keeps those ids informational and this prints each one; any other
+# finding in the report, at any severity, still fails here.
+python3 tools/android_lint_upstream.py --report android/app/build/reports/lint-results-debug.xml ||
+    die "the lint report holds a finding that is no upstream-release notice"
+
 python3 tools/android_deprecations.py --self-test >/dev/null ||
     die "android_deprecations.py's self-test failed -- it cannot be trusted"
 if ! python3 tools/android_deprecations.py "$log" android/gradle_deprecations.txt; then

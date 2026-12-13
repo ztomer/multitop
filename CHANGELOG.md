@@ -9,6 +9,16 @@ document for anything before this point.
 
 ## Unreleased
 
+### Changed — a newer upstream release is the upgrade window's finding, not a push red (MON.ANDROIDLINTNEWER)
+
+Android lint's version detectors (GradleDependency, NewerVersionAvailable, AndroidGradlePluginVersion)
+ask Google Maven, Maven Central and services.gradle.org, so a release someone else published turned the
+push gate red with no change here; it blocked v0.70.0. Those three ids, listed in
+`android/lint_upstream_ids.txt`, are now informational: the push gate prints each as a warning and
+still fails on every other finding at any severity, and on a listed id saying anything but "a newer
+version is available". The upgrade lane's step (`tools/android_lint_upstream.sh`, `.gatesrc`
+GOH_UPGRADE_STEPS) re-runs lint afresh and fails naming each newer release.
+
 ### Fixed — a release is titled after what it ships (MON.SHIPTITLEWRONG)
 
 `tools/ship_release.sh` let goh's cut title a stanza from its first list item. monitor writes a

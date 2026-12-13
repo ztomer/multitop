@@ -146,6 +146,11 @@ GOH_PY_LINT_CEILINGS=tools/py_lint_ceilings.json
 # 265 (bench 190 before the thin-LTO bench profile), the rest 35.
 GOH_CI_JOBS=3
 GOH_CI_STEPS='bash tools/coverage_check.sh:[cargo] "$GOH_DIR/gates/rust_gate.sh":tools/fuzz_check.sh:bash tools/android_gate.sh:[cargo] cargo build -p multitop && env -u MULTITOP_LIVE python3 -m pytest tests/ -q -n auto --dist loadscope:cargo test --workspace --all-features --doc:[cargo] python3 tools/bench_check.py --self-test && python3 tools/bench_check.py:[cargo] python3 tools/installed_freshness.py:tools/lint_linux.sh:"$GOH_DIR/gates/structural.sh" --full:tools/checkers.sh:"$GOH_DIR/gates/py_staged.sh" --all .:python3 tools/ratchet_check.py --self-test && python3 tools/ratchet_check.py:bash "$GOH_DIR/gates/python.sh" "$GOH_DIR/checks/check_ci_local_parity.py"'
+# The upgrade window's steps (loop.db rules.upgrade_window): goh's local_ci runs them only on the
+# upgrade lane's branch (GOH_UPGRADE_LANE, default lane-upgrade.*). tools/android_lint_upstream.sh
+# fails on every newer Android library, AGP or Gradle release, which the push gate only prints
+# (MON.ANDROIDLINTNEWER: an upstream release turned the push red and blocked v0.70.0).
+GOH_UPGRADE_STEPS='bash tools/android_lint_upstream.sh'
 
 # The agent's MCP server (`multitop-agent mcp`), judged on the wire by goh's
 # check_mcp_wire.py (queue MCP.MON). HOME is the gate's scratch directory, so
