@@ -37,10 +37,18 @@ fn wait_reaps_the_child_and_says_when_there_is_none() {
     assert_eq!((again.code, again.signalled), (-1, false));
 }
 
+/// A NUL byte in the command cannot be quoted into any shell word; `wrap`
+/// refuses it rather than emitting it (MT.SHLEX).
+#[test]
+fn a_command_with_a_nul_byte_is_refused_by_wrap() {
+    assert_eq!(script::wrap("echo a\0b", false), None);
+    assert_eq!(script::wrap("echo a\0b", true), None);
+}
+
 #[test]
 fn a_password_run_waits_for_the_password_before_the_command() {
-    let plain = script::wrap("true", false);
-    let with = script::wrap("true", true);
+    let plain = script::wrap("true", false).unwrap();
+    let with = script::wrap("true", true).unwrap();
     assert!(!plain.contains(PW_READY_SENTINEL));
     let ready = with.find(PW_READY_SENTINEL).unwrap();
     let body = with.find(&plain).unwrap();

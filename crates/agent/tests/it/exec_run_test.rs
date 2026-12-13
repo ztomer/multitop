@@ -354,14 +354,12 @@ fn the_login_shells_own_startup_noise_is_not_in_the_log() {
     // without zsh dotfiles, such as CI's ubuntu-latest runner): with stderr on
     // its own pty slave, bash -i must not emit job-control ioctl errors on
     // startup or `exit` on teardown into the operator's stderr stream.
-    let bash_wrapped = multitop_agent::exec::script::wrap("printf 'a\\nb\\n'", false).replacen(
-        "if command -v zsh >/dev/null 2>&1",
-        "if false",
-        1,
-    );
+    let bash_wrapped = multitop_agent::exec::script::wrap("printf 'a\\nb\\n'", false)
+        .expect("no NUL in the command")
+        .replacen("if command -v zsh >/dev/null 2>&1", "if false", 1);
     let r_bash = exec(&format!(
         "/bin/sh -c {}",
-        multitop_agent::exec::script::sh_quote(&bash_wrapped)
+        shlex::try_quote(&bash_wrapped).expect("no NUL in the script")
     ))
     .expect("the bash-wrapped command ran");
     assert_eq!(

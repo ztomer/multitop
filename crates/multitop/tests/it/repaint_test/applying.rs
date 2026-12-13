@@ -203,7 +203,7 @@ async fn upgrade_stderr_progress_collapses_to_one_line() {
     // the end. Separate writes with sleeps, because a single write carrying
     // the whole sequence would collapse inside one paint even before the fix
     // and prove nothing. No inner quotes, so the whole thing survives
-    // `sh_quote`.
+    // `shlex::try_quote`.
     let _g = isolate().await;
     let script = concat!(
         "i=1; while [ $i -le 5 ]; do ",
@@ -299,7 +299,7 @@ async fn a_block_repainted_ten_times_stays_one_block_in_the_log() {
     // a cursor-up between each pass. Ten passes used to be twenty lines.
     let _g = isolate().await;
     // Ten passes over a two-line block: print both lines, then move back up
-    // over them. No inner quotes, so the whole thing survives `sh_quote`.
+    // over them. No inner quotes, so the whole thing survives `shlex::try_quote`.
     let script = concat!(
         "i=1; while [ $i -le 10 ]; do ",
         r"printf 'layer one: step %s\n' $i; ",
@@ -390,7 +390,7 @@ async fn a_block_rewound_trailing_its_choreography_stays_one_block() {
     // block, so the cursor sits on content; each tick redraws from below
     // with the erase-and-up choreography trailing (`\r<ESC>[2K<ESC>[1A…`).
     // Three ticks used to be three copies of the block plus the choreography
-    // as text. No inner quotes, so the whole thing survives `sh_quote`.
+    // as text. No inner quotes, so the whole thing survives `shlex::try_quote`.
     let _g = isolate().await;
     let script = concat!(
         r"printf 'A1\nB1'; ",

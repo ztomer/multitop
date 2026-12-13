@@ -99,7 +99,7 @@ fn remote_lock_path() -> String {
 ///
 /// Resolved through `target`, so it is held to the same refusal rules the
 /// upgrade path is: a loopback target answers a different question and is
-/// refused rather than quietly probed. The agent's own `sh_quote` does the
+/// refused rather than quietly probed. `shlex::try_quote` does the
 /// quoting, for the reason the release script had to learn the hard way --
 /// hand-written quoting of a path is how a probe ends up asking about a
 /// filename that does not exist.
@@ -114,7 +114,9 @@ fn probe(script: &str) -> bool {
     ) else {
         return false;
     };
-    let sh = multitop::ssh_opts::sh_quote(script);
+    let Ok(sh) = shlex::try_quote(script) else {
+        return false;
+    };
     multitop_spawn::command("ssh")
         .args([
             "-o",

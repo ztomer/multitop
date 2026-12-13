@@ -39,6 +39,9 @@ rmcp = { version = "3.9", default-features = false, features = ["server", "trans
 # rmcp is async and nothing else in the agent is: one current-thread runtime,
 # built by `mcp::run` for the session, is the only place tokio runs.
 tokio = { version = "1", default-features = false, features = ["rt", "io-std", "io-util"] }
+# Shell quoting for every value that reaches a remote or child shell
+# (MT.SHLEX): try_quote refuses a NUL byte and handles interactive `!`/`^`.
+shlex = "2.0.1"
 
 # libc deprecated its Mach bindings (mach_host_self / mach_task_self) in favour
 # of mach2; house rule: migrate on sight, never suppress the warning.

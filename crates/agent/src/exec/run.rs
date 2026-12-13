@@ -205,8 +205,7 @@ fn execute<W: Write>(req: &Request, out: &mut Watched<W>, seq: &mut u32) -> pty:
         None
     };
 
-    let script = wrap(req.command, req.password.is_some());
-    let Some(argv) = shell_argv(&script) else {
+    let Some(argv) = wrap(req.command, req.password.is_some()).and_then(|s| shell_argv(&s)) else {
         send_out(
             out,
             Stream::Stderr,

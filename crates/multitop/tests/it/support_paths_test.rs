@@ -130,7 +130,7 @@ async fn a_host_or_user_with_whitespace_in_it_is_refused() {
 
     // Shell metacharacters are *not* rejected, and do not need to be: the host
     // reaches `ssh` as an argv element, and the one place it reaches a remote
-    // shell — the bootstrap script — puts it through `sh_quote` first. This
+    // shell — the bootstrap script — puts it through `shlex::try_quote` first. This
     // pins that, so a future caller that interpolates it raw has a test to
     // break rather than a silent hole.
     assert!(config::validate_host("a$(id)").is_ok());
@@ -138,7 +138,8 @@ async fn a_host_or_user_with_whitespace_in_it_is_refused() {
         multitop::ssh::Mode::Monitor,
         "a$(id)",
         multitop_agent::SortBy::Cpu,
-    );
+    )
+    .unwrap();
     assert!(
         script.contains("'a$(id)'"),
         "the host reached the remote shell unquoted:\n{script}"
@@ -310,10 +311,27 @@ async fn no_ssh_command_asks_for_a_pty() {
     assert!(args.contains(&"root@web-01".to_string()), "{args:?}");
 }
 
+/// A NUL byte in the host cannot survive any shell word: the bootstrap is
+/// refused rather than sent with the host truncated or the NUL emitted raw
+/// (MT.SHLEX).
+#[test]
+fn a_host_with_a_nul_byte_is_refused_by_the_bootstrap() {
+    let r = multitop::ssh::bootstrap_script(
+        multitop::ssh::Mode::Monitor,
+        "web\0-01",
+        multitop_agent::SortBy::Cpu,
+    );
+    assert_eq!(
+        r.map_err(|e| e.kind()),
+        Err(std::io::ErrorKind::InvalidInput),
+        "a NUL host reached the bootstrap script"
+    );
+}
+
 /// The exec bootstrap is an argument, so what is *in* that argument matters.
 #[test]
 fn the_exec_bootstrap_argument_carries_no_user_data() {
-    let arg = multitop::ssh::exec_bootstrap_arg();
+    let arg = multitop::ssh::exec_bootstrap_arg().unwrap();
     assert!(
         arg.starts_with("sh -c '"),
         "must be quoted for the login shell, which parses it: {arg}"

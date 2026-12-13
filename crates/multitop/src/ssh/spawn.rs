@@ -92,7 +92,7 @@ pub async fn spawn_agent(server: &Server, mode: Mode, sort: SortBy) -> io::Resul
     if is_local(server) {
         return spawn_local_agent(mode, sort);
     }
-    let script = bootstrap_script(mode, &server.host, sort);
+    let script = bootstrap_script(mode, &server.host, sort)?;
     let mut cmd = ssh_command(server);
     cmd.arg("sh")
         .stdin(Stdio::piped())
@@ -130,7 +130,7 @@ pub async fn spawn_exec(server: &Server, request: &ExecFrame) -> io::Result<Exec
         c
     } else {
         let mut c = ssh_command(server);
-        c.arg(exec_bootstrap_arg());
+        c.arg(exec_bootstrap_arg()?);
         c
     };
     let mut child = cmd

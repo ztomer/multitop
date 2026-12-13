@@ -284,11 +284,6 @@ impl Mode {
     }
 }
 
-#[must_use]
-pub fn sh_quote(s: &str) -> String {
-    format!("'{}'", s.replace('\'', r"'\''"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -340,30 +335,55 @@ mod tests {
         let _ = Arch::Aarch64.binary();
     }
 
-    #[test]
-    fn sh_quote_empty() {
-        assert_eq!(sh_quote(""), "''");
+    /// Values reach a remote shell through `shlex::try_quote` (MT.SHLEX). The
+    /// claim is that each survives a POSIX shell parse unchanged, not any one
+    /// spelling of the quotes.
+    fn round_trips(s: &str) {
+        let quoted = shlex::try_quote(s).expect("no NUL, so quotable");
+        assert_eq!(
+            shlex::split(&quoted),
+            Some(vec![s.to_string()]),
+            "{s:?} quoted as {quoted:?} did not parse back to itself"
+        );
     }
 
     #[test]
-    fn sh_quote_simple() {
-        assert_eq!(sh_quote("hello"), "'hello'");
+    fn quote_round_trips_the_empty_string() {
+        round_trips("");
     }
 
     #[test]
-    fn sh_quote_single_quotes() {
-        assert_eq!(sh_quote("it's"), "'it'\\''s'");
+    fn quote_round_trips_a_plain_word() {
+        round_trips("hello");
     }
 
     #[test]
-    fn sh_quote_idempotent() {
+    fn quote_round_trips_a_single_quote() {
+        round_trips("it's");
+    }
+
+    #[test]
+    fn quote_round_trips_shell_metacharacters() {
+        for s in [
+            "a b", "$HOME", "`id`", "$(id)", "a\\b", "x\"y", "!x ^y", "a\nb", "*; rm",
+        ] {
+            round_trips(s);
+        }
+    }
+
+    #[test]
+    fn quote_nests() {
         let s = "test 'quote' here";
-        let once = sh_quote(s);
-        let twice = sh_quote(&once);
-        // sh_quote(sh_quote(x)) should be safely nested
-        assert!(twice.contains("test"));
-        assert!(twice.contains("quote"));
-        assert!(twice.contains("here"));
+        let once = shlex::try_quote(s).expect("quotable").into_owned();
+        let twice = shlex::try_quote(&once).expect("quotable");
+        let inner = shlex::split(&twice).expect("parses");
+        assert_eq!(inner, vec![once.clone()]);
+        assert_eq!(shlex::split(&inner[0]), Some(vec![s.to_string()]));
+    }
+
+    #[test]
+    fn quote_refuses_a_nul_byte() {
+        assert!(shlex::try_quote("a\0b").is_err());
     }
 }
 

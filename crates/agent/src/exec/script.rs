@@ -20,9 +20,12 @@ use super::{
 ///
 /// The login-and-interactive shells are what make an alias like `ud` resolve,
 /// which is what most people actually put in `upgrade_cmd`.
+///
+/// `None` when `command` holds a NUL byte: no shell word can carry one, so it
+/// is refused rather than quoted into a truncated command (MT.SHLEX).
 #[must_use]
-pub fn wrap(command: &str, with_password: bool) -> String {
-    let quoted = sh_quote(command);
+pub fn wrap(command: &str, with_password: bool) -> Option<String> {
+    let quoted = shlex::try_quote(command).ok()?;
     let inner = quoted.replace('\'', r"'\''");
     // The command is bracketed between two bare-word markers. Bare words on
     // purpose: they pass through three levels of shell quoting unchanged.
@@ -49,15 +52,15 @@ pub fn wrap(command: &str, with_password: bool) -> String {
          else sh -c '{bracket}'; fi"
     );
     if !with_password {
-        return body;
+        return Some(body);
     }
-    format!(
+    Some(format!(
         "stty -echo 2>/dev/null; printf '{PW_READY_SENTINEL}\\n'; IFS= read -r __mt_pw; \
          stty echo 2>/dev/null; printf '%s\\n' \"$__mt_pw\" | sudo -S -p '' -v 2>/dev/null; \
          __mt_rc=$?; unset __mt_pw; \
          if [ $__mt_rc -ne 0 ]; then printf '{SUDO_FAILED_SENTINEL}\\n'; exit {SUDO_FAILED_CODE}; fi; \
          {body}"
-    )
+    ))
 }
 
 /// `/bin/sh -c <script>`, as C strings built before any fork.
@@ -68,10 +71,4 @@ pub fn shell_argv(script: &str) -> Option<Vec<CString>> {
         CString::new("-c").ok()?,
         CString::new(script).ok()?,
     ])
-}
-
-/// Single-quote for a POSIX shell.
-#[must_use]
-pub fn sh_quote(s: &str) -> String {
-    format!("'{}'", s.replace('\'', r"'\''"))
 }

@@ -24,6 +24,9 @@ tokio-stream = { version = "0.1.19", default-features = false }
 # framing and id matching are upstream's.
 rmcp = { version = "3.9", default-features = false, features = ["client", "transport-async-rw"] }
 libc = "0.2"
+# Shell quoting for every value that reaches a remote or child shell
+# (MT.SHLEX): try_quote refuses a NUL byte and handles interactive `!`/`^`.
+shlex = "2.0.1"
 toml = { version = "1", default-features = false, features = ["parse", "serde", "display"] }
 # Writes back without reformatting. `toml` reconstructs a file from its parsed
 # value, which silently drops every comment and blank line the user wrote.

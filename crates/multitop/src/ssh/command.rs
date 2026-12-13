@@ -1,9 +1,10 @@
 use crate::config::Server;
 use crate::ssh_opts::{
-    active_multiplex_opts, sh_quote, Mode, HASH_AARCH64, HASH_X86_64, NEED_AGENT, SSH_OPTS,
+    active_multiplex_opts, Mode, HASH_AARCH64, HASH_X86_64, NEED_AGENT, SSH_OPTS,
 };
 use multitop_agent::SortBy;
 use std::fmt::Write;
+use std::io;
 use tokio::process::Command;
 
 //  and then never happens again for that build.
@@ -24,9 +25,15 @@ pub fn agent_path(hash: &str) -> String {
 /// The script resolves the architecture itself so a cache hit is one round
 /// trip on every host, rather than guessing an architecture locally and
 /// paying an extra round trip whenever the guess is wrong.
-#[must_use]
-pub fn bootstrap_script(mode: Mode, display_ip: &str, sort: SortBy) -> String {
-    format!(
+///
+/// # Errors
+///
+/// `InvalidInput` if `display_ip` holds a NUL byte, which no shell word can
+/// carry (MT.SHLEX): refused here rather than sent truncated.
+pub fn bootstrap_script(mode: Mode, display_ip: &str, sort: SortBy) -> io::Result<String> {
+    let ip =
+        shlex::try_quote(display_ip).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+    Ok(format!(
         "LC_ALL=C; LANG=C; export LC_ALL LANG\n\
          M=$(uname -m)\n\
          case \"$M\" in\n\
@@ -41,9 +48,8 @@ pub fn bootstrap_script(mode: Mode, display_ip: &str, sort: SortBy) -> String {
         x86 = agent_path(HASH_X86_64),
         arm = agent_path(HASH_AARCH64),
         mode = mode.word(),
-        ip = sh_quote(display_ip),
         sort = sort.word(),
-    )
+    ))
 }
 
 /// Command that receives the agent on stdin and installs it atomically.
@@ -145,8 +151,11 @@ pub const NEED_AGENT_CODE: i32 = 3;
 /// `["sh", "-c", script]` loses every quote in `script` -- measured too: `$(uname
 /// -m)` was evaluated by the login shell and the case fell through to "no
 /// agent".
-#[must_use]
-pub fn exec_bootstrap_arg() -> String {
+///
+/// # Errors
+///
+/// `InvalidInput` if the script cannot be quoted (a NUL byte, MT.SHLEX).
+pub fn exec_bootstrap_arg() -> io::Result<String> {
     let script = format!(
         "M=$(uname -m); \
          case \"$M\" in \
@@ -159,7 +168,9 @@ pub fn exec_bootstrap_arg() -> String {
         x86 = agent_path(HASH_X86_64),
         arm = agent_path(HASH_AARCH64),
     );
-    format!("sh -c {}", sh_quote(&script))
+    let quoted =
+        shlex::try_quote(&script).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+    Ok(format!("sh -c {quoted}"))
 }
 
 /// Parse a `===NEEDAGENT=== <arch>` line into its architecture field.

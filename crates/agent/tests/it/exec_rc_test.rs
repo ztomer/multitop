@@ -31,7 +31,7 @@ fn an_alias_from_the_operators_rc_file_resolves() {
     }
     let out = multitop_spawn::command("/bin/sh")
         .arg("-c")
-        .arg(wrap(ALIAS, false))
+        .arg(wrap(ALIAS, false).expect("no NUL in the alias"))
         .env("HOME", home.path())
         .output()
         .expect("the wrapper ran");
@@ -51,7 +51,7 @@ fn without_the_rc_file_the_alias_is_not_there() {
     let home = tempfile::tempdir().expect("an empty HOME");
     let out = multitop_spawn::command("/bin/sh")
         .arg("-c")
-        .arg(wrap(ALIAS, false))
+        .arg(wrap(ALIAS, false).expect("no NUL in the alias"))
         .env("HOME", home.path())
         .output()
         .expect("the wrapper ran");
