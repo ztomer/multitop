@@ -9,6 +9,14 @@ document for anything before this point.
 
 ## Unreleased
 
+### Changed — the Android gate starts no process per value (MON.GATESHVALUES)
+
+`tools/android_gate.sh` read the build host from two `uname` starts, the end-to-end binary's path from
+a substitution of a `python3 -c` pipe, and the APK's ABI list from another; goh's sh-values check
+(SP6) warns of each and turns red on its grace end. The host now comes from bash's `$OSTYPE` and
+`$HOSTTYPE`, spelled as uname spells it (`tests/test_android_gate.py` holds it to `os.uname()`), the
+binary from `tools/android_e2e_binary.py`, and the ABI check exits non-zero itself.
+
 ### Changed — a newer upstream release is the upgrade window's finding, not a push red (MON.ANDROIDLINTNEWER)
 
 Android lint's version detectors (GradleDependency, NewerVersionAvailable, AndroidGradlePluginVersion)

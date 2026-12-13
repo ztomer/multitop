@@ -24,12 +24,21 @@
 # directions of that rule are testable on one machine.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-GOH="${GOH_DIR:-${GOH:-$HOME/Projects/gates_of_heck}}"
+GOH="${GOH_DIR:-${GOH:-$HOME/.local/share/goh/root}}"
 # shellcheck source=/dev/null # goh's tui/lib.sh: outside this repo; gates_of_heck lints it
 . "$GOH/tui/lib.sh"
 
-os="${MONITOR_ANDROID_BUILD_OS:-$(uname -s)}"
-arch="${MONITOR_ANDROID_BUILD_ARCH:-$(uname -m)}"
+# The host, read in process (no `uname` started per value): bash's own $OSTYPE and $HOSTTYPE,
+# spelled as uname spells them (Apple silicon's bash says aarch64 where uname says arm64).
+case "$OSTYPE" in
+    darwin*) os=Darwin ;;
+    linux*) os=Linux ;;
+    *) os="$OSTYPE" ;;
+esac
+arch="$HOSTTYPE"
+[ "$os/$arch" = Darwin/aarch64 ] && arch=arm64
+os="${MONITOR_ANDROID_BUILD_OS:-$os}"
+arch="${MONITOR_ANDROID_BUILD_ARCH:-$arch}"
 case "$os/$arch" in
     Darwin/arm64 | Linux/x86_64 | Linux/aarch64) ;;
     *) die "unsupported build host $os/$arch -- the Android gate runs on macOS/arm64, Linux/x86_64 or Linux/aarch64 only" ;;
@@ -39,34 +48,11 @@ if [ "${1:-}" = --check-host ]; then
     exit 0
 fi
 
-# The end-to-end test (ServeEndToEndTest, ROADMAP A2.5) drives the REAL
-# `multitop --serve` over pinned TLS, so the gate builds it and names it. It is
-# a test build (MON.ANDROIDGATEGUARD): the `test-suite` feature makes a real
-# kill, journal or renice refuse, and the build's own `e2e` profile keeps it out
-# of target/debug/multitop, which a person runs by hand. The path and the
-# features come from cargo itself (the build dir is per machine, never
-# target/), and a build cargo reports without the feature is refused.
-# MONITOR_ANDROID_CARGO stands in for cargo, so the refusal is testable.
-e2e_binary() {
-    "${MONITOR_ANDROID_CARGO:-cargo}" build -p multitop --profile e2e --features test-suite \
-        --message-format=json-render-diagnostics </dev/null |
-        python3 -c '
-import json, sys
-exe = None
-for line in sys.stdin:
-    m = json.loads(line)
-    if m.get("reason") == "compiler-artifact" and m["target"]["name"] == "multitop" and m.get("executable"):
-        exe, features = m["executable"], m.get("features", [])
-        if "test-suite" not in features:
-            sys.exit(f"cargo built {exe} without the test-suite feature (features: {features}): its real kill, journal and renice would act")
-if exe:
-    print(exe)
-'
-}
+# The end-to-end test drives the REAL `multitop --serve`: tools/android_e2e_binary.py builds the
+# guarded test build (MON.ANDROIDGATEGUARD) and prints its path, refusing one without the feature.
 if [ "${1:-}" = --e2e-binary ]; then
     # Only the end-to-end binary: build it and print its path (tests/test_android_gate.py).
-    e2e_binary
-    exit
+    exec python3 tools/android_e2e_binary.py
 fi
 
 # The SDK. Never skipped: a missing SDK is a red gate that says how to fix it.
@@ -86,7 +72,7 @@ command -v java >/dev/null 2>&1 || die "no JDK on PATH -- install one (macOS: br
 export ANDROID_HOME="$sdk"
 
 command -v cargo >/dev/null 2>&1 || die "no cargo on PATH -- the Android end-to-end test needs multitop built (rustup.rs)"
-MULTITOP_BIN="$(e2e_binary)" || die "building the guarded multitop failed -- the Android end-to-end test drives it"
+MULTITOP_BIN="$(python3 tools/android_e2e_binary.py)" || die "building the guarded multitop failed -- the Android end-to-end test drives it"
 [ -x "$MULTITOP_BIN" ] || die "cargo built no multitop executable (got '$MULTITOP_BIN')"
 export MULTITOP_BIN
 ok "multitop built for the end-to-end test, with the test-suite guard"
@@ -130,10 +116,11 @@ ok "deprecations held by the ratchet, none new"
 
 apk=android/app/build/outputs/apk/debug/app-debug.apk
 [ -f "$apk" ] || die "Gradle reported success but wrote no $apk"
-bad="$(python3 -c '
+python3 - "$apk" <<'PY' || die "the APK packages non-64-bit ABIs (abiFilters in android/app/build.gradle.kts)"
 import sys, zipfile
 abis = {n.split("/")[1] for n in zipfile.ZipFile(sys.argv[1]).namelist() if n.startswith("lib/") and n.count("/") >= 2}
-print(" ".join(sorted(abis - {"arm64-v8a", "x86_64"})))
-' "$apk")"
-[ -z "$bad" ] || die "the APK packages non-64-bit ABIs: $bad (abiFilters in android/app/build.gradle.kts)"
+bad = " ".join(sorted(abis - {"arm64-v8a", "x86_64"}))
+if bad:
+    sys.exit(f"non-64-bit ABIs: {bad}")
+PY
 ok "64-bit ABIs only"

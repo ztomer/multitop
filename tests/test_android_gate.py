@@ -20,7 +20,11 @@ GATE = ROOT / "tools" / "android_gate.sh"
 
 
 def _goh() -> str:
-    for candidate in (os.environ.get("GOH_DIR"), ROOT / ".gates_of_heck", Path.home() / "Projects" / "gates_of_heck"):
+    for candidate in (
+        os.environ.get("GOH_DIR"),
+        ROOT / ".gates_of_heck",
+        Path.home() / ".local" / "share" / "goh" / "root",
+    ):
         if candidate and (Path(candidate) / "tui" / "lib.sh").is_file():
             return str(candidate)
     raise AssertionError("no gates_of_heck checkout (GOH_DIR) -- the gate sources its tui/lib.sh")
@@ -162,3 +166,14 @@ def test_the_plain_build_build_sh_makes_has_no_test_suite_feature():
     _check(bins, proc.stdout[-2000:])
     features = [m["features"] for m in bins]
     _check(all("test-suite" not in f for f in features), str(features))
+
+
+def test_the_host_is_read_in_process_and_spelled_as_uname_spells_it():
+    """No override: the gate names this host as `uname -s`/`uname -m` would (os.uname here),
+    from bash's $OSTYPE/$HOSTTYPE, never a `uname` started per value (MON.GATESHVALUES)."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("MONITOR_ANDROID_BUILD_")}
+    proc = _proc(["bash", str(GATE), "--check-host"], {**env, "GOH_DIR": _goh(), "NO_COLOR": "1"})
+    u = os.uname()
+    out = proc.stdout + proc.stderr
+    _check(proc.returncode == 0, out)
+    _check(f"build host {u.sysname}/{u.machine}" in out, out)
