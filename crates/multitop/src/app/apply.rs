@@ -117,6 +117,7 @@ impl App {
                 p.last_monitor = Some(payload.clone());
                 let lines = crate::render_payload::render_payload(payload, dims, sort, pal);
                 p.last_frame = Some(lines.clone());
+                p.last_frame_kind = crate::panel::Body::Frame;
                 match p.mode {
                     Mode::Monitor => p.show_frame(lines),
                     Mode::Graphs => {
@@ -193,6 +194,8 @@ impl App {
             return false;
         };
         p.last_frame = Some(lines);
+        // Every `Frame` is the monitor task's own line: a reason or a status.
+        p.last_frame_kind = crate::panel::Body::Prose;
         // Only paint it if stats is what the user is looking at.
         if p.mode == Mode::Monitor {
             p.show_last_frame(&self.palette_view);

@@ -233,12 +233,29 @@ impl Placeholder {
     }
 }
 
+/// What a pane's body is, which decides how it meets a width it was not
+/// written for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Body {
+    /// Rendered by the agent to the panel's size: a narrower pane truncates
+    /// it, since wrapping would scramble its columns.
+    Frame,
+    /// The app's own prose -- a reason, a status: it has nothing to shed, so
+    /// a narrower pane wraps it rather than losing the end.
+    Prose,
+}
+
 #[derive(Clone, Debug)]
 pub struct Panel {
     pub server: Server,
     pub mode: Mode,
     pub gen: u64,
     pub last_frame: Option<Vec<String>>,
+    /// Whether `last_frame` is the app's own prose (a status or error line
+    /// from the monitor task) rather than a frame the agent rendered to the
+    /// pane's size. Kept beside it so switching views and back restores the
+    /// frame as what it is.
+    pub last_frame_kind: Body,
     pub last_fetch: Option<FetchSnapshot>,
     pub last_upgrade: RingLines,
     pub upgrade_state: UpgradeState,
@@ -261,6 +278,13 @@ pub struct Panel {
     /// Which placeholder `view` is, while it is one: redrawn when the palette
     /// changes, because no renderer owns it.
     placeholder: Option<Placeholder>,
+    /// Whether `view` is prose the app wrote -- a reason, a status -- which
+    /// `ui::pane_lines` wraps to the pane's width, rather than a rendered frame
+    /// it truncates. A rendered frame is laid out to the panel already and
+    /// wrapping it would scramble its columns; prose has nothing to shed, so
+    /// truncating it loses the end of the sentence, which at 45 columns was
+    /// what the error actually was (MON.PANELERRWRAP).
+    pub view_kind: Body,
     /// How far the pane the user is *currently looking at* is scrolled back.
     pub scroll_offset: usize,
     /// Where the Upgrade log was left, kept separately so leaving that view and
@@ -312,6 +336,7 @@ impl Panel {
             mode: Mode::Monitor,
             gen: 0,
             last_frame: None,
+            last_frame_kind: Body::Frame,
             last_fetch: None,
             last_upgrade: RingLines::new(crate::config::DEFAULT_UPGRADE_HISTORY_LINES),
             upgrade_state: UpgradeState::NIL,
@@ -329,6 +354,7 @@ impl Panel {
             // indistinguishable from a hung SSH session or a dead app.
             view: Placeholder::Connecting.lines(&pal),
             placeholder: Some(Placeholder::Connecting),
+            view_kind: Body::Frame,
             scroll_offset: 0,
             upgrade_scroll_offset: 0,
             notes: Vec::new(),
@@ -394,6 +420,7 @@ impl Panel {
     /// [`Panel::show_frame`] instead -- they carry their own row 0.
     pub fn show_body(&mut self, lines: impl IntoIterator<Item = String>) {
         self.placeholder = None;
+        self.view_kind = Body::Prose;
         self.view = std::iter::once(String::new()).chain(lines).collect();
     }
 
@@ -408,6 +435,7 @@ impl Panel {
     /// sentence -- and the end of a notice is the part that says what to do.
     pub fn show_frame(&mut self, lines: Vec<String>) {
         self.placeholder = None;
+        self.view_kind = Body::Frame;
         self.view = lines;
     }
 
@@ -459,6 +487,7 @@ impl Panel {
     pub fn show_last_frame(&mut self, pal: &PaletteView) {
         if let Some(lines) = self.last_frame.clone() {
             self.show_frame(lines);
+            self.view_kind = self.last_frame_kind;
         } else {
             self.view = Placeholder::Waiting.lines(pal);
             self.placeholder = Some(Placeholder::Waiting);

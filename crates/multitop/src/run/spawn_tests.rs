@@ -48,3 +48,48 @@ fn a_host_that_cannot_be_reached_says_why() {
         );
     }
 }
+
+/// The screen as rows of text, the pane's border and padding trimmed, so a
+/// sentence wrapped over several rows can be read back as one.
+fn pane_text(screen: &str, cols: u16) -> String {
+    let chars: Vec<char> = screen.chars().collect();
+    chars
+        .chunks(usize::from(cols))
+        .map(|row| {
+            row.iter()
+                .collect::<String>()
+                .trim_matches(|c: char| c.is_whitespace() || "\u{2502}\u{2503}".contains(c))
+                .to_string()
+        })
+        .filter(|row| !row.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// A reason wider than the pane wraps inside it rather than losing its end.
+///
+/// At 45 columns `ssh: connect to host ... Operation timed out` was cut at the
+/// pane's right edge (MON.PANELERRWRAP, found by MON.RESIZECHECK), and the
+/// part that fell off -- what actually went wrong -- is the part the user
+/// needs.
+#[test]
+fn a_long_reason_wraps_inside_a_narrow_panel() {
+    let _g = crate::password_store::lock_for_test();
+    crate::password_store::enable_mock_store();
+    crate::password_store::clear_mock_store();
+    let reason = "ssh: connect to host 198.51.100.7 port 22: Operation timed out";
+    let cols = 45u16;
+    let screen = screen_after(error_line(reason), cols);
+    let text = pane_text(&screen, cols);
+    assert!(
+        text.contains(reason),
+        "{cols} columns: the reason was cut, not wrapped:\n{}",
+        screen
+            .chars()
+            .collect::<Vec<_>>()
+            .chunks(usize::from(cols))
+            .map(|r| r.iter().collect::<String>())
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+}

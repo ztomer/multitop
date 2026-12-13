@@ -325,6 +325,16 @@ fn pane_body(
             target_cols,
             scroll_offset,
         )
+    } else if p.view_kind == crate::panel::Body::Prose && target_cols > 0 {
+        // App prose -- a reason, a status -- wraps to the pane rather than
+        // losing its end at the right edge (MON.PANELERRWRAP). Row 0 is the
+        // banner's and is kept as it is.
+        let mut view = p.view.iter();
+        let mut body: Vec<String> = view.next().cloned().into_iter().collect();
+        body.extend(held);
+        body.extend(view.flat_map(|line| crate::prose::wrap_styled(line, target_cols)));
+        body.extend(shown);
+        visible(&body, height, ORDINARY_PINNED, target_cols, scroll_offset)
     } else if held.is_empty() && shown.is_empty() {
         visible(&p.view, height, ORDINARY_PINNED, target_cols, scroll_offset)
     } else {
