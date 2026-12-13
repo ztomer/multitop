@@ -292,6 +292,7 @@ async fn agent_restarts_after(events: Vec<crossterm::event::Event>) -> u32 {
             vec![server],
             dir.path().join("config.toml"),
             None,
+            multitop::clipboard::Clipboard::default(),
         ),
     )
     .await

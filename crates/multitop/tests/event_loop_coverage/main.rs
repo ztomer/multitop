@@ -91,6 +91,7 @@ async fn run_to_quit(
             servers,
             config_path,
             theme,
+            multitop::clipboard::Clipboard::default(),
         ),
     )
     .await

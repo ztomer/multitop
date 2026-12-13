@@ -71,6 +71,7 @@ async fn a_termination_signal_leaves_through_the_normal_exit() {
             vec![test_server("alpha.example")],
             config_path,
             None,
+            multitop::clipboard::Clipboard::default(),
         ),
     )
     .await
@@ -118,6 +119,7 @@ async fn a_resume_redraws_rather_than_leaving_the_shell_s_output_on_screen() {
             vec![test_server("alpha.example")],
             config_path,
             None,
+            multitop::clipboard::Clipboard::default(),
         ),
     )
     .await

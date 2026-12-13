@@ -116,3 +116,28 @@ async fn test_draw_all_modals() {
     })
     .unwrap();
 }
+
+/// `y` and the palette's `yank` copy the selected host's target through the
+/// clipboard the App carries, and `App::new` carries the fake: no test that
+/// presses `y` starts `pbcopy` or writes the developer's clipboard
+/// (MON.TESTCLIPBOARD).
+#[tokio::test]
+async fn yank_copies_the_selected_target_through_the_fake_clipboard() {
+    let _g = isolate().await;
+    let mut app = App::new(vec![test_server("srv-alpha"), test_server("srv-beta")]);
+    let multitop::clipboard::Clipboard::Fake(copied) = app.clipboard.clone() else {
+        panic!("App::new carries the system clipboard");
+    };
+    let mut keys = Keys::new(2);
+
+    keys.press(&mut app, KeyCode::Char('y'));
+    app.selected_panel = 1;
+    keys.press(&mut app, KeyCode::Char(':'));
+    keys.type_str(&mut app, "yank");
+    keys.press(&mut app, KeyCode::Enter);
+
+    assert_eq!(
+        *copied.lock().unwrap(),
+        vec!["admin@srv-alpha".to_string(), "admin@srv-beta".to_string()]
+    );
+}

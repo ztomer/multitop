@@ -242,6 +242,7 @@ pub async fn event_loop<B, S>(
     servers: Vec<Server>,
     config_path: PathBuf,
     initial_theme: Option<String>,
+    clipboard: crate::clipboard::Clipboard,
 ) -> LoopOutcome
 where
     B: ratatui::backend::Backend,
@@ -267,7 +268,7 @@ where
     #[cfg(not(unix))]
     let mut signals: Option<()> = None;
 
-    let mut app = boot_app(&servers, &config_path, initial_theme.as_deref());
+    let mut app = boot_app(&servers, &config_path, initial_theme.as_deref(), clipboard);
     let (tx, mut rx) = mpsc::channel::<Msg>(512);
     let mut tasks = Tasks::new(servers.len());
 

@@ -77,6 +77,9 @@ pub struct App {
     /// (MON.VAULTNOTENOPANEL); the empty view draws it. Cleared by the next
     /// palette command, so it never outlives the question it answered.
     pub status_note: Option<String>,
+    /// Where `y` and the palette's `yank` put the selected host: the fake from
+    /// [`App::new`], the system clipboard only from the binary's boot path.
+    pub clipboard: crate::clipboard::Clipboard,
 }
 
 pub const LOG_AMORTIZE: usize = 512;

@@ -114,13 +114,16 @@ pub(super) fn boot_app(
     servers: &[Server],
     config_path: &std::path::Path,
     initial_theme: Option<&str>,
+    clipboard: crate::clipboard::Clipboard,
 ) -> App {
-    boot_app_with(
+    let mut app = boot_app_with(
         servers,
         config_path,
         initial_theme,
         crate::background::detect(),
-    )
+    );
+    app.clipboard = clipboard;
+    app
 }
 
 /// The boot path, with the background supplied.

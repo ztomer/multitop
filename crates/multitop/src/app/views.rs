@@ -44,6 +44,7 @@ impl App {
             saved_filters: Vec::new(),
             kill_confirm: None,
             status_note: None,
+            clipboard: crate::clipboard::Clipboard::default(),
         }
     }
 

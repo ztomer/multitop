@@ -186,43 +186,7 @@ pub(super) fn yank_selected_host(app: &App) {
     let Some(panel) = app.panels.get(app.selected_panel) else {
         return;
     };
-    let target = panel.server.target();
-    let text = target.as_ref().to_string();
-    // Try pbcopy (macOS) then xclip/xsel (Linux), best effort.
-    #[cfg(target_os = "macos")]
-    {
-        let _ = multitop_spawn::command("pbcopy")
-            .stdin(std::process::Stdio::piped())
-            .spawn()
-            .and_then(|mut child| {
-                use std::io::Write as _;
-                if let Some(stdin) = child.stdin.as_mut() {
-                    let _ = stdin.write_all(text.as_bytes());
-                }
-                child.wait()
-            });
-    }
-    #[cfg(target_os = "linux")]
-    {
-        for prog in ["xclip", "xsel"] {
-            let mut cmd = multitop_spawn::command(prog);
-            if prog == "xclip" {
-                cmd.args(["-selection", "clipboard"]);
-            }
-            if let Ok(mut child) = cmd.stdin(std::process::Stdio::piped()).spawn() {
-                use std::io::Write as _;
-                if let Some(stdin) = child.stdin.as_mut() {
-                    let _ = stdin.write_all(text.as_bytes());
-                }
-                let _ = child.wait();
-                break;
-            }
-        }
-    }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-    {
-        let _ = text;
-    }
+    app.clipboard.copy(panel.server.target().as_ref());
 }
 
 /// Keep the selection on a panel the user can actually see.

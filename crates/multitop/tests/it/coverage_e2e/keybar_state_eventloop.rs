@@ -185,6 +185,7 @@ async fn drive_event_loop(
             servers,
             config_path,
             None,
+            multitop::clipboard::Clipboard::default(),
         ),
     )
     .await

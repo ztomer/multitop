@@ -307,6 +307,7 @@ async fn dims_after(size: (u16, u16), servers: Vec<Server>, keys: &str) -> (u16,
             servers,
             dir.path().join("config.toml"),
             None,
+            multitop::clipboard::Clipboard::default(),
         ),
     )
     .await

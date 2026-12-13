@@ -148,6 +148,7 @@ impl Harness {
                 servers,
                 config_path,
                 None,
+                multitop::clipboard::Clipboard::default(),
             )
             .await
         });
@@ -218,6 +219,7 @@ impl PacedHarness {
                 servers,
                 cfg_for_task,
                 None,
+                multitop::clipboard::Clipboard::default(),
             )
             .await
         });

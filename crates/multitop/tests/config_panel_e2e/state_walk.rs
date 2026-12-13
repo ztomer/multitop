@@ -202,6 +202,7 @@ impl Harness {
             saved_filters: a.saved_filters.clone(),
             kill_confirm: a.kill_confirm.clone(),
             status_note: a.status_note.clone(),
+            clipboard: a.clipboard.clone(),
         };
         let (tx, rx) = mpsc::channel::<Msg>(256);
         let terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();

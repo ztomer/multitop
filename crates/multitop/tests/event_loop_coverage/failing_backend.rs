@@ -86,6 +86,7 @@ async fn a_terminal_that_fails_mid_frame_reports_it_and_the_upgrades_it_killed()
             vec![test_server("alpha.example")],
             config_path,
             None,
+            multitop::clipboard::Clipboard::default(),
         ),
     )
     .await

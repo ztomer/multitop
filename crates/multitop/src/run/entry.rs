@@ -52,6 +52,8 @@ pub async fn run(
         servers,
         config_path,
         initial_theme,
+        // The one place the real clipboard is chosen (MON.TESTCLIPBOARD).
+        crate::clipboard::Clipboard::System,
     )
     .await;
     // Restore the terminal before saying anything on stderr: writing while raw

@@ -235,6 +235,7 @@ async fn a_terminal_that_goes_away_leaves_through_the_normal_exit() {
             vec![test_server("alpha.example")],
             config_path,
             None,
+            multitop::clipboard::Clipboard::default(),
         ),
     )
     .await
@@ -265,6 +266,7 @@ async fn an_exhausted_event_source_ends_the_loop() {
             vec![test_server("alpha.example")],
             config_path,
             None,
+            multitop::clipboard::Clipboard::default(),
         ),
     )
     .await
