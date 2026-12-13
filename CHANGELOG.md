@@ -9,6 +9,15 @@ document for anything before this point.
 
 ## Unreleased
 
+### Fixed — a release is titled after what it ships (MON.SHIPTITLEWRONG)
+
+`tools/ship_release.sh` let goh's cut title a stanza from its first list item. monitor writes a
+change as a `### Kind — headline` section of prose, so v0.70.0 was titled after the one list item
+it held, an older advisory note, and v0.70.1, which held none, came out bare with the commit
+`release v0.70.1: release`. The title now comes from `tools/release_title.py`: ship's summary when
+it says something, else the release's own headlines joined with "; ". A stanza with no title, or a
+generic one, is refused before anything is committed.
+
 ## v0.70.2 — the vault's rollback anchor pins its key, a re-wrap moves it, and Touch ID reports a tampered vault _(2026-12-12)_
 
 ### Fixed — a tampered vault says so on the Touch ID path (MON.VAULTBIOMETRICMSG)

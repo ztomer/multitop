@@ -21,6 +21,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 KIT = REPO / "tools" / "ship_release.sh"
+TITLER = REPO / "tools" / "release_title.py"
 GATESRC = REPO / ".gatesrc"
 
 _HOME_GOH = Path.home() / "Projects" / "gates_of_heck"
@@ -112,6 +113,7 @@ def _fixture(tmp: Path, *, tree_v: str = "0.1.0", changelog: str = CHANGELOG) ->
     (repo / "tools").mkdir(parents=True)
     (repo / "fuzz").mkdir()
     shutil.copy(KIT, repo / "tools" / "ship_release.sh")
+    shutil.copy(TITLER, repo / "tools" / "release_title.py")
     (repo / "release.sh").write_text(RECORDER)
     (repo / "release.sh").chmod(0o755)
     (repo / "build.sh").write_text(BUILDER)
@@ -248,6 +250,72 @@ def test_a_refused_release_commit_leaves_nothing_staged(tmp_path: Path) -> None:
     assert _run(repo, "git", "status", "--porcelain", "--untracked-files=no").stdout == ""  # noqa: S101
     assert _run(repo, "git", "diff", "--cached", "--name-only").stdout == ""  # noqa: S101
     assert 'version = "0.1.0"' in (repo / "Cargo.toml").read_text()  # noqa: S101
+
+
+# -- the title names what the release ships (MON.SHIPTITLEWRONG) ----------------------------------
+#
+# v0.70.0 was titled "the AVX-512 scalar multiplication advisory": its Unreleased held prose sections
+# under `### Kind — headline (ID)` and ONE list item, an old advisory note, so the cut's "first
+# entry" was the one thing the release did not ship. v0.70.1, with no list item at all, came out as
+# a bare `## v0.70.1` and the commit `release v0.70.1: release`.
+
+FEATURED = """# Changelog
+
+## Unreleased
+
+### Added — the exporter writes every panel to CSV (MON.EXPORTCSV)
+
+A panel's rows can be written to a CSV file from the command line.
+
+### Security — a dependency moved past an advisory (MON.OLDADVISORY)
+- The AVX-512 scalar multiplication advisory covers code this build never runs.
+
+## v0.1.0 — the first _(2026-01-01)_
+
+### Added
+- It exists.
+"""
+
+
+def test_the_title_names_the_releases_own_headline_not_an_unrelated_older_entry(tmp_path: Path) -> None:
+    repo = _fixture(tmp_path, changelog=FEATURED)
+    done = _kit(repo, "0.1.1")
+    assert done.returncode == 0, done.stdout + done.stderr  # noqa: S101
+    head = _run(repo, "git", "log", "-1", "--format=%s").stdout.strip()
+    stanza = re.search(r"^## v0\.1\.1 .*$", (repo / "CHANGELOG.md").read_text(), re.MULTILINE)
+    for said in (head, stanza[0] if stanza else ""):
+        assert "the exporter writes every panel to CSV" in said, said  # noqa: S101
+        assert "AVX" not in said, said  # noqa: S101
+
+
+def test_an_unreleased_of_prose_sections_only_is_titled_from_its_headlines(tmp_path: Path) -> None:
+    prose = FEATURED.replace("### Security — a dependency moved past an advisory (MON.OLDADVISORY)\n", "")
+    prose = prose.replace("- The AVX-512 scalar multiplication advisory covers code this build never runs.\n", "")
+    repo = _fixture(tmp_path, changelog=prose)
+    done = _kit(repo, "0.1.1")
+    assert done.returncode == 0, done.stdout + done.stderr  # noqa: S101
+    head = _run(repo, "git", "log", "-1", "--format=%s").stdout.strip()
+    assert head == "release v0.1.1: the exporter writes every panel to CSV", head  # noqa: S101
+
+
+def test_a_generic_summary_gives_way_to_the_releases_own_headline(tmp_path: Path) -> None:
+    repo = _fixture(tmp_path, changelog=FEATURED)
+    done = _kit(repo, "0.1.1", "release")
+    assert done.returncode == 0, done.stdout + done.stderr  # noqa: S101
+    head = _run(repo, "git", "log", "-1", "--format=%s").stdout.strip()
+    assert head.startswith("release v0.1.1: the exporter writes every panel to CSV"), head  # noqa: S101
+
+
+def test_a_hand_written_stanza_with_no_title_is_refused_and_nothing_is_committed(tmp_path: Path) -> None:
+    bare = FEATURED.replace("## Unreleased\n", "## Unreleased\n\n## v0.1.1\n", 1)
+    repo = _fixture(tmp_path, changelog=bare)
+    before = _run(repo, "git", "rev-parse", "HEAD").stdout
+    done = _kit(repo, "0.1.1")
+    assert done.returncode != 0, done.stdout + done.stderr  # noqa: S101
+    assert "no title" in done.stdout + done.stderr  # noqa: S101
+    assert _run(repo, "git", "rev-parse", "HEAD").stdout == before  # noqa: S101
+    assert _run(repo, "git", "status", "--porcelain", "--untracked-files=no").stdout == ""  # noqa: S101
+    assert not (repo / "tools" / ".release-args").exists()  # noqa: S101
 
 
 # -- the real tree -------------------------------------------------------------------------------

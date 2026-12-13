@@ -14,8 +14,9 @@
 #      `goh ship --version` (a commit decided the number; ship must not override it);
 #      and both musl agents rebuilt with ./build.sh, because the release commit's gate
 #      (tools/check_agent_version.py) refuses agents built from the old number;
-#   2. the `## vVERSION` stanza cut from Unreleased (goh's changelog_cut.py, titled with ship's
-#      --summary when there is one), when the file has none yet;
+#   2. the `## vVERSION` stanza cut from Unreleased (goh's changelog_cut.py), when the file has none
+#      yet, titled by tools/release_title.py: ship's --summary when it says something, else the
+#      release's own `### Kind — headline` lines; a stanza whose title is none or generic is refused;
 #   3. one `release vVERSION: TITLE` commit of exactly those files, through the hooks;
 #   4. ./release.sh vVERSION: the gates, both agents cross-built, ./install.sh (the push gate compares
 #      the installed binary with this build, so the install comes BEFORE the push), the annotated tag,
@@ -96,17 +97,24 @@ fi
 
 if ! grep -q "^## v$VERSION" CHANGELOG.md; then
     section "CHANGELOG.md: v$VERSION from Unreleased"
-    cut=(cut --version "$VERSION" --file CHANGELOG.md)
-    [ -z "$TITLE" ] || cut+=(--title "$TITLE")
+    # The title is ship's summary when it says something, else the release's own headlines
+    # (tools/release_title.py, MON.SHIPTITLEWRONG): never the cut's "first list item", which titled
+    # v0.70.0 after an old advisory note and left v0.70.1 bare.
+    TITLE="$(bash "$GOH/gates/python.sh" tools/release_title.py derive --file CHANGELOG.md --summary "$TITLE")" \
+        || die "no title for v$VERSION; nothing is committed"
+    cut=(cut --version "$VERSION" --file CHANGELOG.md --title "$TITLE")
     bash "$GOH/gates/python.sh" "$GOH/tools/release-kit/changelog_cut.py" "${cut[@]}" \
         || die "no v$VERSION stanza could be cut (Unreleased empty?); nothing is committed"
     changed+=(CHANGELOG.md)
 fi
 
 if [ "${#changed[@]}" -gt 0 ]; then
-    HEAD_TITLE="$(sed -n -e "s/^## v$VERSION — \(.*\) _(.*)_\$/\1/p" -e "/^## v$VERSION/q" CHANGELOG.md)"
+    # The commit says what the stanza says; a stanza with no title, or a generic one, is refused
+    # (`release v0.70.1: release` was the fallback this replaced).
+    HEAD_TITLE="$(bash "$GOH/gates/python.sh" tools/release_title.py judge --file CHANGELOG.md --version "$VERSION")" \
+        || die "v$VERSION's stanza has no title that says what it ships; nothing is committed"
     git add "${changed[@]}"
-    git commit -q -m "release v$VERSION: ${HEAD_TITLE:-${TITLE:-release}}" \
+    git commit -q -m "release v$VERSION: $HEAD_TITLE" \
         -m "Written by tools/ship_release.sh from goh ship's {version}; ./release.sh checks, installs, tags and pushes it."
     trap - EXIT
     ok "release commit $(git rev-parse --short HEAD)"
