@@ -107,12 +107,11 @@ class PinnedTlsTest {
         val listener = serverCtx.serverSocketFactory.createServerSocket(0, 1, loopback) as SSLServerSocket
         val pool = Executors.newSingleThreadExecutor()
         try {
+            // A refused handshake throws here too; the pool's Future keeps it, the client's side is judged.
             pool.submit {
-                runCatching {
-                    (listener.accept() as SSLSocket).use { s ->
-                        s.outputStream.write("pong\n".toByteArray())
-                        s.outputStream.flush()
-                    }
+                (listener.accept() as SSLSocket).use { s ->
+                    s.outputStream.write("pong\n".toByteArray())
+                    s.outputStream.flush()
                 }
             }
             val factory = PinnedTls.context(Fixtures.certificate(trusted)).socketFactory

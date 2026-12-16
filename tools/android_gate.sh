@@ -55,6 +55,22 @@ if [ "${1:-}" = --e2e-binary ]; then
     exec python3 tools/android_e2e_binary.py
 fi
 
+# Under --warning-mode=all (android/gradle.properties) Kotlin 2.5.0's Gradle plugin hands every compiler
+# message to Gradle's Problems API and throws on the first error it replays: a -Werror build then says
+# "warnings found and -Werror specified" and drops the warning itself. Only a failed build pays for
+# this: the two Kotlin compilations run again in the mode that prints each message with its file and line.
+name_kotlin_findings() {
+    grep -q 'Kotlin compiler error' "$1" || return 0
+    info "Kotlin's own messages, read again with --warning-mode=summary"
+    (cd android && "${MONITOR_ANDROID_GRADLEW:-./gradlew}" --no-daemon --console=plain --warning-mode=summary \
+        --continue compileDebugKotlin compileDebugUnitTestKotlin 2>&1 </dev/null) | sed -n -e '/^[ew]: /p' >&2 || true
+}
+if [ "${1:-}" = --name-kotlin-findings ]; then
+    # Only the naming of a failed build's Kotlin findings, from its log $2 (tests/test_android_gate.py).
+    name_kotlin_findings "$2"
+    exit 0
+fi
+
 # The SDK. Never skipped: a missing SDK is a red gate that says how to fix it.
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 if [ -z "$sdk" ] && [ "$os" = Darwin ] && [ -d "$HOME/Library/Android/sdk" ]; then
@@ -94,6 +110,7 @@ if ! (cd android && ./gradlew --no-daemon --console=plain --stacktrace \
     clean ktlintCheck lintDebug testDebugUnitTest koverVerify assembleDebug) >"$log" 2>&1 </dev/null; then
     python3 "$GOH/lib/fail_lines.py" "$log" >&2 || true
     tail -60 "$log" >&2
+    name_kotlin_findings "$log"
     die "the Android build, lint or unit tests failed"
 fi
 ok "ktlint, lint, unit tests, coverage floor ${floor}% and build"

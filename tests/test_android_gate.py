@@ -177,3 +177,31 @@ def test_the_host_is_read_in_process_and_spelled_as_uname_spells_it():
     out = proc.stdout + proc.stderr
     _check(proc.returncode == 0, out)
     _check(f"build host {u.sysname}/{u.machine}" in out, out)
+
+
+# A failed Kotlin compilation is named (MON.KOTLIN25). Kotlin 2.5.0's plugin prints only "warnings found
+# and -Werror specified" under --warning-mode=all; the warning itself is printed in summary mode alone.
+_FAKE_GRADLEW = """#!/bin/sh
+case "$*" in
+    *--warning-mode=summary*) ;;
+    *) exit 1 ;;
+esac
+echo '> Task :app:compileDebugUnitTestKotlin FAILED'
+echo 'e: file:///x/PinnedTlsTest.kt:111:17 Unused return value'
+exit 1
+"""
+
+
+@pytest.mark.parametrize("kotlin_failed", [True, False])
+def test_a_failed_kotlin_compilation_names_its_findings(tmp_path, kotlin_failed):
+    gradlew = tmp_path / "gradlew"
+    gradlew.write_text(_FAKE_GRADLEW)
+    gradlew.chmod(0o755)
+    log = tmp_path / "gradle.log"
+    head = "  Kotlin compiler error\n    warnings found and -Werror specified\n" if kotlin_failed else ""
+    log.write_text(head + "BUILD FAILED in 2m 3s\n")
+    proc = _run("--name-kotlin-findings", str(log), MONITOR_ANDROID_GRADLEW=str(gradlew))
+    _check(proc.returncode == 0, proc.stdout + proc.stderr)
+    named = "e: file:///x/PinnedTlsTest.kt:111:17 Unused return value" in proc.stderr
+    _check(named == kotlin_failed, proc.stdout + proc.stderr)
+    _check("> Task" not in proc.stderr, proc.stderr)
