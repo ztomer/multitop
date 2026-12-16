@@ -19,8 +19,8 @@
 //!
 //! **A MISSED DEADLINE IS A GAP IN ONE ANSWER.** A server that goes quiet
 //! is a stated timeout, naming the CALL that missed its deadline, and the
-//! session is still good: the estate's other readings are read (servers
-//! ROADMAP E74). Only a closed pipe ends the session.
+//! session is still good: the estate's other readings are read.
+//! Only a closed pipe ends the session.
 
 use std::future::Future;
 use std::marker::PhantomData;
@@ -70,7 +70,7 @@ pub struct Client<R, W> {
     /// The list is the panel's SHAPE - a tool the list does not name has no
     /// section - so where it came from, and how old it is, travels with the
     /// answer the panel draws. A list nobody can date is a list nobody can
-    /// trust (servers ROADMAP E61).
+    /// trust.
     pub catalogue: catalogue::Catalogue,
     /// Why the server does not list a tool the Ops view reads, by tool name,
     /// when it says. Both servers say: `multitop-agent mcp` publishes the
@@ -87,7 +87,7 @@ pub struct Client<R, W> {
     /// that "a late reply could be mistaken for the next one's" - and it
     /// cannot: a reply carries the id of the request it answers, and this
     /// client matches that id, so a late answer is read and discarded,
-    /// never taken for the next one (servers ROADMAP E74). A session that
+    /// never taken for the next one. A session that
     /// ends on the first missed deadline throws away the estate's OTHER
     /// readings with it - and the local host lost its whole card to a
     /// `docker.containers` call that missed the deadline on 17 of about
@@ -118,11 +118,11 @@ where
     /// Discover the server and list its tools, taking the list from `store`
     /// when the kept list IS the list this server is offering now.
     ///
-    /// servers ROADMAP E61: the list is the biggest thing this client pulls
+    /// The list is the biggest thing this client pulls
     /// off a host, and it changes at a RELEASE - so it is kept between
     /// sessions.
     ///
-    /// servers ROADMAP E72: the kept list is checked against the SERVER'S
+    /// The kept list is checked against the SERVER'S
     /// OWN WORD - the digest of the exact list `tools/list` answers, which
     /// the server publishes in `server/discover` beside the absent map. A
     /// digest that matches keeps the list, even across a release that
@@ -186,8 +186,8 @@ where
                 .collect();
         }
         // The server's OWN WORD about the list it serves: the digest of the
-        // exact list `tools/list` answers, published beside the absent map
-        // (servers ROADMAP E72). A server that publishes none - one too old
+        // exact list `tools/list` answers, published beside the absent map.
+        // A server that publishes none - one too old
         // to know the field, or one publishing something that is not a
         // digest - has said nothing about its list, and the client says so
         // rather than drawing the absence as an all-clear.
@@ -247,7 +247,7 @@ where
     ///
     /// Asked as raw requests rather than through rmcp's `list_all_tools`:
     /// that one answers from rmcp's own response cache, and the list is
-    /// kept HERE, against the server's digest (servers ROADMAP E72).
+    /// kept HERE, against the server's digest.
     ///
     /// The pages are followed and the tools are accumulated: a list that
     /// kept only the first page would lose every tool on the second, and a
@@ -315,8 +315,7 @@ impl<R, W> Client<R, W> {
     /// answer.
     ///
     /// The estate's, not this client's: it is the budget the caller was
-    /// given, and it is not raised to make a failure go away (servers
-    /// ROADMAP E74).
+    /// given, and it is not raised to make a failure go away.
     #[must_use]
     pub const fn timeout(&self) -> Duration {
         self.timeout
@@ -393,8 +392,7 @@ impl<R, W> Client<R, W> {
     /// The name is what the operator reads when the deadline is missed:
     /// `docker.containers: no answer in 20s`, not `tools/call: no answer
     /// in 20s` - which named a method and no tool at all, so a log full
-    /// of timeouts said nothing about which call had missed its deadline
-    /// (servers ROADMAP E74).
+    /// of timeouts said nothing about which call had missed its deadline.
     ///
     /// **A MISSED DEADLINE IS A GAP IN ONE ANSWER, NOT THE END OF THE
     /// SESSION.** The session ends when the pipe closes - the estate's

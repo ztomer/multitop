@@ -34,7 +34,7 @@ impl PacketStream {
     ///
     /// The agent decides how many process rows to send, and it can only fit
     /// them to a panel whose size it knows; the user resizes the terminal
-    /// whenever they like (roadmap M2). Called once the agent has spoken --
+    /// whenever they like. Called once the agent has spoken --
     /// before that, bytes on this stdin reach the bootstrap `sh`, which reads
     /// its script from it. A write that fails is not recorded, so it is tried
     /// again with the next frame; an agent too old to know the line reads it

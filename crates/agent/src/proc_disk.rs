@@ -4,7 +4,7 @@
 //! this is the only part of it that calls `statvfs` rather than parsing a
 //! `/proc` pseudofile. It once read all of `/proc/self/mountinfo` every tick
 //! to find the row mounted at `/` and then asked about `/` -- the answer was
-//! the question (90 KB a tick on .33, roadmap M2), so it asks about `/`. The names stay reachable as `proc::*` (re-exported
+//! the question (90 KB a tick on .33), so it asks about `/`. The names stay reachable as `proc::*` (re-exported
 //! there) because that is the path every caller and test already uses.
 
 use crate::proc::Usage;

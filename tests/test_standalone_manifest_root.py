@@ -8,7 +8,7 @@ workspace by walking UP from its manifest, so in a git worktree under
 checkout's `Cargo.toml`, whose `exclude = ["fuzz"]` names a different
 directory. Every cargo call on the fuzz crate then died with "current package
 believes it's in a workspace when it's not", and with it the commit gate's
-fuzz check, in every worktree (2026-11-01, roadmap M1's commit).
+fuzz check, in every worktree (2026-11-01).
 
 The class: every manifest the root workspace excludes declares its own
 `[workspace]`, so its root is itself wherever the checkout sits. Proved the way

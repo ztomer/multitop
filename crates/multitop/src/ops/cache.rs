@@ -8,7 +8,7 @@
 //! raw answer is the fact, and the estate can change what a tool means
 //! without this client changing what it means.
 //!
-//! **WHY THERE IS A CACHE AT ALL.** servers ROADMAP E36: the Ops poll was
+//! **WHY THERE IS A CACHE AT ALL.** The Ops poll was
 //! bound to the Ops VIEW - it ran while a human was looking at the panel and
 //! never otherwise - so the estate's fingerprint tools fired 0.3 a day while
 //! the shared tools fired 87. The poll is a JOB, and a job that runs only
@@ -48,7 +48,7 @@ pub enum Raw {
     /// The answer DID NOT ARRIVE, and this is why: the fact is unknown.
     ///
     /// A gap in the reading, kept apart from the estate's own report of a
-    /// failure (servers ROADMAP E74): a missed deadline says this client
+    /// failure: a missed deadline says this client
     /// did not hear, not that the estate is broken.
     Unknown(String),
 }
@@ -76,7 +76,7 @@ pub struct RawSnapshot {
     /// When it was asked, epoch seconds.
     pub at: i64,
     /// The rate this client KEEPS: the cadence the server published,
-    /// halved (servers ROADMAP E53). The rule, and the rate the next
+    /// halved. The rule, and the rate the next
     /// gather is due at.
     pub rule_every_s: i64,
     /// The rate this answer was actually taken at: the rule, raised to the
@@ -89,8 +89,7 @@ pub struct RawSnapshot {
     ///
     /// The list is the panel's shape, so where it came from travels with
     /// the answer the panel draws - a panel that cannot say whether its
-    /// shape is today's is a panel that could be showing yesterday's tools
-    /// (servers ROADMAP E61).
+    /// shape is today's is a panel that could be showing yesterday's tools.
     pub catalogue: crate::mcp::catalogue::Catalogue,
     pub health: Raw,
     pub health_list: Raw,
@@ -109,8 +108,8 @@ pub struct RawSnapshot {
 impl RawSnapshot {
     /// The cadence the server published with the verdict, in seconds.
     ///
-    /// The server's own number, read from the answer it gave (servers
-    /// ROADMAP E53): the client's rate is derived from it, so a server
+    /// The server's own number, read from the answer it gave:
+    /// the client's rate is derived from it, so a server
     /// that publishes faster than its clients read is visible here.
     #[must_use]
     pub fn cadence_s(&self) -> Option<i64> {
@@ -188,7 +187,7 @@ pub fn catalogue_file_name(key: &str) -> String {
 ///
 /// A directory is out of that reader's way: it does not descend into it,
 /// and a directory's name is not a file name ending in `.json`. The lists
-/// therefore live where that reader never looks (servers ROADMAP E61).
+/// therefore live where that reader never looks.
 pub const CATALOGUE_DIR: &str = "catalogue";
 /// The key with every character that is not safe in a file name replaced.
 fn sanitised(key: &str) -> String {
@@ -251,7 +250,7 @@ impl Cache {
 
     /// The store that keeps one host's tool list.
     ///
-    /// servers ROADMAP E61: the list is the biggest thing this client pulls
+    /// The list is the biggest thing this client pulls
     /// off a host, and it changes at a RELEASE - so it is kept, keyed to the
     /// server's advertised version and to the set of tools it says it does
     /// not offer, and bounded by the server's own `ttlMs`.
@@ -337,7 +336,7 @@ pub const DUE_SLACK_S: i64 = 90;
 /// Whether a host is DUE: it has no answer, or its answer is older than the
 /// poll's interval.
 ///
-/// The same rule the routines client follows (servers ROADMAP E12): the
+/// The same rule the routines client follows: the
 /// client reads the estate's published verdict, and it reads it twice as
 /// often as the estate publishes it. A host that was read inside the
 /// interval is not read again - not by this client, and not by the other

@@ -1,6 +1,6 @@
 //! The health section reads the PUBLISHED verdict, and says how old it is.
 //!
-//! servers ROADMAP E12: the clients used to re-run the server's own
+//! The clients used to re-run the server's own
 //! 50-check suite to get a verdict the server publishes every 15 minutes.
 //! The swap is only honest if the AGE comes with it - a verdict that
 //! cannot be dated is a claim nobody can check, and one that is presented
@@ -270,8 +270,8 @@ fn the_stale_threshold_is_the_published_cadence_plus_a_grace() {
 /// then wait a whole cycle, so its verdict is two publications behind the
 /// truth.
 ///
-/// **AND THE RATE IS DERIVED FROM WHAT THE SERVER PUBLISHED** (servers
-/// ROADMAP E53): the number this client used to carry - half of a
+/// **AND THE RATE IS DERIVED FROM WHAT THE SERVER PUBLISHED**:
+/// the number this client used to carry - half of a
 /// fifteen-minute publication - is now only the fallback for a server
 /// that published no cadence at all.
 #[test]
@@ -288,7 +288,7 @@ fn the_sampling_rule_is_twice_the_published_rate() {
     );
 }
 
-/// **THE OPS POLL RUNS AT THE RULE'S OWN RATE.** servers ROADMAP E36: the
+/// **THE OPS POLL RUNS AT THE RULE'S OWN RATE.** The
 /// poll was 30 s - 2,880 gathers a day, TEN times what the rule needs, and
 /// every gather moves the whole tool catalogue off the host (134,840 B on
 /// `.33` alone). The estate's verdict is published every 15 minutes, so a

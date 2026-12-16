@@ -5,7 +5,7 @@
 //! and its own rules, and the section that drew it grew with them (the
 //! age, the staleness, the client's own sampling rate).
 //!
-//! The verdict is read, not run (servers ROADMAP E12), so it is as old as
+//! The verdict is read, not run, so it is as old as
 //! the estate's last suite run - and the age is on the line, because a
 //! verdict that cannot be dated is a claim nobody can check. A verdict that
 //! is too old says so; a machine that published none says so; neither is

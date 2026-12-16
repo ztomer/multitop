@@ -1,7 +1,6 @@
 //! A2-TLS, the server half: the `--serve` certificate, and TLS over it.
 //!
-//! **Why TLS, and why this shape** (docs/roadmap.md, A1's decision and owner
-//! ruling D4). On a LAN bind the bearer token and every response cross a wire
+//! **Why TLS, and why this shape** (owner ruling D4). On a LAN bind the bearer token and every response cross a wire
 //! anyone nearby can read, and Android refuses cleartext by default. There is no
 //! CA and no domain, so the server makes ONE self-signed certificate, keeps it,
 //! and the phone pins it at pairing ([`crate::pairing`]) -- the way an `ssh`

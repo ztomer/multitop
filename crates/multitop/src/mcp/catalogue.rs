@@ -1,7 +1,7 @@
 //! The tool CATALOGUE: the list of tools a host offers, kept between
 //! sessions so that a gather does not pull the whole list every time.
 //!
-//! servers ROADMAP E61: the Ops gather pulled the **whole catalogue** on
+//! The Ops gather pulled the **whole catalogue** on
 //! every gather - 65,467 B on `.33`, 51,716 B on `.90`, 32,724 B on `.158`,
 //! measured - and the list is the SAME list every time: it changes at a
 //! RELEASE, not every gather. At the estate's own sampling rate that is
@@ -21,7 +21,7 @@
 //! all (four of the last ten: v1.99.13-14, 15-16, 16-17, 17-18). Each of
 //! those cost the estate 149,907 B a gather for a list that had not
 //! changed, and each of them could have missed a table that moved without
-//! a release (servers ROADMAP E72).
+//! a release.
 //!
 //! **THE DIGEST IS REMEMBERED, NOT COMPUTED.** It is of the WHOLE list -
 //! names AND schemas - and this client keeps only the names, so it cannot
@@ -64,8 +64,8 @@ pub const MS_PER_S: u64 = 1_000;
 /// The `_meta` key under which a server publishes the DIGEST of the list
 /// `tools/list` answers.
 ///
-/// The estate's key, beside the absent map this client already reads
-/// (servers ROADMAP E70): the server's own word about the list it serves,
+/// The estate's key, beside the absent map this client already reads:
+/// the server's own word about the list it serves,
 /// so a client that keeps the list can CHECK its copy instead of inferring
 /// it from the version and the absent set.
 pub const META_DIGEST: &str = "dev.multitop/catalogueDigest";
@@ -84,7 +84,7 @@ const DIGEST_HEX: usize = 64;
 /// The algorithm, a colon, and the hex - the estate's spelling. A digest
 /// in any other shape cannot be checked against anything, so it is not a
 /// digest: the client says the fact is ABSENT rather than comparing
-/// strings it does not understand (servers ROADMAP E72).
+/// strings it does not understand.
 #[must_use]
 pub fn is_digest(text: &str) -> bool {
     text.strip_prefix(DIGEST_PREFIX).is_some_and(|hex| {
@@ -127,8 +127,8 @@ pub enum Catalogue {
 
 /// How the kept list was checked against the server's own word.
 ///
-/// The two states, and the difference is the whole point (servers ROADMAP
-/// E72): a digest that MATCHED is the server saying the kept copy is the
+/// The two states, and the difference is the whole point:
+/// a digest that MATCHED is the server saying the kept copy is the
 /// list it serves, and a digest that was ABSENT is a fact this client
 /// could not check - which is not the same thing as saying the copy is
 /// fine.
@@ -200,7 +200,7 @@ pub struct Entry {
     ///
     /// Remembered, not computed: the digest is of the WHOLE list - names
     /// AND schemas - and this client keeps only the names, so it cannot
-    /// compute it again. It keeps the server's word (servers ROADMAP E72).
+    /// compute it again. It keeps the server's word.
     ///
     /// `None` for a list taken before the server published one, and for a
     /// server that publishes none: the fact is absent, and the client says
@@ -221,7 +221,7 @@ impl Entry {
     ///
     /// The version (the binary) and the absent set (the host's own state) -
     /// a GUESS about the list, used only when the server publishes no
-    /// digest of its own (servers ROADMAP E72).
+    /// digest of its own.
     #[must_use]
     pub fn is_for(&self, version: &str, absent: &str) -> bool {
         self.version == version && self.absent == absent
@@ -314,7 +314,7 @@ impl Store {
     /// **NO DIGEST IS NOT A CHECK.** A server that publishes none has said
     /// nothing about its list: the kept copy is checked the OLDER way (the
     /// version and the absent set), and the answer says so, because an
-    /// absent fact is not an all-clear (servers ROADMAP E72).
+    /// absent fact is not an all-clear.
     #[must_use]
     pub fn hit(&self, version: &str, absent: &str, digest: Option<&str>) -> Hit {
         let Some(path) = &self.path else {
@@ -396,7 +396,7 @@ impl Store {
     ///
     /// The digest is kept BESIDE the list, exactly as the server handed it:
     /// it is the server's word about that list, and the word is the only
-    /// way to check the list later (servers ROADMAP E72).
+    /// way to check the list later.
     ///
     /// A window of zero is the server saying this answer is a live fact:
     /// there is no window to keep it in, so nothing is written. A server

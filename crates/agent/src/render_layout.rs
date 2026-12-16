@@ -22,7 +22,7 @@ impl CoreGrid {
         has_temps: bool,
     ) -> Self {
         // Counted, not formatted: the layout runs every tick to size the
-        // table, and a tick does no heap work (roadmap M2).
+        // table, and a tick does no heap work.
         let idx_w = max_idx
             .checked_ilog10()
             .map_or(1, |digits| usize::try_from(digits).map_or(1, |d| d + 1));

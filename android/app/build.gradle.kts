@@ -19,7 +19,7 @@ android {
 
     defaultConfig {
         applicationId = "com.ztomer.multitop.android"
-        // 28, and why (docs/roadmap.md, A2): the floor at which Android refuses
+        // 28, and why: the floor at which Android refuses
         // cleartext by default -- the platform protection this client relies on
         // rather than opts out of -- and the floor the owner's other side-loaded
         // app (koffee_big) already ships to, so the phone it is for meets it.

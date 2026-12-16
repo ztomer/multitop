@@ -197,7 +197,7 @@ pub fn absent(system: &dyn System) -> Value {
         // no pools -- and says so rather than letting the Ops view go
         // quiet about the one fact a SUSPENDED pool hides.
         "zfs.health": "this agent has no ZFS tool: it reads no pools",
-        // The machine model's tools (servers ROADMAP O92): the tunnel, the
+        // The machine model's tools: the tunnel, the
         // machine's filesystems, and the machine's own facts. This agent
         // streams the cpu, the memory and the disks it watches; it does not
         // answer them as facts, and it measures no tunnel's exit.

@@ -17,7 +17,7 @@
       pairing holds the server's bearer token, which must never leave the
       phone in a cloud backup or a device-to-device transfer.
       Cleartext is off explicitly as well as by default (API 28+): this client
-      talks only pinned TLS (docs/roadmap.md, A2-TLS).
+      talks only pinned TLS.
     -->
     <application
         android:allowBackup="false"

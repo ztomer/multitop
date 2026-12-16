@@ -1,7 +1,7 @@
 //! The client's sampling rate is DERIVED from the cadence the server
 //! publishes, and never carried as a number of this client's own.
 //!
-//! servers ROADMAP E53, and DECISIONS D15 (owner, 2026-10-20): a client
+//! By owner ruling D15 (2026-10-20), a client
 //! that samples at the rate the estate publishes can ALIAS - its read
 //! lands just before a publication and then waits a whole cycle, and its
 //! verdict is two publications behind the truth. So a client samples at

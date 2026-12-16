@@ -169,7 +169,7 @@ async fn each_failure_is_named_never_a_hang() {
 /// operator could not tell which call had timed out, and the log said
 /// "tools/call: no answer in 20s" for every call on the host.
 ///
-/// servers ROADMAP E74: the local host's `docker.containers` call missed
+/// The local host's `docker.containers` call missed
 /// the estate's deadline on 17 of about 124 passes, and the log could
 /// not say which call it was.
 #[tokio::test]
@@ -199,7 +199,7 @@ async fn a_deadline_missed_names_the_call_that_missed_it() {
 /// and the client matches that id - so a late answer can never be taken
 /// for the answer to the NEXT request.
 ///
-/// servers ROADMAP E74: the local host's `docker.containers` call missed
+/// The local host's `docker.containers` call missed
 /// the deadline, and the poll threw the whole host's reading away with
 /// it - the other sections were never asked.
 #[tokio::test]

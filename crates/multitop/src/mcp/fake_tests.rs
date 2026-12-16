@@ -10,7 +10,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
 /// A catalogue digest in the estate's spelling: the algorithm, a colon,
 /// and the hex.
 ///
-/// The server's word about the list it serves (servers ROADMAP E70), and
+/// The server's word about the list it serves, and
 /// the word a client keeps a list against.
 pub const DIGEST: &str = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
@@ -107,7 +107,7 @@ pub fn discover_as(versions: &[&str], name: &str, version: &str) -> Value {
 /// A `server/discover` answer that also publishes the catalogue's DIGEST.
 ///
 /// The digest is the server's own word about the list `tools/list`
-/// answers (servers ROADMAP E70). A fake that could not change it could
+/// answers. A fake that could not change it could
 /// not show what the digest does to a kept list - and a fake that could
 /// not leave it out could not show what its ABSENCE does either.
 #[must_use]

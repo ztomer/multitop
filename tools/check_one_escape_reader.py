@@ -5,7 +5,7 @@ Three hand-rolled readers of tool output each understood a different subset of
 the escape grammar. The upgrade painter knew only `ESC[`; the span renderer
 dropped the ESC of `ESC 7` and printed the `7`; `strip_ansi` leaked the `B` of
 `ESC(B`. apt draws its progress bar between `ESC 7` and `ESC 8`, so the upgrade
-window tore on every package (roadmap N1, 2026-10-10). The fix was one
+window tore on every package (2026-10-10). The fix was one
 tokenizer -- `crates/agent/src/escape.rs`, over `vte` -- and this keeps it one:
 a fourth reader is how the class comes back, and nothing about writing
 `if c == '\\x1b'` says a reader already exists.

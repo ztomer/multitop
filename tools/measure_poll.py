@@ -21,8 +21,8 @@ Usage:
   --drop-catalogue   remove the kept TOOL LISTS before the pass, so the
                      pass asks each host for its list again (the cold case)
 
-The kept lists live in the cache directory's own `catalogue/` directory
-(servers ROADMAP E61); the answers live beside it, one file per host.
+The kept lists live in the cache directory's own `catalogue/` directory;
+the answers live beside it, one file per host.
 """
 
 import argparse

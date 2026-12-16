@@ -3,7 +3,7 @@
 //!
 //! Both are the same binary with no terminal: one serves the cards to a
 //! phone, the other asks the estate for them and keeps the answers. The
-//! poll is a JOB (servers ROADMAP E36) - it was bound to the Ops view, so
+//! poll is a JOB - it was bound to the Ops view, so
 //! it ran only while a human was watching, and the estate's fingerprint
 //! tools fired 0.3 a day while the shared tools fired 87.
 
@@ -114,7 +114,7 @@ pub fn serve_headless(
 
 /// `--ops-poll`: ONE pass of the Ops poll, and exit.
 ///
-/// The poll is a JOB, not a screen (servers ROADMAP E36): it was bound to
+/// The poll is a JOB, not a screen: it was bound to
 /// the Ops view, so it ran only while a human was watching the panel, and
 /// the estate's fingerprint tools fired 0.3 a day while the shared tools
 /// fired 87. This is the pass the scheduler runs.
@@ -158,8 +158,8 @@ pub fn ops_poll_pass(servers: &[config::Server], config_path: &Path) -> ExitCode
 /// the estate publishes.
 ///
 /// The agent is the poll with a scheduler of its own: it runs one pass, then
-/// waits the tick the published cadence implies, and passes again (servers
-/// ROADMAP E53). The tick is READ, not carried - the install template
+/// waits the tick the published cadence implies, and passes again.
+/// The tick is READ, not carried - the install template
 /// installs no interval at all, so there is no rate in this repo for the
 /// estate's cadence to move under.
 ///
@@ -189,7 +189,7 @@ mod tests;
 /// The monitor draws its Ops view in its TUI and keeps no copy of the
 /// DRAWING, so a check that compares the two clients' panels had to read
 /// the monitor's screen through tmux and say out loud that the rendered
-/// half was a stand-in (servers ROADMAP O90). This is the seam: one
+/// half was a stand-in. This is the seam: one
 /// command that prints the frame, from the client's own cache - the same
 /// answers the view draws from, and the same renderer.
 ///

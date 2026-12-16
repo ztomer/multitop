@@ -290,7 +290,7 @@ class ComprehensiveE2E(unittest.TestCase):
                     proc.kill()
                     _, stderr = proc.communicate()
             # stderr here is a pipe, as under a service manager: it names the
-            # file and never carries the token (ROADMAP A1).
+            # file and never carries the token.
             stderr = stderr.decode(errors="replace")
             self.assertIn(token_file, stderr)
             self.assertNotIn(token, stderr)

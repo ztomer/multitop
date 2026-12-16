@@ -186,7 +186,7 @@ impl ProcSampler {
     /// No heap allocation per process: names are inline (`ProcName`), and
     /// `/proc` is walked with `readdir(3)` rather than `std::fs::read_dir`,
     /// which allocates two strings per entry -- the per-process churn the
-    /// static agent's allocator kept (roadmap M1). `scanned` itself grows only
+    /// static agent's allocator kept. `scanned` itself grows only
     /// when the host runs more processes than it has held before.
     #[cfg(windows)]
     pub fn scan(&mut self) {

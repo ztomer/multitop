@@ -6,7 +6,7 @@
 # WHAT THIS AGENT IS: the Ops poll. It gathers the hosts whose answer is
 # due and keeps what it found. That is all it does.
 #
-# WHY IT EXISTS (servers ROADMAP E36): the Ops poll was bound to the Ops
+# WHY IT EXISTS: the Ops poll was bound to the Ops
 # VIEW - it ran while a human was looking at the panel and never otherwise
 # - so the estate's fingerprint tools fired 0.3 a day while the shared
 # tools fired 87. The Ops view was shipped, installed, and nothing asked the
@@ -19,7 +19,7 @@
 # the config, so the Ops view shows what the pass found instead of asking
 # the estate a second time.
 #
-# THE TICK IS NOT CARRIED HERE (servers ROADMAP E53). launchd fixes an
+# THE TICK IS NOT CARRIED HERE. launchd fixes an
 # interval when the job is loaded, so a number in this file was a rate the
 # estate's publication could move under: had the estate moved from every 15
 # minutes to every 5, this agent would still have read every 6.5 minutes -
@@ -55,7 +55,7 @@ log="$log_dir/multitop-ops-poll.log"
 # This is a LIVELINESS bound and not a rate: it says how long launchd waits
 # before it tries the agent again, and nothing about how often the agent
 # reads the estate. The tick - the rate the agent keeps - is the cadence
-# the estate publishes, read by the agent itself (servers ROADMAP E53).
+# the estate publishes, read by the agent itself.
 throttle=300
 domain="gui/$UID"
 
@@ -70,7 +70,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --uninstall) uninstall ;;
         --interval)
-            die "--interval is gone: the tick is the cadence the estate publishes, read by the agent itself (servers ROADMAP E53). This script installs no rate."
+            die "--interval is gone: the tick is the cadence the estate publishes, read by the agent itself. This script installs no rate."
             ;;
         *) die "usage: $0 [--uninstall]" ;;
     esac
@@ -107,7 +107,7 @@ if [ ! -x "\$bin" ]; then
 fi
 
 # The AGENT, not one pass: it paces itself by the cadence the estate
-# publishes with its verdict (servers ROADMAP E53). "exec" keeps the agent
+# publishes with its verdict. "exec" keeps the agent
 # the job's own process, so launchd's signals reach it and its exit code is
 # the job's exit code.
 exec "\$bin" --ops-agent

@@ -1,7 +1,7 @@
 //! The agent's TICK: the rate the installed agent keeps, derived from the
 //! cadence the estate publishes.
 //!
-//! servers ROADMAP E53: the installed agent's tick was a number this repo
+//! The installed agent's tick was a number this repo
 //! carried, and launchd fixes an interval when the job is loaded - so the
 //! tick could not follow the estate, and a cadence that moved left the
 //! agent reading too slowly with nothing to do about it but reinstall.

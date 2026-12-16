@@ -57,7 +57,7 @@ fn count(v: &Value, k: &str) -> u64 {
 /// found, how old that verdict is, and how often the estate publishes it.
 /// Nothing is run to read it.
 ///
-/// The cadence travels with the verdict (servers ROADMAP E53): the client
+/// The cadence travels with the verdict: the client
 /// derives its own reading rate from what it reads, instead of carrying a
 /// number of its own that a moved crontab would make a lie.
 ///

@@ -1,4 +1,4 @@
-//! `machine.triage` in the Ops view (servers ROADMAP O92): the machine's one
+//! `machine.triage` in the Ops view: the machine's one
 //! verdict, at the top of the card, in the server's own words.
 
 use serde_json::{json, Value};

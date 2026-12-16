@@ -1,7 +1,7 @@
 //! The client's TOOL LIST, checked against the server's OWN WORD: the
 //! DIGEST of the list `tools/list` answers.
 //!
-//! servers ROADMAP E72: the kept list used to be checked by a GUESS - the
+//! The kept list used to be checked by a GUESS - the
 //! server's advertised version and the set of tools it says it does not
 //! offer. The guess was wrong often enough to measure: it re-listed on
 //! every release, including the four of the last ten that touched no tool
@@ -227,7 +227,7 @@ async fn the_digest_the_server_handed_is_kept() {
 /// gather, which is the defect the digest closes and not a new one.
 ///
 /// And the answer says the fact was ABSENT: a check that did not happen is
-/// not an all-clear (servers ROADMAP E72).
+/// not an all-clear.
 #[tokio::test]
 async fn a_server_that_publishes_no_digest_still_keeps_the_list() {
     let dir = tempfile::tempdir().unwrap();

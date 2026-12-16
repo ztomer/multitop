@@ -1,6 +1,6 @@
 """The Ops agent cannot be installed with a rate this repo carries.
 
-servers ROADMAP E53: the installed agent's tick was a number in the install
+The installed agent's tick was a number in the install
 template (`StartInterval 390`), and launchd fixes an interval when the job is
 loaded - so the tick could not follow the estate. When the estate's
 publication moved from every 15 minutes to every 5, the agent kept reading

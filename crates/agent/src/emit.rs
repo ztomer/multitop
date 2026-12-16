@@ -92,7 +92,7 @@ pub fn emit_docker<W: std::io::Write>(
 ///
 /// The repainted screen on a terminal, the packet on a pipe. Each grows only
 /// when a frame is bigger than every one before it, so a frame costs no
-/// allocation (roadmap M1: a fresh packet buffer per frame was the churn the
+/// allocation (a fresh packet buffer per frame was the churn the
 /// static agent's allocator kept).
 #[derive(Debug, Default)]
 pub struct FrameBuf {

@@ -141,7 +141,7 @@ FUZZ_RUN = re.compile(
 )
 
 
-# The Android companion (android/, docs/roadmap.md A2) is a second language in
+# The Android companion (android/) is a second language in
 # this repo, and a second language inherits none of the first one's gates
 # (polyglot-gate-parity): its build, lint and unit tests run in ONE script,
 # which CI and the pre-push hook must both run, from the commit that added the

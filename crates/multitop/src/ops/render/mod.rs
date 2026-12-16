@@ -13,7 +13,7 @@
 //! as well: `health`, `cron`, `containers`, `zfs`, `vpn`, `disk`. A view
 //! that says `zfs.health` where the card says `zfs`, or `docker` where the
 //! card says `containers`, is a view that disagrees with the card about the
-//! same machine in the same minute (servers ROADMAP O92).
+//! same machine in the same minute.
 
 pub mod health;
 pub mod sections;
@@ -130,7 +130,7 @@ fn catalogue_note(c: &Catalogue) -> String {
 
 /// How the kept list was checked, in words.
 ///
-/// The distinction is the point (servers ROADMAP E72): the server's digest
+/// The distinction is the point: the server's digest
 /// MATCHING is the server's own word, and a digest that was ABSENT is a
 /// fact this client could not check - which is not the same as saying the
 /// copy is fine. So the line says which of the two it was.
@@ -197,8 +197,8 @@ impl Frame<'_> {
 /// **THE THREE SAY DIFFERENT THINGS.** An ABSENCE is a stated status ("no
 /// Docker here"); a FAILURE is the estate's own report ("the tool ran and
 /// said it failed"); an UNKNOWN is the answer that did not arrive, so
-/// this client knows nothing about the thing it asked (servers ROADMAP
-/// E74). The last is a gap in the reading - never an all-clear, and
+/// this client knows nothing about the thing it asked.
+/// The last is a gap in the reading - never an all-clear, and
 /// never a fault of the estate.
 fn not_ready<T>(f: &mut Frame<'_>, label: &str, part: &Part<T>) -> bool {
     match part {

@@ -272,7 +272,7 @@ pub struct Panel {
     /// draw. Filled whatever view the panel is in.
     pub history: crate::history::History,
     pub last_docker: Option<multitop_agent::proto::Payload>,
-    /// The Ops poll's last word for this host (servers ROADMAP 12.17b).
+    /// The Ops poll's last word for this host.
     pub last_ops: Option<crate::ops::OpsState>,
     pub view: Vec<String>,
     /// Which placeholder `view` is, while it is one: redrawn when the palette

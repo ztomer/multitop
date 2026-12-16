@@ -1,7 +1,7 @@
 //! ONE PASS of the Ops poll: gather every host that is DUE, and keep what
 //! it found.
 //!
-//! **THE POLL IS A JOB, NOT A SCREEN.** servers ROADMAP E36: the Ops poll
+//! **THE POLL IS A JOB, NOT A SCREEN.** The Ops poll
 //! was bound to the Ops VIEW - it ran while a human was looking at the
 //! panel and never otherwise - so the estate's fingerprint tools fired 0.3 a
 //! day while the shared tools fired 87. The Ops view was shipped, installed,
@@ -47,7 +47,7 @@ pub struct HostPass {
     /// The sections whose answer did not arrive, in the operator's words.
     ///
     /// A gap in the reading, and NOT a fault of the estate: the call was
-    /// made and the answer did not come (servers ROADMAP E74). The host
+    /// made and the answer did not come. The host
     /// is still gathered - the estate answered for its other sections.
     pub unknown: Vec<String>,
 }
@@ -66,7 +66,7 @@ impl Pass {
     /// job says so: a poll that silently does nothing is the defect this
     /// whole round is about. And a pass whose answer has a GAP in it is a
     /// pass that failed the same way: a section that could not be read is
-    /// not an all-clear (servers ROADMAP E74).
+    /// not an all-clear.
     #[must_use]
     pub fn complete(&self) -> bool {
         self.hosts
@@ -84,8 +84,8 @@ impl Pass {
 ///
 /// `now` is the epoch second the pass starts at, and `fallback` is the
 /// rate for a host this client has never read: every other host is
-/// sampled at half the cadence the server PUBLISHED with its verdict
-/// (servers ROADMAP E53), and the due rule follows that rate.
+/// sampled at half the cadence the server PUBLISHED with its verdict,
+/// and the due rule follows that rate.
 ///
 /// `open` opens a session for a host. The real opener is [`open_ssh`]; a
 /// test opens an in-memory server, the same way the poll's own test does.
@@ -140,7 +140,7 @@ where
 /// borrowed it could not outlive the iteration that opened it.
 ///
 /// The tool list is taken from the kept one when it is the list this server
-/// is offering now (servers ROADMAP E61), so a pass does not pull the whole
+/// is offering now, so a pass does not pull the whole
 /// catalogue off the host every time.
 ///
 /// # Errors
@@ -231,8 +231,8 @@ where
 ///
 /// A host that was gathered is "gathered" - and when a section's answer
 /// did not arrive, the GAP is named beside it: the reading is not
-/// complete, and the log says which fact is missing (servers ROADMAP
-/// E74). A host the pass could not reach at all is "failed", with the
+/// complete, and the log says which fact is missing.
+/// A host the pass could not reach at all is "failed", with the
 /// reason.
 #[must_use]
 pub fn said(h: &HostPass) -> String {
@@ -254,7 +254,7 @@ pub fn said(h: &HostPass) -> String {
 ///
 /// A section and the reason it is unknown - "containers unknown:
 /// docker.containers: no answer in 20s" - so the log names the fact that
-/// is missing and not only that one is (servers ROADMAP E74).
+/// is missing and not only that one is.
 fn gaps_of(raw: Option<&cache::RawSnapshot>) -> Vec<String> {
     raw.map_or_else(Vec::new, |r| {
         crate::ops::parse_snapshot(r)

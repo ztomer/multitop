@@ -284,8 +284,7 @@ fn stack_row(f: &mut Frame<'_>, stack: &str, group: &[&Container]) {
 
 /// The `vpn` section when the server does not offer the tool.
 ///
-/// **A MACHINE THAT DECLARES NOTHING IS NOT A FAULT** (servers ROADMAP
-/// E26): the machine has one instance - itself - and it declares none,
+/// **A MACHINE THAT DECLARES NOTHING IS NOT A FAULT**: the machine has one instance - itself - and it declares none,
 /// which is a stated absence and never an alarm. The server's own reason
 /// for the absence reads "its instances are unknown", which is a fault's
 /// wording for a machine that is fine - so where this client knows the

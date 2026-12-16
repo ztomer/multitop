@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# The Android companion's gate (android/, docs/roadmap.md A2): ktlint, Android
+# The Android companion's gate (android/): ktlint, Android
 # lint and the Kotlin compiler with warnings as errors, the JVM unit tests, and
 # a debug APK, the end-to-end test against a real `multitop --serve` (built here),
 # and the line-coverage floor (Kover, tools/android_coverage_floor.txt:
-# one whole number, read by the Gradle build and recorded in docs/roadmap.md A2.2) --
+# one whole number, read by the Gradle build and recorded in docs/roadmap.md's rulings) --
 # then two checks Gradle cannot make itself:
 #
 #   * every deprecation the build prints is held, by its caller and with its

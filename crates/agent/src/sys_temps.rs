@@ -200,7 +200,7 @@ pub fn fill_core_temps<S: std::hash::BuildHasher>(
     }
 
     // The caller's map, kept between ticks, and each reading on the stack:
-    // this runs every tick, and a tick does no heap work (roadmap M2).
+    // this runs every tick, and a tick does no heap work.
     temps.clear();
     if let Some(sensors) = guard.as_ref() {
         for (idx, path) in sensors {

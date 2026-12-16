@@ -280,7 +280,7 @@ fn a_clean_host_is_five_lines_and_absences_are_stated_not_alarmed() {
     // **A SECTION THAT FAILED AND A SECTION THAT IS UNKNOWN ARE TWO
     // DIFFERENT THINGS.** The first is the estate's own report; the
     // second is a fact this client does not have, because the answer did
-    // not arrive (servers ROADMAP E74).
+    // not arrive.
     let mut s = snapshot();
     s.cron = Part::Failed("cron.status: no such unit (-32602)".into());
     s.containers = Part::Unknown("docker.containers: no answer in 20s".into());

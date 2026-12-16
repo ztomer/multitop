@@ -77,7 +77,7 @@ pub struct Snapshot {
     ///
     /// Inline names (`ProcName`), not `String`s: the agent refills this list
     /// every tick, and one heap allocation per process per tick is what the
-    /// static agent's allocator kept (roadmap M1).
+    /// static agent's allocator kept.
     pub proc_names: Vec<crate::proc_name::ProcName>,
 }
 

@@ -113,8 +113,8 @@ export CARGO_INCREMENTAL=0
 # commit gate and in CI -- a gate that needs an install has nothing to check on a
 # runner.
 #
-# bash tools/android_gate.sh is the Android companion's whole gate (android/,
-# ROADMAP A2): ktlint, lint and kotlinc with warnings as errors, the JVM unit
+# bash tools/android_gate.sh is the Android companion's whole gate (android/):
+# ktlint, lint and kotlinc with warnings as errors, the JVM unit
 # tests, the deprecation ratchet and the 64-bit-ABI check. CI's android job runs
 # the same command; check_gate_parity.py fails either one dropping it.
 #

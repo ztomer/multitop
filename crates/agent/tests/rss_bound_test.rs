@@ -3,7 +3,7 @@
 //!
 //! The agent samples every two seconds for as long as a client is connected --
 //! hours, on a server. On 2026-11-01 the shipped agent was found at 13.6 MB on
-//! .33 and growing (roadmap M1). Nothing was leaked in Rust's sense: every
+//! .33 and growing. Nothing was leaked in Rust's sense: every
 //! tick freed what it allocated. But every tick allocated a fresh `String` per
 //! process -- for the scan, for the name list the filter searches, and again
 //! for a clone of that list to encode it -- and then a fresh packet buffer that
@@ -271,8 +271,8 @@ fn a_warm_tick_allocates_nothing_per_process_and_memory_stays_flat() {
     // A warm tick allocates nothing at all, on Linux where the agent ships and
     // on the Mac where the local panel's agent runs: every name is inline,
     // every list a buffer the loop keeps, every pseudofile streamed through
-    // the stack, and the Mach and IOKit samplers fill the monitor's buffers
-    // (roadmap M2). Zero, at both sizes, so a single new allocation anywhere
+    // the stack, and the Mach and IOKit samplers fill the monitor's buffers.
+    // Zero, at both sizes, so a single new allocation anywhere
     // in the tick is red, not only one that grows with the host.
     assert_eq!(
         (small_allocs, small_bytes, large_allocs, large_bytes),

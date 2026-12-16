@@ -1,6 +1,6 @@
 //! The pairing string `--serve` prints for the Android companion.
 //!
-//! **The client owns this format** (docs/roadmap.md, A2.1):
+//! **The client owns this format**:
 //!
 //! ```text
 //! multitop://pair?v=1&addr=<host>:<port>&token=<64 hex>&sha256=<64 hex>&cert=<base64url DER>

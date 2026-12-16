@@ -291,7 +291,7 @@ pub use crate::proc_disk::{get_disk, statvfs_bytes};
 pub use crate::sys_temps::fill_core_temps;
 
 /// One row of the process table. `Copy`: the name is inline (`ProcName`), so
-/// the rows a tick sends are refilled in place with no heap work (roadmap M2).
+/// the rows a tick sends are refilled in place with no heap work.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Proc {
     pub pid: u32,
@@ -408,7 +408,7 @@ impl ProcSampler {
     ///
     /// Filled into the caller's buffer, which the monitor keeps between ticks:
     /// a list built fresh every tick, at the size of the process table, was
-    /// part of the churn the static agent's allocator kept (roadmap M1).
+    /// part of the churn the static agent's allocator kept.
     pub fn fill_names(&self, names: &mut Vec<ProcName>) {
         names.clear();
         for s in &self.scanned {

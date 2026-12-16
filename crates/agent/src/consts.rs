@@ -57,7 +57,7 @@ pub const NET_VISIBLE_BYTES_PER_SEC: f64 = 1024.0;
 /// The longest line `proc_read::for_each_line` can hold.
 ///
 /// A size for the whole file is not a constant at all -- the host decides it, and a buffer sized
-/// for one host truncated another (roadmap M2). A row a sampler reads is under
+/// for one host truncated another. A row a sampler reads is under
 /// 200 bytes; one longer than this is passed over.
 pub const PROC_LINE_BUF: usize = 4096;
 pub const PROC_CHUNK_BUF: usize = 1024;
@@ -138,7 +138,7 @@ pub const CPUFREQ_PROBE_CORES: usize = 32;
 ///
 /// The filter finds a panel by this list, so a name past the cap is a process
 /// `/` cannot find. It was 512, and a Mac desktop runs 778 distinct names
-/// (2026-11-01, roadmap M2) while the busiest server runs 409. 2,048 clears
+/// (2026-11-01) while the busiest server runs 409. 2,048 clears
 /// the desktop by more than half again, and at the 17 bytes a Linux name costs
 /// on the wire (two of length, fifteen of name) it is 35 KB of a 64 KiB
 /// packet. The packet's own bound is the encoder's: a name that would not fit

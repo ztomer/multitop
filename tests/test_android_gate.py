@@ -87,7 +87,7 @@ def test_the_coverage_floor_is_one_whole_number_and_the_roadmap_records_it():
     assert floor.isdigit(), f"tools/android_coverage_floor.txt must hold one whole number, found {floor!r}"
     roadmap = (ROOT / "docs" / "roadmap.md").read_text()
     assert f"a Kotlin coverage floor of {floor}%" in roadmap, (
-        "docs/roadmap.md A2.2 does not record the floor in tools/android_coverage_floor.txt"
+        "docs/roadmap.md's rulings do not record the floor in tools/android_coverage_floor.txt"
     )
 
 

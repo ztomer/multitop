@@ -183,7 +183,7 @@ async fn the_poll_ends_when_nobody_listens() {
 }
 
 /// **A MISSED DEADLINE IS A GAP IN THE CARD, NOT A FAILED HOST.** servers
-/// ROADMAP E74: the local host's `docker.containers` call missed the
+/// The local host's `docker.containers` call missed the
 /// estate's deadline on 17 of about 124 passes, and the poll called the
 /// whole HOST failed - so the card showed the last answer, aged, and the
 /// sections that were read went with it.

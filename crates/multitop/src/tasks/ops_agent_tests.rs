@@ -1,7 +1,7 @@
 //! The AGENT: the poll in a loop, paced by the cadence the estate
 //! publishes.
 //!
-//! servers ROADMAP E53: the installed agent's tick was a number this repo
+//! The installed agent's tick was a number this repo
 //! carried, and launchd fixes an interval when the job is loaded - so the
 //! tick could not follow the estate. These tests pin the three things that
 //! has to mean now:

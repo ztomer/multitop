@@ -1,6 +1,6 @@
 //! ONE PASS of the Ops poll: the job that has to actually run.
 //!
-//! servers ROADMAP E36: the poll was bound to the Ops view, so it ran only
+//! The poll was bound to the Ops view, so it ran only
 //! while a human was watching, and the estate's fingerprint tools fired 0.3
 //! a day. These tests are about the JOB: that it gathers what is due, that
 //! it does NOT ask the estate for an answer it already has, and that a
@@ -160,8 +160,8 @@ async fn a_host_the_pass_could_not_reach_says_so() {
 }
 
 /// An opener whose host answers its cron table and NEVER answers its
-/// Docker call: the local host's shape, and the shape servers ROADMAP E74
-/// found the poll reading as a fault of the estate.
+/// Docker call: the local host's shape, and the shape the
+/// poll once read as a fault of the estate.
 fn slow_docker_opener(opened: Arc<AtomicUsize>) -> impl FnMut(&Server) -> Opened {
     move |_: &Server| {
         let opened = Arc::clone(&opened);
@@ -185,7 +185,7 @@ fn slow_docker_opener(opened: Arc<AtomicUsize>) -> impl FnMut(&Server) -> Opened
 }
 
 /// **A MISSED DEADLINE IS A GAP IN THE READING, NOT A FAULT OF THE
-/// ESTATE.** servers ROADMAP E74: the local host's `docker.containers`
+/// ESTATE.** The local host's `docker.containers`
 /// call missed the estate's 20-second deadline on 17 of about 124 passes,
 /// and the poll called the whole HOST failed - so the estate's other
 /// readings were thrown away with it, and the host's card went stale.

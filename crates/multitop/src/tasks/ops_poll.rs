@@ -8,8 +8,8 @@
 //!
 //! **A MISSED DEADLINE IS NOT A BROKEN SESSION.** One answer that did not
 //! arrive in time leaves the session good - the estate's other readings
-//! are read - and the section that missed it reads UNKNOWN, stated
-//! (servers ROADMAP E74). Only a session whose pipe closed is dropped.
+//! are read - and the section that missed it reads UNKNOWN, stated.
+//! Only a session whose pipe closed is dropped.
 //!
 //! **THE POLL DOES NOT ASK THE ESTATE TWICE.** The answer every poll finds
 //! is kept in the cache, and a host whose answer is younger than the poll's
@@ -48,7 +48,7 @@ use crate::ops::{gather_raw, parse_snapshot, OpsState, Snapshot};
 ///
 /// The publication interval is not written here: the server publishes its
 /// cadence with the verdict (`health://latest`, beside the age) and the
-/// client derives its rate from it (servers ROADMAP E53). This constant
+/// client derives its rate from it. This constant
 /// is the FALLBACK - the rate for a host this client has never read,
 /// whose server could not read its own cadence.
 ///
@@ -72,8 +72,8 @@ pub const OPS_CHECK: Duration = Duration::from_secs(60);
 ///
 /// **THE ESTATE'S BUDGET, AND IT IS NOT RAISED.** The number is the
 /// deadline the estate's own poll gives one answer, and a deadline that
-/// is missed is a fact about the reading - "this answer did not arrive"
-/// (servers ROADMAP E74) - and not something to be made to pass by
+/// is missed is a fact about the reading - "this answer did not arrive",
+/// and not something to be made to pass by
 /// waiting longer. A missed deadline reads as UNKNOWN, stated; it is
 /// never an all-clear, and it never fails the host.
 pub const OPS_TIMEOUT: Duration = Duration::from_secs(20);
@@ -132,7 +132,7 @@ impl Target {
 ///
 /// `fallback` is the rate for a host this client has never read: every
 /// other host is sampled at half the cadence the server PUBLISHED with its
-/// verdict (servers ROADMAP E53).
+/// verdict.
 pub async fn poll<S, R, W, F, Fut>(
     to: Target,
     mut connect: F,

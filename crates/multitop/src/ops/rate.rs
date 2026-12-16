@@ -1,7 +1,7 @@
 //! The client's SAMPLING RATE: derived from the cadence the server
 //! publishes, and never carried as a number of this client's own.
 //!
-//! servers ROADMAP E53, and DECISIONS D15 (owner, 2026-10-20): a client
+//! By owner ruling D15 (2026-10-20), a client
 //! that samples at the rate the estate publishes can ALIAS - its read
 //! lands just before a publication and then waits a whole cycle, and its
 //! verdict is two publications behind the truth. So a client samples at
@@ -101,8 +101,7 @@ pub fn carried_rate(configured: i64, previous_at: Option<i64>, now: i64) -> i64 
 /// whether it is keeping up, and a gap in the reading is not a fault.
 ///
 /// The wording is kept inside the panel's width: a warning whose point is
-/// cut off the end of the line says nothing (servers ROADMAP E12's own
-/// note on the age).
+/// cut off the end of the line says nothing.
 #[must_use]
 pub fn sampling_warning(rate_s: i64, cadence: &Cadence) -> Option<String> {
     let cadence_s = cadence.secs?;

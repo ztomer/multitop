@@ -40,7 +40,7 @@ pub fn encode_packet(payload: &Payload) -> Vec<u8> {
 /// The same bytes as `encode_packet(&Payload::Monitor(snap.clone()))`, without
 /// the clone and without a fresh buffer. The agent encodes one of these every
 /// tick, for as long as it runs, and both were churn musl's allocator kept
-/// instead of reusing (roadmap M1): the clone copied every process name into a
+/// instead of reusing: the clone copied every process name into a
 /// fresh `String`, and a fresh buffer grew 512 B -> 16 KiB by doubling, every
 /// frame, on a host whose name list fills the frame. A buffer the caller keeps
 /// grows only when a frame is bigger than every frame before it.

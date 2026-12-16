@@ -1,6 +1,6 @@
 //! The catalogue, as the Ops view draws it.
 //!
-//! servers ROADMAP E61: the tool list is the panel's SHAPE - a tool the
+//! The tool list is the panel's SHAPE - a tool the
 //! list does not name has no section - so where the list came from, and how
 //! old it is, is part of what the panel says. A panel that cannot say it
 //! could be showing yesterday's tools as today's, and a kept list that had

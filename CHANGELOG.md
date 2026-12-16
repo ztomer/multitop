@@ -1882,7 +1882,7 @@ changed is that two of the things that certify the build were themselves wrong.
 ## v0.48.0 — the Ops view _(2026-09-23)_
 
 ### Added
-- **`p`: the Ops view** (servers ROADMAP 12.17b). Per host, what its
+- **`p`: the Ops view**. Per host, what its
   `mcp_host` says that the agent does not stream: the last verdict of each
   health check (`health://latest`, never a suite run), cron jobs, container
   health (`docker.containers`), and the alerts its cron wrapper logged in the

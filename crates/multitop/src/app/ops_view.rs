@@ -1,4 +1,4 @@
-//! The Ops view (servers ROADMAP 12.17b): per host, what its `mcp_host`
+//! The Ops view: per host, what its `mcp_host`
 //! says about health, cron, containers and alerts - the part of a host's
 //! state the agent does not stream.
 

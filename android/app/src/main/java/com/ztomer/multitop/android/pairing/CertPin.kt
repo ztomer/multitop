@@ -5,7 +5,7 @@ import java.security.cert.X509Certificate
 
 /**
  * The SHA-256 of one certificate's DER encoding: the whole of what the client
- * trusts (docs/roadmap.md, A2-TLS). The server's certificate is self-signed, so
+ * trusts. The server's certificate is self-signed, so
  * there is no CA to ask; the pin taken at pairing IS the trust anchor, the way
  * an ssh `known_hosts` line is.
  *

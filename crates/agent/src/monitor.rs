@@ -21,7 +21,7 @@ pub struct Monitor {
     /// nothing in proportion to the process table, and they grow only when
     /// the host runs more than they have held before. A fresh frame per tick
     /// rebuilt the name list at the size of the table every two seconds, and
-    /// the static agent's allocator kept the churn (roadmap M1).
+    /// the static agent's allocator kept the churn.
     snap: Snapshot,
 }
 

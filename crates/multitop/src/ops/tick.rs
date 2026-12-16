@@ -1,7 +1,7 @@
 //! The AGENT'S TICK: how long the installed agent waits between passes,
 //! derived from the cadence the estate publishes.
 //!
-//! servers ROADMAP E53: the installed agent's tick was a number this repo
+//! The installed agent's tick was a number this repo
 //! carried (`StartInterval 390` in the install template), and launchd fixes
 //! an interval when the job is loaded - so the tick could not follow the
 //! estate. Had the publication moved from every 15 minutes to every 5, the
@@ -262,7 +262,7 @@ const fn published(rate: &HostRate) -> bool {
 /// The agent's tick, from what this client has read.
 ///
 /// The cache holds the answers the last pass kept, and the cadence travels
-/// with them (servers ROADMAP E53) - so the tick is read from the estate's
+/// with them - so the tick is read from the estate's
 /// own published cadence, and this client carries no rate of its own.
 #[must_use]
 pub fn tick_for(servers: &[crate::config::Server], cache: &Cache) -> Tick {

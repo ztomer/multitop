@@ -4,7 +4,7 @@
 //! decides what a failure MEANS: a deadline missed and a pipe that closed
 //! are a GAP in the reading (the estate said nothing, so this client
 //! knows nothing about the thing it asked), and the estate's own report
-//! of a failure is a FINDING (servers ROADMAP E74).
+//! of a failure is a FINDING.
 //!
 //! It is its own module because it is the seam every other part of the
 //! client reads: the request machinery raises it, the gather sorts it into
@@ -29,7 +29,7 @@ pub enum Error {
     /// The subject is the tool (or the resource), not the JSON-RPC method:
     /// `tools/call` names a method and no tool at all, so an operator
     /// reading "tools/call: no answer in 20s" could not tell which call
-    /// had missed the deadline (servers ROADMAP E74).
+    /// had missed the deadline.
     Timeout { what: String, after: Duration },
     /// A JSON-RPC error reply.
     Rpc { code: i64, message: String },
@@ -83,8 +83,7 @@ impl Error {
     /// A deadline missed and a pipe that closed are both a GAP in the
     /// reading: the estate said nothing about the thing that was asked,
     /// so this client knows nothing about it. The estate's OWN report of
-    /// a failure is not a gap - that is a finding, and it is the finding
-    /// (servers ROADMAP E74).
+    /// a failure is not a gap - that is a finding, and it is the finding.
     #[must_use]
     pub const fn is_unread(&self) -> bool {
         matches!(self, Self::Closed(_) | Self::Timeout { .. })

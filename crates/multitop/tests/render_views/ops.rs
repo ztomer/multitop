@@ -1,4 +1,4 @@
-//! The Ops view's screen for `render_views` (servers ROADMAP 12.17b).
+//! The Ops view's screen for `render_views`.
 
 use super::{base, App};
 

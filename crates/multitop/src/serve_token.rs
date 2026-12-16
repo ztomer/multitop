@@ -4,7 +4,7 @@
 //! `multitop --serve 0.0.0.0:8080` is running — the bind the phone companion needs.
 //! On loopback it does not matter. On a LAN it is the whole of the authentication.
 //!
-//! **What was wrong here, 2026-10-14 (ROADMAP P0.1).** The token was generated
+//! **What was wrong here, 2026-10-14.** The token was generated
 //! with `DefaultHasher` over the process id and a nanosecond timestamp. That is
 //! `SipHash` with FIXED keys, so the token was a deterministic function of two
 //! values an attacker can bound — the pid is small and the start time is roughly
@@ -24,7 +24,7 @@
 //!    authentication" — see [`crate::server::check_auth`], which no longer takes
 //!    one.
 //!
-//! **Where it lives and who sees it (ROADMAP A1, 2026-10-17).** The token reached
+//! **Where it lives and who sees it (2026-10-17).** The token reached
 //! three readers besides its owner: every local user, through `ps`, when it was
 //! passed as `--serve-token <TOKEN>`; whatever log a service manager keeps of
 //! stderr, which carried `token=<t>` and a ready `curl` line on every start; and the

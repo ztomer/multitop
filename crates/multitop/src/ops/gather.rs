@@ -3,7 +3,7 @@
 //!
 //! Two shapes of the same work, and the seam between them is the wire: the
 //! raw gather is what the estate SAID, and the parse is what this client
-//! draws of it. The cache keeps the first (servers ROADMAP E36: the poll
+//! draws of it. The cache keeps the first (the poll
 //! runs without a terminal, so what it found has to outlive the process),
 //! and the view draws the second - so an answer read back from the cache is
 //! parsed by exactly the code that parses a live answer.
@@ -29,8 +29,8 @@ use crate::mcp::client::Client;
 ///
 /// `prev` is what this client knew before the gather: when the last
 /// answer was taken, and at what rate. The rate this answer carries is
-/// DERIVED from the cadence the server published with the verdict
-/// (servers ROADMAP E53) - a client that samples slower than half the
+/// DERIVED from the cadence the server published with the verdict:
+/// a client that samples slower than half the
 /// publication rate says so where the verdict is shown (DECISIONS D15).
 pub async fn gather<R, W>(c: &mut Client<R, W>, now: i64, prev: super::rate::Previous) -> Snapshot
 where
@@ -108,7 +108,7 @@ where
         cache::Raw::Absent(c.absent_reason(TRIAGE_TOOL, "this host lists no machine.triage"))
     };
     // The rate the answer carries is DERIVED, from the cadence the server
-    // published with the verdict (servers ROADMAP E53). A server that
+    // published with the verdict. A server that
     // could not read its own cadence leaves the client with the rate it
     // was keeping - and the gap since the last answer, when the client
     // missed its schedule, is the truth about the rate it kept.
@@ -185,7 +185,7 @@ fn parse_part<T>(raw: &cache::Raw, parse: fn(&Value) -> Result<T, String>) -> Pa
 /// The health section's two answers: the PUBLISHED verdict and the suite's
 /// own list.
 ///
-/// The verdict is READ, never run (servers ROADMAP E12): the estate's own
+/// The verdict is READ, never run: the estate's own
 /// cron runs the suite every 15 minutes and publishes what it found, and
 /// running it here would pay the suite's whole cost for an answer the
 /// estate already has. The suite's list is asked too, so the verdict is the
@@ -247,8 +247,8 @@ fn parse_health_raw(published: &cache::Raw, listed: &cache::Raw) -> Part<Health>
 ///
 /// **A MISSED DEADLINE IS A GAP IN ONE SECTION.** The answer did not
 /// arrive, so the fact is unknown - and it is unknown because this
-/// client did not hear, NOT because the estate is broken (servers
-/// ROADMAP E74). The session is still good after a missed deadline, so
+/// client did not hear, NOT because the estate is broken.
+/// The session is still good after a missed deadline, so
 /// the estate's other readings are still read.
 async fn ask<R, W>(c: &mut Client<R, W>, tool: &str, args: Value, timeout: Duration) -> cache::Raw
 where

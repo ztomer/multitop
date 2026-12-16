@@ -1,7 +1,7 @@
 //! A machine that DECLARES NOTHING is not a fault, and the Ops view's
 //! words must not read as one.
 //!
-//! servers ROADMAP E26: `.33` and `.158` carry no `config/instances.tsv`,
+//! `.33` and `.158` carry no `config/instances.tsv`,
 //! so the server answers "the machine's instance declaration is missing
 //! or unreadable ...: its instances are unknown" - and the truth is
 //! "one instance: this machine, and it declares none". The routines card

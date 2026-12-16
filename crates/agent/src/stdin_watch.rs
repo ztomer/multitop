@@ -5,7 +5,7 @@
 //! sample for it. That count used to come from laying out a pretend 120x50
 //! panel, whatever the client's actually was -- 92 rows on a small host, 72
 //! on a 128-core one, while a full-screen panel on a 200x100 terminal draws
-//! 192, and the user resizes the terminal whenever they like (roadmap M2). So
+//! 192, and the user resizes the terminal whenever they like. So
 //! the client says the size, once the agent is running and again whenever it
 //! changes, as one line: `size <cols> <lines>`.
 //!

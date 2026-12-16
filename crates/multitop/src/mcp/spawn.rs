@@ -70,7 +70,7 @@ async fn last_words(stderr: JoinHandle<String>, fallback: String) -> String {
 /// Start `source` for `server` and discover it.
 ///
 /// The tool list is taken from `store` when the kept list is the list this
-/// server is offering now (servers ROADMAP E61).
+/// server is offering now.
 ///
 /// # Errors
 ///

@@ -1,4 +1,4 @@
-//! The Ops view end to end (servers ROADMAP 12.17b): `p` through the real
+//! The Ops view end to end: `p` through the real
 //! key path, a real process, the stateless client, the poll, `App::apply`,
 //! and the frame it draws.
 //!

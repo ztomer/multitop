@@ -1,5 +1,4 @@
-//! The machine's HEALTH verdict, as the clients read it (servers ROADMAP
-//! E12).
+//! The machine's HEALTH verdict, as the clients read it.
 //!
 //! The verdict is PUBLISHED, not run: the estate's own cron runs the suite
 //! every 15 minutes and publishes what it found, and the clients read that
@@ -36,7 +35,7 @@ pub struct Check {
 /// The machine's PUBLICATION CADENCE: how often the estate publishes its
 /// verdicts.
 ///
-/// servers ROADMAP E53: the cadence travels WITH the verdict, so a client
+/// The cadence travels WITH the verdict, so a client
 /// derives its own reading rate from what it reads instead of carrying a
 /// number of its own - and a server that publishes faster than its
 /// clients read is a fact the client can see.
@@ -78,8 +77,8 @@ impl Cadence {
 /// The machine's PUBLISHED health verdict: every check's last result, and
 /// how old that verdict is.
 ///
-/// The clients read this instead of running the suite themselves (servers
-/// ROADMAP E12): the estate's own cron runs the suite every 15 minutes and
+/// The clients read this instead of running the suite themselves:
+/// the estate's own cron runs the suite every 15 minutes and
 /// publishes what it found, so a verdict read here is as old as the estate's
 /// last run - and the age is what says so.
 #[derive(Clone, Debug, PartialEq, Eq)]

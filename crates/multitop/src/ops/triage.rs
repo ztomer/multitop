@@ -1,4 +1,4 @@
-//! `machine.triage`: the machine's ONE verdict (servers ROADMAP O92).
+//! `machine.triage`: the machine's ONE verdict.
 //!
 //! What needs the owner's hand across the machine's instances, each item naming
 //! its instance, with the sources' own words as witnesses and the owner's

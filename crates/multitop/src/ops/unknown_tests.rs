@@ -1,7 +1,7 @@
 //! **A CALL THAT MISSED THE DEADLINE IS A GAP IN ONE SECTION, NOT A FAULT
 //! OF THE ESTATE.**
 //!
-//! servers ROADMAP E74: the local host's `docker.containers` call missed
+//! The local host's `docker.containers` call missed
 //! the estate's 20-second deadline on 17 of about 125 passes, and the poll
 //! read that as a failed tool - a fault of the estate, and the whole
 //! host's reading thrown away with it.

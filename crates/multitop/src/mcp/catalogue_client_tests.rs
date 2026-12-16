@@ -1,10 +1,10 @@
 //! The client's TOOL LIST: where it comes from, and what it may hide.
 //!
-//! servers ROADMAP E61: the list is the biggest thing this client pulls off
+//! The list is the biggest thing this client pulls off
 //! a host, and it changes at a RELEASE - so it is kept between sessions,
 //! keyed to what the server says about the list it serves.
 //!
-//! servers ROADMAP E72: the key is the server's OWN WORD - the digest of
+//! The key is the server's OWN WORD - the digest of
 //! the exact list `tools/list` answers, published in `server/discover`.
 //! The version and the absent set were a GUESS about the list, and the
 //! guess was wrong often enough to measure: it re-listed on every release,

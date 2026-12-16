@@ -7,7 +7,7 @@ float on `stable`. By 2026-10-10 the claim was already false -- the lock needed
 1.89 (`aes` 0.9.3, `uuid` 1.27.0), so a user on 1.85 got a build error from a
 crate they never chose, under a README that promised it would work. A number
 nothing checks goes false on the first lockfile refresh after it is written,
-and says nothing when it does. Removed 2026-10-10 (roadmap H2); this keeps it
+and says nothing when it does. Removed 2026-10-10; this keeps it
 from coming back as a bare number.
 
 The rule: a minimum-version claim must name a toolchain something builds on --

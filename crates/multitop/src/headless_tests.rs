@@ -1,5 +1,5 @@
 //! The Ops frame, printed for a host: the one command a parity check can
-//! read (servers ROADMAP O90).
+//! read.
 //!
 //! The monitor draws its Ops view in its TUI and keeps no copy of the
 //! drawing, so the check that compares the two clients' panels had to

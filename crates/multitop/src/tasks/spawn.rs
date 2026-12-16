@@ -174,8 +174,8 @@ pub fn spawn_ops(
         cache,
     };
     // The tool list is kept between sessions, keyed to the server's
-    // advertised version and to the tools it says it does not offer
-    // (servers ROADMAP E61): a reopened session does not pull the whole
+    // advertised version and to the tools it says it does not offer:
+    // a reopened session does not pull the whole
     // catalogue off the host again.
     let store = to.cache.catalogue_store(&to.key);
     let connect = move || {

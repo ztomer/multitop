@@ -5,7 +5,7 @@
 //! -- ~900 names, three copies a tick, on a busy server -- and the static
 //! agent's allocator (musl's) kept the freed slots instead of reusing them:
 //! 13.6 MB and growing on .33 on 2026-11-01, where the same code on glibc sat
-//! at 520 kB (roadmap M1). A name has a ceiling set by the kernel, so it can
+//! at 520 kB. A name has a ceiling set by the kernel, so it can
 //! live in a fixed array instead, and then a tick does no heap work per process
 //! at all, whatever the allocator.
 //!

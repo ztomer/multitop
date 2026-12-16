@@ -1,8 +1,8 @@
-//! The Ops view's data (servers ROADMAP 12.17b).
+//! The Ops view's data.
 //!
 //! What a host's `mcp_host` says about the things the agent does not stream:
 //! health verdicts, cron jobs, container health, ZFS pools, the alerts its
-//! cron wrapper logged - and, since the machine model (servers ROADMAP O92),
+//! cron wrapper logged - and, since the machine model,
 //! the machine's TUNNEL and its CAPACITY.
 //!
 //! Sections, each read from one answer and each able to say why it is not
@@ -16,12 +16,12 @@
 //! section can be ABSENT (the host does not offer it, and says why), FAILED
 //! (the estate's own report that it could not do it), or UNKNOWN (the
 //! answer did not arrive: this client did not hear, and knows nothing
-//! about the thing it asked - servers ROADMAP E74). The last is a GAP in
+//! about the thing it asked). The last is a GAP in
 //! the reading and never a fault of the estate, and it is never an
 //! all-clear either: the section says it is unknown, and says why.
 //!
 //! **THE VERDICT IS DATED, AND THAT IS THE POINT.** The clients read the
-//! published verdict instead of re-running the suite (servers ROADMAP E12),
+//! published verdict instead of re-running the suite,
 //! so what a card shows is as old as the estate's last cron run: a reader
 //! that cannot date a verdict cannot tell a 3-minute-old answer from a
 //! 29-minute-old one - and those are different answers about the same
@@ -37,7 +37,7 @@
 //! reason for it (`server/discover`'s `dev.multitop/absent`), never a guess
 //! and never a green "none". The ZFS section is no exception: `zfs.health`
 //! is the tool that owns the pools' state, so the view reads its answer and
-//! never runs `zpool status` itself (servers ROADMAP O82). The tunnel is
+//! never runs `zpool status` itself. The tunnel is
 //! `net.egress`'s the same way: the view reads the verdict, and never probes
 //! an exit country itself.
 //!
@@ -86,7 +86,7 @@ pub const HEALTH_LIST: &str = "health.list";
 /// The estate's publication cadence, in minutes, as this client LAST KNEW
 /// it.
 ///
-/// A FALLBACK, not the rule (servers ROADMAP E53): the server publishes
+/// A FALLBACK, not the rule: the server publishes
 /// its cadence with the verdict (`health://latest`, beside the age), and
 /// the client's rate is DERIVED from what it published. This number is
 /// used only where there is nothing published to derive from - a host
@@ -176,7 +176,7 @@ pub enum Part<T> {
     ///
     /// A gap in the reading, NOT a finding about the estate: a deadline
     /// missed says the client did not hear, not that the estate is
-    /// broken. It is never an all-clear either (servers ROADMAP E74).
+    /// broken. It is never an all-clear either.
     Unknown(String),
 }
 
@@ -199,7 +199,7 @@ pub struct Snapshot {
     ///
     /// The list is this panel's SHAPE - a tool the list does not name has no
     /// section - so a panel that cannot say where its shape came from could
-    /// be showing yesterday's tools as today's (servers ROADMAP E61).
+    /// be showing yesterday's tools as today's.
     pub catalogue: Catalogue,
     pub health: Part<Health>,
     /// The machine's tunnels.
@@ -212,7 +212,7 @@ pub struct Snapshot {
     /// The machine's identity and capacity.
     pub facts: Part<Facts>,
     pub alerts: Part<Vec<Alert>>,
-    /// The machine's one verdict (`machine.triage`, servers ROADMAP O92).
+    /// The machine's one verdict (`machine.triage`).
     pub triage: Part<Triage>,
 }
 
@@ -248,8 +248,7 @@ impl Snapshot {
     /// The sections whose answer did not arrive, with the reason.
     ///
     /// A gap in the reading, NAMED: the operator has to be able to see
-    /// which fact is missing, and not only that something is (servers
-    /// ROADMAP E74).
+    /// which fact is missing, and not only that something is.
     #[must_use]
     pub fn unknowns(&self) -> Vec<(&'static str, &str)> {
         let mut out: Vec<(&'static str, &str)> = Vec::new();

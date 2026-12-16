@@ -10,7 +10,7 @@ pub enum Mode {
     Graphs,
     Alerts,
     /// What each host's `mcp_host` says: health verdicts, cron, container
-    /// health and alerts (servers ROADMAP 12.17b). Polled while shown.
+    /// health and alerts. Polled while shown.
     Ops,
 }
 

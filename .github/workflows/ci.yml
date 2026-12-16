@@ -317,8 +317,8 @@ jobs:
           distribution: temurin
           java-version: '27'
       - uses: android-actions/setup-android@v4.0.4
-      # The gate builds `multitop` for the end-to-end test (ServeEndToEndTest,
-      # ROADMAP A2.5), so this job needs the toolchain and the system libraries
+      # The gate builds `multitop` for the end-to-end test (ServeEndToEndTest),
+      # so this job needs the toolchain and the system libraries
       # every cargo job needs.
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable branch, 2026-10-16
       - uses: Swatinem/rust-cache@v2.9.3

@@ -282,7 +282,7 @@ mod tell_size_tests {
     use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 
     /// The agent fits its rows to the panel only if it hears the panel's size,
-    /// once at the start and again on every resize (roadmap M2) -- and a size
+    /// once at the start and again on every resize -- and a size
     /// it already has is not said again every frame.
     #[tokio::test]
     async fn the_agent_hears_each_new_panel_size_once() {

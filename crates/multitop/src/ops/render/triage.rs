@@ -1,4 +1,4 @@
-//! The triage row, at the top of the card (servers ROADMAP O92): the
+//! The triage row, at the top of the card: the
 //! machine's one verdict, drawn in the server's words.
 //!
 //! One row per item, each naming its stack, so the reader sees WHICH stack

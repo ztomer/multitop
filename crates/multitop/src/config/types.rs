@@ -25,7 +25,7 @@ pub struct Server {
     ///
     /// The address alone does not say which box this is, and a card that
     /// carries a ROLE's name ("storage") announces the wrong owner once the
-    /// machine runs more than one root (servers ROADMAP O92). The name is
+    /// machine runs more than one root. The name is
     /// the machine's own; the stacks keep their role names.
     pub name: Option<String>,
     pub port: u16,
@@ -36,8 +36,8 @@ pub struct Server {
     /// and is rendered as a `Fetch` card.
     pub custom_command: Option<String>,
     /// `mcp = "cd <repo> && bin/mcp_host --root ."`: the command, run over
-    /// this host's ssh session, that starts its `mcp_host` for the Ops view
-    /// (servers ROADMAP 12.17b). `ssh` passes it as one argument, so the
+    /// this host's ssh session, that starts its `mcp_host` for the Ops
+    /// view. `ssh` passes it as one argument, so the
     /// remote side runs `$SHELL -c <command>`: the user's shell, but neither
     /// interactive nor a login shell, so `~/.profile` and `~/.zprofile` are
     /// never read and the PATH entries they add are absent. Measured on .33
