@@ -22,6 +22,11 @@ lockfiles.
 "2 password(s) could not be written" is now "could not write 2 passwords to the new vault; still in the
 OS credential store." Every count with a noun goes through `fmt::counted`.
 
+### Fixed — the repo's checkers run without goh again (MON.SEEDS)
+
+`tools/_house.py` falls back to plain words where goh is not installed, as on a contributor's clone and
+the hosted CI job.
+
 ### Changed — this file has an entry for every tag (MON.SEEDS)
 
 v0.34.2 to v0.46.2 had none; theirs are written from git history. 0.47.1 was bumped and never tagged, so
