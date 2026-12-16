@@ -95,7 +95,7 @@ build_agent_zigbuild() {
 # A named release, never rust:alpine (house rule: latest is a named release). The pin names the
 # image AND RUSTUP_TOOLCHAIN, which overrides rust-toolchain.toml's floating `stable` so the
 # container cannot fetch another compiler. Raise it with the host's stable, in its own commit.
-AGENT_RUST_VERSION="${MULTITOP_AGENT_RUST_VERSION:-1.100.0}"
+AGENT_RUST_VERSION="${MULTITOP_AGENT_RUST_VERSION:-1.100.1}"
 AGENT_ALPINE="${MULTITOP_AGENT_ALPINE:-alpine3.23}"
 AGENT_IMAGE="rust:$AGENT_RUST_VERSION-$AGENT_ALPINE"
 # The cargo target and registry live in docker NAMED volumes, on the VM's own Linux filesystem,

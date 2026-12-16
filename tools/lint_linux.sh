@@ -30,7 +30,7 @@ GOH="${GOH_DIR:-$HOME/.local/share/goh/root}"
 # shellcheck source=/dev/null # goh's tui/lib.sh: outside this repo; gates_of_heck lints it
 . "$GOH/tui/lib.sh"
 
-RUST_VERSION="${MONITOR_LINT_RUST_VERSION:-1.100.0}"
+RUST_VERSION="${MONITOR_LINT_RUST_VERSION:-1.100.1}"
 DEBIAN=bookworm
 BASE_IMAGE="rust:$RUST_VERSION-$DEBIAN"
 IMAGE="monitor-linux-lint:$RUST_VERSION-$DEBIAN"
