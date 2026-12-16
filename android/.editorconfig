@@ -1,4 +1,4 @@
-# ktlint 1.8.0 reads its rule settings from here.
+# ktlint 2.0.0 reads its rule settings from here.
 [*.{kt,kts}]
 # Compose's convention: a @Composable that emits UI is named like a type
 # (PairingScreen), which ktlint's function-naming rule names as the exception

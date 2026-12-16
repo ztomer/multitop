@@ -6,5 +6,5 @@
 # JVM names as having called. An entry whose line stops printing fails the gate
 # until it is deleted.
 Configuration.setVisible(boolean) method has been deprecated @ kotlinx.kover | Kover 0.9.11 (the newest release) calls it in ConfigurationsKt and PrepareKover; fixed upstream (Kotlin/kotlinx-kover#838, issue #836), retires with the next Kover release
-A terminally deprecated method in sun.misc.Unsafe has been called @ org.jetbrains.kotlin.com.intellij | the JVM (24+) warning that ktlint 1.8.0's embedded kotlin-compiler-embeddable 2.2.21 calls sun.misc.Unsafe::objectFieldOffset; retires with the ktlint release that embeds a compiler past it
+A terminally deprecated method in sun.misc.Unsafe has been called @ com.intellij.util.containers | the JVM (24+) warning that ktlint 2.0.0 (the newest release) loads kotlin-analysis-api-intellij-api-surface-components 2.5.0 (the newest Kotlin), whose com.intellij.util.containers.Unsafe calls sun.misc.Unsafe::objectFieldOffset; retires with the ktlint release that embeds a copy past it
 The Task.getAnt() method has been deprecated @ kotlinx.kover | Gradle 9.9.0: kover 0.9.11 (the newest release) calls it in koverCachedVerify; retires with the kover release that stops
