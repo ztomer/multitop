@@ -1640,7 +1640,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "tss-esapi",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zbus",
  "zeroize",
 ]

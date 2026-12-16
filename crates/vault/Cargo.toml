@@ -101,9 +101,9 @@ multitop-spawn = { path = "../spawn" }
 libc = "0.2"
 
 # Windows (MON.WINDOWS, best effort, untested): VirtualLock/VirtualUnlock for mlock.rs.
-# 0.61 is the version tokio and the rest of the tree already resolve to.
+# 0.101 is the version dirs already resolves to; tokio, mio and socket2 still hold 0.61.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_System_Memory"] }
+windows-sys = { version = "0.101", features = ["Win32_System_Memory"] }
 
 [dev-dependencies]
 # The async tests (`#[tokio::test]`, the durability test's runtime).
