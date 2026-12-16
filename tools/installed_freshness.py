@@ -94,24 +94,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from _house import err, info, ok
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 REPO = Path(__file__).resolve().parent.parent
 ALLOW = REPO / "tools" / "installed_freshness_allow.json"
 BINARY = "multitop"
-
-
-def info(msg: str) -> None:
-    print(f"· {msg}")
-
-
-def ok(msg: str) -> None:
-    print(f"✓ {msg}")
-
-
-def err(msg: str) -> None:
-    print(f"✗ {msg}", file=sys.stderr)
 
 
 def digest(path: Path) -> str:

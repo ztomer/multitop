@@ -85,17 +85,11 @@ pub fn parse_upgradable_output(output: &str) -> Option<String> {
         notes.push(format!("{held_count} held"));
     }
 
+    let packages = crate::fmt::counted(pkg_count, "pkg");
     if notes.is_empty() {
-        Some(format!(
-            "{pkg_count} pkg{}",
-            if pkg_count == 1 { "" } else { "s" }
-        ))
+        Some(packages)
     } else {
-        Some(format!(
-            "{pkg_count} pkg{} ({})",
-            if pkg_count == 1 { "" } else { "s" },
-            notes.join(", ")
-        ))
+        Some(format!("{packages} ({})", notes.join(", ")))
     }
 }
 

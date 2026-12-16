@@ -212,7 +212,7 @@ async fn a_new_vault_that_cannot_hold_the_session_passwords_says_so() {
 
     let notes = app.panels[0].notes.join("\n");
     assert!(
-        notes.contains("could not be written"),
+        notes.contains("could not write 2 passwords to the new vault"),
         "the failed seeding was silent:\n{notes}"
     );
     assert!(

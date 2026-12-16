@@ -314,8 +314,8 @@ impl App {
         // passwords it never received.
         if failed > 0 {
             let note = format!(
-                "\u{26a0} {failed} password(s) could not be written to the new vault; \
-                 they remain in the OS credential store."
+                "\u{26a0} could not write {} to the new vault; still in the OS credential store.",
+                crate::fmt::counted(failed, "password")
             );
             self.note_vault(note);
         }

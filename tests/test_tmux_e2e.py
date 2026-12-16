@@ -194,7 +194,7 @@ class TmuxE2E(unittest.TestCase):
         self.assertGreaterEqual(
             ring,
             3,
-            f"only {ring} line(s) logged; the run cannot have produced its output",
+            f"lines logged: {ring}; the run cannot have produced its output",
         )
         self.assertLessEqual(
             ring,

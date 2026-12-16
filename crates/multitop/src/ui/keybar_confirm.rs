@@ -74,10 +74,7 @@ pub(super) fn upgrade_confirm_row(
 
     // The count is styled as the alarm: a grid showing one host that says
     // "Upgrade 8 hosts" must be louder than any sentence that would fit.
-    let count = format!(
-        "Upgrade {runnable} host{}",
-        if runnable == 1 { "" } else { "s" }
-    );
+    let count = format!("Upgrade {}", crate::fmt::counted(runnable, "host"));
     let mut chunks: Vec<Vec<Span<'static>>> = vec![vec![Span::styled(
         count,
         Style::default()
@@ -167,7 +164,7 @@ pub(super) fn quit_confirm_row(app: &App, styles: &BarStyles, keybar_width: u16)
     let hosts = app.running_upgrade_hosts();
     let n = hosts.len();
     let mut chunks: Vec<Vec<Span<'static>>> = vec![vec![Span::styled(
-        format!("{n} upgrade{} running", if n == 1 { "" } else { "s" }),
+        format!("{} running", crate::fmt::counted(n, "upgrade")),
         Style::default().fg(styles.warn),
     )]];
     // The host list is the first thing to go: it is long, and every one of

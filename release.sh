@@ -66,9 +66,9 @@ TAP="ztomer/homebrew-tap"
 FORMULA_PATH="Formula/multitop.rb"
 TRIPLES="x86_64-unknown-linux-musl aarch64-unknown-linux-musl"
 
-die() { echo "error: $*" >&2; exit 1; }
-info() { echo "→ $*"; }
-ok() { echo "✓ $*"; }
+GOH="${GOH_DIR:-$HOME/.local/share/goh/root}"
+# shellcheck source=/dev/null # goh's tui/lib.sh: outside this repo; gates_of_heck lints it
+. "$GOH/tui/lib.sh"
 
 command -v gh >/dev/null || die "gh CLI required (brew install gh)"
 command -v cargo >/dev/null || die "cargo required"
@@ -121,7 +121,6 @@ step() {
 # string as the pre-push run, so the push that follows over this same clean
 # tree skips them rather than running the suite twice.
 # tests/test_release_test_set.py holds this list to GOH_CI_STEPS and CI.
-GOH="${GOH_DIR:-$HOME/.local/share/goh/root}"
 RELEASE_TEST_STEPS=(
   'bash tools/coverage_check.sh'
   'cargo test --workspace --all-features --doc'
@@ -242,7 +241,7 @@ TAP_BUMP_ARGS=(--tap "${TAP}" --formula multitop --tag "${TAG}"
 if [ "${DRY_RUN}" = 1 ]; then
   TAP_BUMP_ARGS+=(--dry-run)
 fi
-"${GOH_DIR:-$HOME/.local/share/goh/root}/tools/release-kit/tap_bump.sh" "${TAP_BUMP_ARGS[@]}"
+"${GOH}/tools/release-kit/tap_bump.sh" "${TAP_BUMP_ARGS[@]}"
 ok "formula bump handed to tap_bump.sh"
 
 if [ "${DRY_RUN}" = 1 ]; then

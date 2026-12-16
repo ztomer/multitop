@@ -45,6 +45,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from _house import counted
 from _scope import own_rglob
 
 REPO = Path(__file__).resolve().parent.parent
@@ -399,7 +400,7 @@ def main() -> int:
         return 1
     if len(present) < len(DOCS):
         missing = sorted(set(DOCS) - set(present))
-        print(f"doc-paths: expected doc(s) missing: {', '.join(missing)}")
+        print(f"doc-paths: expected docs missing: {', '.join(missing)}")
         return 1
 
     hits = offenders(REPO, deleted)
@@ -407,13 +408,13 @@ def main() -> int:
         print(f"  {name}:{lineno}: `{named}` does not exist")
     if hits:
         print(
-            f"doc-paths: {len(hits)} documented path(s) do not exist. A reader "
+            f"doc-paths: no such path behind {counted(len(hits), 'documented path')}. A reader "
             f"following these docs runs a command that cannot work. Fix the "
             f"path, or delete the line -- a doc that no longer applies is "
             f"worse than no doc, because it is trusted."
         )
         return 1
-    print(f"check_doc_paths: ok ({len(present)} docs, {len(ALLOW)} allowlisted path(s))")
+    print(f"check_doc_paths: ok ({counted(len(present), 'doc')}, {counted(len(ALLOW), 'allowlisted path')})")
     return 0
 
 

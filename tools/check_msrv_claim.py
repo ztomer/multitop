@@ -35,6 +35,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _house import counted
 from _scope import scope_is_empty
 
 VERSION = r"(\d+\.\d+(?:\.\d+)?)"
@@ -155,7 +156,7 @@ def self_test() -> int:
                 (root / TOOLCHAIN_FILE).write_text(toolchain, encoding="utf-8")
             got = len(offenders(root, list(files)))
             if got != want:
-                print(f"self-test FAILED: {why} (got {got} offender(s), want {want})")
+                print(f"self-test FAILED: {why} (got {counted(got, 'offender')}, want {want})")
                 return 1
     print("check_msrv_claim self-test: ok")
     return 0

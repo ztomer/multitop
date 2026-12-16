@@ -218,8 +218,8 @@ pub fn notice_split(
     let hidden = split;
     let mut shown = crate::layout::wrap_words(
         &format!(
-            "\u{2026} {hidden} earlier notice{} above",
-            if hidden == 1 { "" } else { "s" }
+            "\u{2026} {} above",
+            crate::fmt::counted(hidden, "earlier notice")
         ),
         target_cols,
     );

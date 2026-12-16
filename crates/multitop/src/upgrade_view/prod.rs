@@ -72,11 +72,11 @@ pub fn fmt_ago(then: u64, now: u64) -> String {
         60..=3599 => format!("{} min ago", d / 60),
         3600..=86399 => {
             let h = d / 3600;
-            format!("{h} hour{} ago", if h == 1 { "" } else { "s" })
+            format!("{} ago", crate::fmt::counted(h, "hour"))
         }
         _ => {
             let days = d / 86400;
-            format!("{days} day{} ago", if days == 1 { "" } else { "s" })
+            format!("{} ago", crate::fmt::counted(days, "day"))
         }
     }
 }

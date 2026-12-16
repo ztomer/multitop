@@ -358,7 +358,8 @@ fn every_wait_uses_the_shared_ceiling() {
     }
     assert!(
         read >= 2,
-        "read {read} harness file(s) from {}",
+        "read {} from {}",
+        multitop::fmt::counted(read, "harness file"),
         dir.display()
     );
     assert!(

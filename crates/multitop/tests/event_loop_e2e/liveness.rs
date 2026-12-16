@@ -156,8 +156,9 @@ async fn a_quit_key_lands_while_the_upgrade_channel_is_flooded() {
     .unwrap_or(false);
     assert!(
         ok && reads >= 2,
-        "the loop never confirmed the quit: {reads} key(s) reached it, and \
-         the second `q` is the one that confirms"
+        "the loop never confirmed the quit: {} reached it, and \
+         the second `q` is the one that confirms",
+        multitop::fmt::counted(reads, "key")
     );
 
     let outcome = tokio::time::timeout(SETTLE_CEILING, h.finish())

@@ -237,7 +237,10 @@ async fn the_password_is_never_in_argv_or_the_output() {
             redact(&output, &secret)
         );
     }
-    println!("output clean, {} byte(s) of it", output.len());
+    println!(
+        "output clean, {} of it",
+        multitop::fmt::counted(output.len(), "byte")
+    );
 
     // With a real password sudo elevates and the command runs, so the listing
     // has to be there. Without one, sudo refuses and nothing runs -- and

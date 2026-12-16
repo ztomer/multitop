@@ -23,6 +23,15 @@ pub fn status_line(text: impl std::fmt::Display) -> String {
     format!("{}{text}{}", pal.meter_mid(), pal.reset)
 }
 
+/// `1 host`, `2 hosts`: a count with its noun, so no message hedges with `host(s)`.
+pub fn counted<N>(n: N, singular: &str) -> String
+where
+    N: Copy + std::fmt::Display + PartialEq + From<u8>,
+{
+    let plural = if n == N::from(1) { "" } else { "s" };
+    format!("{n} {singular}{plural}")
+}
+
 /// Format text as a header line (primary + bold palette).
 pub fn header_line(text: impl std::fmt::Display) -> String {
     let pal = crate::palette_store::current();
@@ -32,6 +41,13 @@ pub fn header_line(text: impl std::fmt::Display) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counted_agrees_with_its_number() {
+        assert_eq!(counted(0_usize, "host"), "0 hosts");
+        assert_eq!(counted(1_u64, "host"), "1 host");
+        assert_eq!(counted(2_usize, "host"), "2 hosts");
+    }
 
     #[test]
     fn error_line_prefix() {

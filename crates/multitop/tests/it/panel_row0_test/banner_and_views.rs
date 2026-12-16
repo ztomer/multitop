@@ -155,9 +155,8 @@ fn home_reaches_the_oldest_line_when_the_pane_carries_notices() {
     );
     for n in 0..3 {
         app.panels[0].note(format!(
-            "note {n}: {} password(s) could not be written to the new vault; they \
-             remain in the OS credential store.",
-            n + 1
+            "note {n}: could not write {} to the new vault; still in the OS credential store.",
+            multitop::fmt::counted(n + 1, "password")
         ));
     }
     app.scroll_to_top();

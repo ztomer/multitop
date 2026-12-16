@@ -63,6 +63,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from _house import counted
+
 REPO = Path(__file__).resolve().parent.parent
 
 #: The crates that draw. `agent` draws the monitor/docker/fetch panels the
@@ -286,7 +288,7 @@ def main() -> int:
     count = scanned(REPO)
     if count < MIN_FILES:
         print(
-            f"no-hard-coded-colour: only {count} in-scope render file(s) found, "
+            f"no-hard-coded-colour: only {counted(count, 'in-scope render file')} found, "
             f"so this check is blind rather than clean. The render crates cannot "
             f"be empty; if they have been moved or renamed, update CRATES and "
             f"ALLOWED, or the check has nothing left to police."
@@ -298,7 +300,7 @@ def main() -> int:
         print(f"  {rel}:{lineno}: {line}")
     if hits:
         print(
-            f"no-hard-coded-colour: {len(hits)} hard-coded colour(s) in the "
+            f"no-hard-coded-colour: {counted(len(hits), 'hard-coded colour')} in the "
             f"render path. A 24-bit literal, a named terminal colour, or a fixed "
             f"palette (color::ANSI, THEMES[n]) does not go through PaletteView, "
             f"so it is never adapted -- invisible on one terminal, unreadable on "

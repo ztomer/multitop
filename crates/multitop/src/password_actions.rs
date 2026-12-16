@@ -290,9 +290,9 @@ fn on_import_ssh_hosts(app: &mut App, tasks: &mut Tasks) {
             if result.is_ok() {
                 let reported = current_notice(app);
                 if let Some(manager) = app.password_manager.as_mut() {
-                    let plural = if added == 1 { "host" } else { "hosts" };
+                    let hosts = crate::fmt::counted(added, "host");
                     manager.notice = Some(format!(
-                        "Imported {added} {plural} from ~/.ssh/config; existing entries were left alone."
+                        "Imported {hosts} from ~/.ssh/config; existing entries were left alone."
                     ));
                 }
                 prepend_notice(app, reported);
@@ -442,13 +442,13 @@ pub fn port_plaintext_passwords(
 
     let mut note = match strip {
         Ok(n) => format!(
-            "Removed {n} plaintext password(s) from config.toml; \
-             {moved} moved into the credential store."
+            "Removed {} from config.toml; {moved} moved into the credential store.",
+            crate::fmt::counted(n, "plaintext password")
         ),
         Err(e) => format!(
-            "Moved {moved} password(s) into the credential store, but could not \
-             rewrite config.toml: {e}. Delete the sudo_password lines by hand \u{2014} \
-             they are plaintext and unused."
+            "Moved {} into the credential store, but could not rewrite config.toml: {e}. \
+             Delete the sudo_password lines by hand \u{2014} they are plaintext and unused.",
+            crate::fmt::counted(moved, "password")
         ),
     };
     if !failed.is_empty() {

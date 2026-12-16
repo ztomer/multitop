@@ -55,6 +55,8 @@ import sys
 import time
 from pathlib import Path
 
+from _house import counted, err, ok
+
 REPO = Path(__file__).resolve().parent.parent
 
 #: The bars. The same figures as `adapt::MIN_TEXT_CONTRAST` and
@@ -249,7 +251,7 @@ def main() -> int:
             if isinstance(fg, str) or isinstance(bg, str):
                 print(f"      {fg!s:<18} on {bg!s:<18} terminal-decided   <-- x{count}")
                 failures.append(
-                    f"{arm}: {count} glyph(s) in a terminal-decided colour "
+                    f"{arm}: {counted(count, 'glyph')} in a terminal-decided colour "
                     f"({fg} on {bg}) -- no palette can promise it reads"
                 )
                 continue
@@ -257,7 +259,7 @@ def main() -> int:
             mark = f"   <-- under {floor}" if ratio < floor else ""
             print(f"      rgb{fg!s:<16} on rgb{bg!s:<16} {ratio:>6.2f}:1{mark}")
             if ratio < floor:
-                failures.append(f"{arm}: {count} glyph(s) rgb{fg} on rgb{bg} at {ratio:.2f}:1, under {floor}")
+                failures.append(f"{arm}: {counted(count, 'glyph')} rgb{fg} on rgb{bg} at {ratio:.2f}:1, under {floor}")
 
     # The negative control. Two identical arms would mean the background is
     # being ignored, which passes every per-colour assertion above.
@@ -270,11 +272,11 @@ def main() -> int:
     if failures:
         print()
         for line in failures:
-            print(f"  ✗ {line}")
+            err(line)
         return 1
     print()
-    print(
-        f"  ✓ every rendered glyph clears its floor ({MIN_CONTRAST}:1 bold, "
+    ok(
+        f"every rendered glyph clears its floor ({MIN_CONTRAST}:1 bold, "
         f"{MIN_MUTED_CONTRAST}:1 otherwise) against its own cell's background on "
         f"both arms, none is terminal-decided, and the two palettes differ"
     )
