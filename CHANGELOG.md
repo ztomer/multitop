@@ -3,11 +3,29 @@
 All notable changes to `monitor`. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-This file starts at v0.47.0 — earlier history is in git (`git log`), and the
-per-defect record is `docs/detection-record.md`, which is the more useful
-document for anything before this point.
+Entries from v0.34.2 to v0.46.2 are short: they were written from git history on
+2026-12-16. Anything older is in git (`git log`), and the per-defect record is
+`docs/detection-record.md`.
 
 ## Unreleased
+
+### Changed — `--serve` speaks TLS through aws-lc-rs, with a post-quantum key exchange (MON.KOTLIN25)
+
+rustls 0.23.48 deprecated its ring provider, which has no post-quantum key exchange. `--serve` now uses
+aws-lc-rs, rustls's own default, and a client that offers X25519MLKEM768 gets it. Android 9 still
+connects over TLS 1.2. The same window moved Kotlin to 2.5.0, the ktlint plugin to 15.0.1 (ktlint
+2.0.0), org.json to 20261213, mach2 to 0.8, windows-sys to 0.101 and every compatible crate in both
+lockfiles.
+
+### Fixed — messages count properly (MON.SEEDS)
+
+"2 password(s) could not be written" is now "could not write 2 passwords to the new vault; still in the
+OS credential store." Every count with a noun goes through `fmt::counted`.
+
+### Changed — this file has an entry for every tag (MON.SEEDS)
+
+v0.34.2 to v0.46.2 had none; theirs are written from git history. 0.47.1 was bumped and never tagged, so
+its entry sits under v0.47.2, the release that shipped it.
 
 - **A hosted run that cannot read gates_of_heck no longer fails (MON.PUBLICCIGOH).** goh is private and this repo is public, so every push went red at job setup before any check ran. A `goh` job (goh's `goh-probe.yml`, written by goh's `install.sh --goh-probe`) asks GitHub first; when it may not read goh, each job and step that needs goh is skipped with a notice and a summary saying "goh gate NOT RUN -- skipped, not passed", and the checks that need no goh (fmt, clippy, the repo's own structural checks, doc tests, benches, fuzz build) still run and still fail on a defect. When goh is readable every job runs unchanged; the local pre-push gate stays the record.
 
@@ -2031,9 +2049,8 @@ changed is that two of the things that certify the build were themselves wrong.
   `drain_stdout` is generic over the byte stream so the case is tested with
   synthetic framed packets instead of a live run.
 
-## v0.47.1 — unbreak Linux CI, keep chunked markers, fix upgrade hangs & PTY sizing _(2026-09-09)_
+### Fixed — unbreak Linux CI, keep chunked markers, fix upgrade hangs & PTY sizing (bumped as 0.47.1, which was never tagged)
 
-### Fixed
 - **Lingering agent processes and stuck upgrade view on remote hosts.**
   Commands like `us;ud` that launch Docker containers or subshells leave open
   descriptors (PTY slave, stderr) inherited across forks. The agent's `pump()`
@@ -2122,3 +2139,125 @@ precisely the class it was added to police.
   grep has exactly the blind spot that makes the tool wrong on `serde_bytes`,
   which is reached only through `#[serde(with = "...")]` and is now recorded as
   an ignore with its reason.
+
+## v0.46.2 — a push probe, and a gate run that can be watched _(2026-09-06)_
+
+- `tools/push_probe.sh` checks what `git push --dry-run` cannot: that the remote is reachable, the
+  credential works and the account may push.
+- `scripts/local-ci.py` writes its output line by line, so a background run can be followed.
+
+## v0.46.1 — releases build their agents after the version bump _(2026-09-06)_
+
+- `release.py` builds the Linux agents after the bump and reports a failed push.
+- The stale-binary check ignores `tests/` and `benches/`, which are never linked into the binary.
+- Gate runs in one clone take turns, through a lock.
+- `check_key_hints.py` also reads the help table, so a help entry cannot name a dead key.
+- Test timeouts were raised for parallel runs.
+
+## v0.46.0 — the keybar shows help, and progress tables repaint _(2026-09-05)_
+
+- The keybar shows the help key, and the help overlay lists every command.
+- **Progress tables were logged once per repaint.** A renderer that moves the cursor up after it
+  draws put a 7-line table into the upgrade log as 77 lines. stdout and stderr now share one painter.
+- `release.py` stops when it has no commits to list, instead of publishing empty notes.
+
+## v0.45.1 — a restored view no longer waits forever _(2026-09-05)_
+
+- **A restored Docker, Fastfetch, upgrade or alerts view could show "connecting..." forever**, because
+  nothing starts its task at launch. Those panels now start in the monitor view.
+- `install.sh` builds multitop and installs it into Homebrew's bin directory.
+- `release.py` resumes a release of its own that stopped after the version bump.
+
+## v0.45.0 — alerts, health, history on disk, and serve mode _(2026-09-03)_
+
+- Alert thresholds for CPU, memory and disk in `config.toml`; a breach tints the panel header and `H`
+  opens the alerts view. The filter takes `unhealthy` and `/regex/`.
+- History is kept on disk for each host, and the graphs zoom.
+- `--serve`: an HTTP companion with a bearer token.
+- A help overlay, a command palette, focus on one panel, copying a host's address, and a layout that
+  is remembered between runs.
+- Process actions, an upgrade dry run and alert notifications.
+
+## v0.44.2 — a stale agent cannot be embedded _(2026-09-03)_
+
+- A release build stops when an embedded agent does not carry the workspace version, and the client
+  no longer uploads the same stale agent over and over.
+- `tools/check_agent_version.py` and `tools/check_codesign.py` are new gates.
+
+## v0.44.1 — stored passwords survive the move to a vault _(2026-09-03)_
+
+- A host the vault does not hold falls back to the OS keychain, a new vault is filled from the
+  keychain, and unlocking loads the passwords into the panels.
+- `build.sh` signs the binary with a stable identifier, so the keychain's "Always Allow" holds across
+  rebuilds.
+
+## v0.44.0 — client and agent agree on a version first _(2026-09-03)_
+
+- Every stream opens with a `Hello` frame that carries the agent version, the protocol version and
+  the oldest version it works with. The client never downgrades a newer agent. This ends a loop in
+  which a rebuilt agent was installed again and again.
+- The commit hook and CI run the file-length ratchet and the fuzz build; tag pushes are not gated.
+
+## v0.43.0 — upgrades run over the agent's binary protocol _(2026-08-29)_
+
+- The upgrade was the one channel sent as raw text, and `ssh` gave that text three different shapes.
+  It now runs on a pty the agent owns and arrives as framed packets; the old transport is deleted.
+- The protocol fuzzer covers the new frames.
+
+## v0.42.1 — upgrade stderr and repaints _(2026-08-28)_
+
+- The upgrade view handles stderr and repainted chunks correctly.
+
+## v0.42.0 — every panel keeps its own generation _(2026-08-27)_
+
+- The first monitor start reads the panels instead of the server list, with a regression test that
+  switches views.
+
+## v0.41.0 — stats update again after a view switch _(2026-08-27)_
+
+- The monitor task is started with the panel's generation, which was hard-coded to 0, so remote stats
+  update after the upgrade, Docker or Fastfetch view.
+
+## v0.40.0 — credential reads leave the event loop _(2026-08-27)_
+
+- Keychain reads run on a blocking thread, so a slow one no longer freezes the interface. An upgrade's
+  confirmation waits until they finish.
+- Quitting gives detached workers two seconds to end.
+
+## v0.39.1 — the upgrade panel is an ordinary panel _(2026-08-27)_
+
+- The upgrade panel no longer takes over the view for a moment.
+
+## v0.39.0 — upgrade view fixes _(2026-08-26)_
+
+- Fixed doubled output, repeated password prompts and leaving the upgrade view.
+
+## v0.38.0 — the build finds its own agents _(2026-08-26)_
+
+- `build.rs` finds the embedded agent binaries, and builds missing ones when
+  `cargo-zigbuild` is installed.
+- The target directory is read from `cargo metadata` instead of assumed.
+
+## v0.37.0 — shared gates for coverage and file length _(2026-08-25)_
+
+- The coverage and file-length checks run through gates_of_heck. Nothing in the program changed.
+
+## v0.36.0 — stable Rust, and the house gates _(2026-08-25)_
+
+- `rust-toolchain.toml` pins stable Rust. The fuzz check runs on nightly, with its sanitizer on.
+- gates_of_heck runs in the commit hook and in CI, which is enabled again.
+- The agent's Docker transport is its own module, and the test files over 500 lines were split.
+
+## v0.35.0 — dependency majors _(2026-08-21)_
+
+- aes-gcm 0.11, ed25519-dalek 3, rand 0.10, thiserror 2, zbus 5 and keyring 4. The vault's format is
+  unchanged, so an existing vault opens as before.
+
+## v0.34.3 — no change to multitop _(2026-08-10)_
+
+- Adds one maintenance script, `scripts/clean_slskd_history.py`.
+
+## v0.34.2 — the agent cleanup cannot delete every agent _(2026-08-09)_
+
+- The command that removes old agents from a host's cache would have removed all of them, the one in
+  use included, if run from a build with no embedded agent. It now does nothing in that case.
