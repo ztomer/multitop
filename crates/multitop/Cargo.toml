@@ -49,12 +49,13 @@ axum = { version = "0.8", features = ["json"] }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
 # A2-TLS (docs/roadmap.md): a non-loopback `--serve` speaks TLS with a self-signed
-# certificate the phone pins at pairing. `ring` rather than the default aws-lc-rs on
-# all three: one crypto provider in the graph, and no cmake/NASM in the build. TLS 1.2
-# stays on because the client's floor (minSdk 28, Android 9) predates TLS 1.3.
-rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
-tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
-rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "pem", "ring"] }
+# certificate the phone pins at pairing. aws-lc-rs on all three: one crypto provider in
+# the graph, and the one rustls keeps (0.23.48 deprecated ring's, which has no
+# post-quantum key exchange): a client that offers X25519MLKEM768 gets it. TLS 1.2 stays
+# on because the client's floor (minSdk 28, Android 9) predates TLS 1.3.
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_lc_rs", "tls12"] }
+rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "pem", "aws_lc_rs"] }
 # The certificate's fingerprint and its payload form. Both already in the tree.
 sha2 = "0.11"
 base64 = "0.23"

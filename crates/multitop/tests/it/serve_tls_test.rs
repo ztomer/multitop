@@ -126,7 +126,18 @@ const REQUEST: &str = "GET /api/hosts HTTP/1.1\r\nHost: multitop\r\n\
      Connection: close\r\n\r\n";
 
 async fn get_over_tls(addr: std::net::SocketAddr, pin: &str) -> std::io::Result<String> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let mut tls = connect(addr, pin).await?;
+    tls.write_all(REQUEST.as_bytes()).await?;
+    let mut out = String::new();
+    tls.read_to_string(&mut out).await?;
+    Ok(out)
+}
+
+async fn connect(
+    addr: std::net::SocketAddr,
+    pin: &str,
+) -> std::io::Result<tokio_rustls::client::TlsStream<TcpStream>> {
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let config = rustls::ClientConfig::builder_with_provider(Arc::clone(&provider))
         .with_safe_default_protocol_versions()
         .unwrap()
@@ -138,13 +149,19 @@ async fn get_over_tls(addr: std::net::SocketAddr, pin: &str) -> std::io::Result<
         .with_no_client_auth();
     let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
     let tcp = TcpStream::connect(addr).await?;
-    let mut tls = connector
+    connector
         .connect(ServerName::try_from("multitop").unwrap(), tcp)
-        .await?;
-    tls.write_all(REQUEST.as_bytes()).await?;
-    let mut out = String::new();
-    tls.read_to_string(&mut out).await?;
-    Ok(out)
+        .await
+}
+
+/// A recorded session stays private from a later quantum computer: the keys come from the hybrid group.
+#[tokio::test]
+async fn a_client_that_offers_the_hybrid_key_exchange_gets_it() {
+    let id = generate().unwrap();
+    let addr = start(Some(&id)).await;
+    let tls = connect(addr, &id.fingerprint()).await.unwrap();
+    let group = tls.get_ref().1.negotiated_key_exchange_group().unwrap();
+    assert_eq!(group.name(), rustls::NamedGroup::X25519MLKEM768);
 }
 
 #[tokio::test]

@@ -89,7 +89,7 @@ impl Identity {
     /// When rustls refuses the pair -- among other things, a key that does not
     /// belong to the certificate.
     pub fn server_config(&self) -> Result<Arc<ServerConfig>, String> {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let mut config = ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .map_err(|e| format!("TLS configuration: {e}"))?
