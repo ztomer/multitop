@@ -1,0 +1,24 @@
+# cargo-deny policy (house Rust rules 2-4, GOH.CARGODENY): goh bans runs
+# `cargo deny check -D unmatched-skip -D advisory-not-detected advisories bans` on this lock,
+# offline, on goh's own advisory copy. Every skip and ignore is a RATCHET: one that matches
+# nothing is red, so it is deleted the day its cause moves.
+
+[graph]
+all-features = true
+targets = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+
+[advisories]
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+ignore = [
+    { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained: held by secret-service 5.2.0 (zbus ^5)" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained: held by secret-service 5.2.0 (zbus ^5)" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained: held by secret-service 5.2.0 (zbus ^5)" },
+]
+
+[bans]
+multiple-versions = "deny"
+skip = [
+    { crate = "syn@2.0.119", reason = "syn 2.0.119 only for curve25519-dalek-derive v0.1.1, derive_more-impl v2.1.1, enumflags2_derive v0.7.12; async-recursion v1.2.0, async-trait v0.1.92, bitfield-macros v0.19.5 already on 3.0.10" },
+]
