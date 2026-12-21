@@ -166,6 +166,10 @@ pub struct StateLoad {
 ///
 /// An unreadable file is now moved aside rather than overwritten, so the next
 /// write cannot destroy it and a human can still look at it.
+///
+/// Every notice leads with what happened and puts a path last: a panel draws
+/// it on one row, and a path in front pushed the words off the end of that row
+/// wherever the config lives deep enough (MON.PREPUSHRED).
 #[must_use]
 pub fn load_state(config_path: &Path) -> StateLoad {
     let path = state_file_path(config_path);
@@ -179,7 +183,8 @@ pub fn load_state(config_path: &Path) -> StateLoad {
             return StateLoad {
                 state: AppState::default(),
                 notice: Some(format!(
-                    "{} could not be read ({e}); upgrade history is unavailable this session.",
+                    "The state file could not be read ({e}); upgrade history is unavailable \
+                     this session: {}",
                     path.display()
                 )),
             }
@@ -194,14 +199,14 @@ pub fn load_state(config_path: &Path) -> StateLoad {
                 state: AppState::default(),
                 notice: Some(if moved {
                     format!(
-                        "{} could not be parsed ({e}); it has been kept as {} and a fresh one started.",
-                        path.display(),
+                        "The state file could not be parsed ({e}); a fresh one was started and \
+                         the old one kept as {}",
                         kept.display()
                     )
                 } else {
                     format!(
-                        "{} could not be parsed ({e}) and could not be moved aside; \
-                         upgrade history is unavailable and will be overwritten.",
+                        "The state file could not be parsed ({e}) and could not be moved aside; \
+                         upgrade history is unavailable and will be overwritten: {}",
                         path.display()
                     )
                 }),

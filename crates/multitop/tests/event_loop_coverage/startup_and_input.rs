@@ -30,24 +30,36 @@ async fn a_history_limit_below_the_floor_is_raised_and_said_out_loud() {
 #[tokio::test]
 async fn a_state_file_that_cannot_be_parsed_says_so_and_is_kept() {
     let _keychain = isolate_keychain().await;
-    let dir = tempfile::tempdir().unwrap();
-    let state = dir.path().join("state.toml");
-    std::fs::write(&state, "this is not = = toml").unwrap();
+    // The panel draws the notice across its rows, so where its words fall
+    // depends on how long the config path in front of them is: a temp root of
+    // one length split "could not be parsed" over a row break and the words
+    // were never on screen (MON.PREPUSHRED). Every offset across one row
+    // width is tried, so no temp root can make this pass by luck.
+    let width: u16 = 120;
+    for depth in 1..=usize::from(width) {
+        let dir = tempfile::Builder::new()
+            .prefix(&"d".repeat(depth))
+            .tempdir()
+            .unwrap();
+        let state = dir.path().join("state.toml");
+        std::fs::write(&state, "this is not = = toml").unwrap();
 
-    let (drawn, _) = run_to_quit(
-        &dir,
-        vec![test_server("alpha.example")],
-        (120, 40),
-        None,
-        vec![],
-    )
-    .await;
-    assert!(
-        drawn.contains("could not be parsed"),
-        "an unreadable state file must not look like a first run:\n{drawn}"
-    );
-    // The evidence is preserved rather than overwritten by the next save.
-    assert!(state.with_extension("toml.unreadable").exists());
+        let (drawn, _) = run_to_quit(
+            &dir,
+            vec![test_server("alpha.example")],
+            (width, 40),
+            None,
+            vec![],
+        )
+        .await;
+        assert!(
+            drawn.contains("could not be parsed"),
+            "an unreadable state file must not look like a first run \
+             (config directory name {depth} long):\n{drawn}"
+        );
+        // The evidence is preserved rather than overwritten by the next save.
+        assert!(state.with_extension("toml.unreadable").exists());
+    }
 }
 
 #[tokio::test]
