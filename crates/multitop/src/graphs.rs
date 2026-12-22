@@ -200,11 +200,17 @@ pub fn render_graphs_with_zoom(
     // combined line could not say which way the traffic was going, which is the
     // first thing anyone wants to know about a busy host.
     let each = body / 4;
-    let cpu_reading = format!(
+    let mut cpu_reading = format!(
         "{} {}",
         pct(history.cpu.latest()),
         clock(history.mhz.latest())
     );
+    // A part-empty graph says how much past it has: the blank on the left is
+    // "not watched yet", not an idle machine.
+    if cpu.len() < window {
+        cpu_reading.push_str(", ");
+        cpu_reading.push_str(&crate::fmt::counted(cpu.len(), "sample"));
+    }
     if each < 2 {
         // No room for four. One graph drawn properly beats four headings with
         // nothing under them.

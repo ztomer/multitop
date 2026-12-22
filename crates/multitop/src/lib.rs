@@ -22,7 +22,6 @@ pub mod graphs;
 pub mod headless;
 pub mod health;
 pub mod history;
-pub mod history_store;
 pub mod layout;
 pub mod mcp;
 pub mod modals;

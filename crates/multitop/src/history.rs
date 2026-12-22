@@ -7,22 +7,24 @@
 //! uploaded to every monitored host, and a protocol change means version skew
 //! to handle on hosts nobody has re-uploaded to yet.
 //!
-//! The price is that a panel rebuilt a moment ago has no history yet. That is
-//! honest and it heals itself: the graph says how many samples it has rather
-//! than drawing a flat line that looks like an idle machine.
+//! It lives in memory only (MON.HISTORYSAVE): a restart starts an empty graph.
+//! That is honest and it heals itself: the graph says how many samples it has
+//! until they fill it. A panel rebuilt while the app runs is handed its old
+//! history by `App::replace_panels`.
 
 use std::collections::VecDeque;
+use std::ffi::OsString;
+use std::path::PathBuf;
 
 /// How many samples a series keeps.
 ///
-/// At a ~2 s refresh this is ~2.2 h (`4096 * 2 s`), backed by
-/// `~/.cache/multitop/history/<host>.zst` so `G` can draw ~1 h not just a few
-/// minutes. Kept per panel, one `f64` per sample per series -- even at `4096`
-/// the whole thing is <100 KiB per host after `zstd:3`.
+/// At a ~2 s refresh this is ~2.2 h (`4096 * 2 s`), so a zoomed-out `G` can
+/// draw ~1 h. Kept per panel, one `f64` per sample per series: under 200 KiB
+/// a host when full.
 pub const SAMPLES: usize = 4096;
 
 /// One measured quantity over time, oldest first.
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
 pub struct Series {
     samples: VecDeque<f64>,
 }
@@ -65,14 +67,13 @@ impl Series {
 }
 
 /// The three series a panel keeps.
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
 pub struct History {
     /// Busy percent across all cores, 0..=100.
     pub cpu: Series,
     /// Memory in use as a percent of total, 0..=100.
     pub mem: Series,
     /// Disk in use as a percent of total, 0..=100.
-    #[serde(default)]
     pub disk: Series,
     /// Received bytes per second.
     pub rx: Series,
@@ -106,5 +107,24 @@ impl History {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.cpu.is_empty()
+    }
+}
+
+/// Delete `~/.cache/multitop/history`, where versions up to 0.71.0 rewrote every
+/// host's history at each sample. Nothing reads it any more.
+///
+/// The binary's `main` calls it once per start. Under the keychain mock it does
+/// nothing: a test that starts the binary must not reach the user's cache.
+///
+/// # Errors
+///
+/// The folder is there and could not be deleted.
+pub fn delete_saved(mocked: bool, home: Option<OsString>) -> std::io::Result<()> {
+    let Some(home) = home.filter(|_| !mocked) else {
+        return Ok(());
+    };
+    match std::fs::remove_dir_all(PathBuf::from(home).join(".cache/multitop/history")) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
     }
 }

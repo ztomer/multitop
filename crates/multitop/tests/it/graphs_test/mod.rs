@@ -17,7 +17,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use multitop::app::{App, Msg};
 use multitop::config::Server;
 use multitop::graphs::{braille_rows, dots_for, render_graphs};
-use multitop::history::{History, Series, SAMPLES};
+use multitop::history::{delete_saved, History, Series, SAMPLES};
 use multitop::panel::Mode;
 use multitop::password_store;
 use multitop::run::{handle_key, Tasks};

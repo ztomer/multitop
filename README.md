@@ -148,7 +148,9 @@ for confirmation and runs, so you always see what you are about to do first.
 
 The stats stream keeps running underneath the Docker and upgrade views, so
 returning with **s** is instant rather than reconnecting. It is also what fills
-the graph history, so **G** has a past to draw the moment you press it.
+the graph history, so **G** has a past to draw the moment you press it. That
+history is kept in memory only: a restart starts an empty graph, which says how
+many samples it has until they fill it.
 
 Stats and Graphs are the only views that survive a restart. Docker, Fetch,
 Ops, Alerts and Upgrade need a live task behind them, so panels always reopen in

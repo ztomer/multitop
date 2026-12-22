@@ -31,9 +31,6 @@ STANDALONE: dict[str, str] = {
     ),
     "crates/multitop/tests/config_panel_e2e": "sets MULTITOP_SSH_CONFIG for the whole process",
     "crates/multitop/tests/upgrade_loop_remote_e2e.rs": "sets MULTITOP_E2E_MARKER for the whole process",
-    "crates/multitop/tests/history_spill_isolation_test.rs": (
-        "re-runs its own binary and reads history_store's process-wide spill directory"
-    ),
     "crates/multitop/tests/event_loop_e2e": "sends SIGUSR2 to its own pid and re-runs its own binary",
     "crates/multitop/tests/event_loop_coverage": "sends signals to its own pid",
     "crates/multitop/tests/render_views.rs": (

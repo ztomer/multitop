@@ -68,7 +68,7 @@ if top="$(git rev-parse --show-toplevel 2>/dev/null)"; then cd "$top"; fi
 
 # The gate's environment, whoever runs this: goh's runner sources .gatesrc before every step,
 # and .gatesrc exports MULTITOP_MOCK_KEYCHAIN, which decides whether a spawned multitop reaches
-# history_store past its mock guard. A bare run without it covered 20 more multitop lines than
+# the real credential store. A bare run without it once covered 20 more multitop lines than
 # the gate did on the same tree, and that bare reading became a floor the push then failed
 # (MON.COVMEASURED, 2026-12-01: 11525 bare against 11505 gated, of 12818).
 # shellcheck source=/dev/null

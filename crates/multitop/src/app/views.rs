@@ -84,6 +84,13 @@ impl App {
                 panel.external_password = old.external_password;
                 panel.lookup = old.lookup;
             }
+            // The graph is the machine's, not the account's: a changed user keeps
+            // it. A custom panel on the same machine samples nothing.
+            let machine = |s: &Server| (s.host.clone(), s.port, s.custom_command.is_some());
+            let new = machine(&panel.server);
+            if let Some(old) = self.panels.iter().find(|p| machine(&p.server) == new) {
+                panel.history.clone_from(&old.history);
+            }
         }
         let count = panels.len();
         self.panels = panels;

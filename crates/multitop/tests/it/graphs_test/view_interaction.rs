@@ -90,6 +90,31 @@ async fn a_panel_fills_its_history_from_a_view_the_user_is_not_looking_at() {
 }
 
 #[tokio::test]
+async fn a_panel_rebuilt_after_a_settings_change_keeps_its_graph() {
+    // MON.HISTORYSAVE: the history is in memory only, so the rebuild has to hand it over.
+    let _g = isolate().await;
+    let mut custom = test_server("beta");
+    custom.custom_command = Some("uptime".into());
+    let servers = vec![test_server("alpha"), custom, test_server("beta")];
+    let mut app = App::new(servers);
+    app.panels[0].history.cpu.push(10.0);
+    app.panels[2].history.cpu.push(20.0);
+
+    let mut other_user = test_server("beta");
+    other_user.user = "someone-else".into();
+    let mut other_port = test_server("alpha");
+    other_port.port = 2222;
+    app.replace_panels(vec![other_user, test_server("alpha"), other_port]);
+
+    let kept: Vec<_> = app.panels.iter().map(|p| p.history.cpu.tail(8)).collect();
+    assert_eq!(
+        kept,
+        vec![vec![20.0], vec![10.0], vec![]],
+        "each machine keeps its own graph, and another port is another machine"
+    );
+}
+
+#[tokio::test]
 async fn a_packet_arriving_while_the_graphs_are_up_redraws_the_graphs() {
     let _g = isolate().await;
     let mut app = App::new(vec![test_server("alpha")]);

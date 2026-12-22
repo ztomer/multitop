@@ -9,6 +9,13 @@ Entries from v0.34.2 to v0.46.2 are short: they were written from git history on
 
 ## Unreleased
 
+### Changed — the graph history is kept in memory only (MON.HISTORYSAVE)
+
+While the window was open, every 2 s sample rewrote one history file per host, about 0.5 to 0.7 GB an
+hour with four hosts, and a restart drew the old samples on to the new ones as if no time had passed.
+Nothing is written now. A restart starts an empty graph that says how many samples it has, a panel
+rebuilt after a settings change keeps its graph, and the first start deletes `~/.cache/multitop/history`.
+
 ### Changed — `--serve` speaks TLS through aws-lc-rs, with a post-quantum key exchange (MON.KOTLIN25)
 
 rustls 0.23.48 deprecated its ring provider, which has no post-quantum key exchange. `--serve` now uses

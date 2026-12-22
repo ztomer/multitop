@@ -154,6 +154,45 @@ fn a_panel_with_no_samples_says_so_instead_of_drawing_a_flat_line() {
 }
 
 #[test]
+fn a_part_empty_graph_says_how_many_samples_it_has() {
+    let mut h = History::default();
+    h.cpu.push(5.0);
+    let text = |h: &History| render_graphs(h, 40, 9, &plain()).join("\n");
+    assert!(text(&h).contains("-- MHz, 1 sample"), "{}", text(&h));
+    // Two samples a cell: 79 leave one dot column blank, 80 fill the graph.
+    for _ in 1..79 {
+        h.cpu.push(5.0);
+    }
+    assert!(text(&h).contains("79 samples"), "{}", text(&h));
+    h.cpu.push(5.0);
+    assert!(!text(&h).contains(" samples"), "{}", text(&h));
+}
+
+#[test]
+fn the_history_folder_older_versions_wrote_is_deleted() {
+    let home = tempfile::tempdir().expect("tempdir");
+    let cache = home.path().join(".cache/multitop");
+    std::fs::create_dir_all(cache.join("history")).expect("plant");
+    std::fs::write(cache.join("history/alpha.zst"), "old").expect("plant");
+    std::fs::write(cache.join("other"), "kept").expect("plant");
+    let at = || Some(home.path().as_os_str().to_owned());
+
+    delete_saved(true, at()).expect("the mock is on");
+    assert!(
+        cache.join("history/alpha.zst").exists(),
+        "a test run reached it"
+    );
+    delete_saved(false, at()).expect("deleted");
+    assert!(!cache.join("history").exists());
+    assert!(cache.join("other").exists(), "only the history goes");
+    delete_saved(false, at()).expect("already gone is not a fault");
+    delete_saved(false, None).expect("no home, nothing to delete");
+
+    std::fs::write(cache.join("history"), "a file, not a folder").expect("plant");
+    delete_saved(false, at()).expect_err("what cannot be deleted is reported");
+}
+
+#[test]
 fn the_four_graphs_carry_headings_and_the_current_readings() {
     let mut h = History::default();
     h.record(&snapshot(75.0, 50, 1024.0, 4096.0));

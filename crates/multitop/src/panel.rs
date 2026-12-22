@@ -328,9 +328,6 @@ impl Panel {
     #[must_use]
     pub fn new(server: Server) -> Self {
         let pal = crate::palette_store::current();
-        let history = crate::history_store::load(&server.host)
-            .or_else(|| crate::history_store::load(&crate::password_store::account(&server)))
-            .unwrap_or_default();
         Self {
             server,
             mode: Mode::Monitor,
@@ -344,7 +341,7 @@ impl Panel {
             upgrade_status: None,
             view_status: None,
             last_monitor: None,
-            history,
+            history: crate::history::History::default(),
             last_docker: None,
             last_ops: None,
             // Row 0 belongs to the host banner, which `ui::draw` composes over

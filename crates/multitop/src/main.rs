@@ -273,9 +273,10 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    // The one place the history spill is turned on: the library keeps it off,
-    // so no test process can reach the user's cache (MON.TESTREALCACHE).
-    multitop::history_store::enable_spill();
+    let mocked = multitop::password_store::is_mock_enabled();
+    if let Err(e) = multitop::history::delete_saved(mocked, config::home_var()) {
+        eprintln!("[Warning] Could not delete the old graph history: {e}");
+    }
 
     let config_path = opts
         .config_path
