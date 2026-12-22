@@ -141,7 +141,7 @@ async fn the_agent_says_where_the_cadence_came_from() {
     let servers = vec![server("192.168.0.33")];
     let mut open = opener(Some(900), Arc::new(AtomicUsize::new(0)));
     let cycle = cycle(&servers, &cache, now, &mut open).await;
-    let said = lines(&cycle, now()).join("\n");
+    let said = Log::default().news(&cycle, now()).join("\n");
     assert!(
         said.contains("every 15 min"),
         "the agent does not say what the estate publishes: {said}"
@@ -176,7 +176,7 @@ async fn a_cadence_the_agent_could_not_read_is_stated() {
         crate::ops::rate::FALLBACK_INTERVAL_S - crate::ops::tick::TICK_MARGIN_S,
         "the agent kept the client's fallback rate"
     );
-    let said = lines(&cycle, now()).join("\n");
+    let said = Log::default().news(&cycle, now()).join("\n");
     assert!(
         said.contains("the cadence could not be read"),
         "the agent does not say the cadence could not be read: {said}"
@@ -259,4 +259,94 @@ fn the_agent_picks_up_a_replaced_binary() {
         replaced(&binary, Some(started)),
         "the agent did not notice the binary was replaced"
     );
+}
+
+/// **A HOST IS LOGGED WHEN ITS STATE CHANGES, AND NOT ONCE A PASS.** Five
+/// passes: gathered, failing three times (each time in slightly other
+/// words), then gathered again. The log has the start, the failure once and
+/// the recovery, each with its time.
+#[tokio::test]
+async fn a_host_that_starts_failing_is_logged_once() {
+    let host = |why: Option<&str>| Cycle {
+        pass: Pass {
+            hosts: vec![HostPass {
+                key: "ztomer@192.168.0.33:22".into(),
+                host: "192.168.0.33".into(),
+                gathered: why.is_none(),
+                fresh: false,
+                why: why.map(str::to_string),
+                at: NOW,
+                unknown: Vec::new(),
+            }],
+        },
+        tick: Tick {
+            secs: 150,
+            rate_s: 150,
+            host: "192.168.0.33".into(),
+            source: crate::ops::tick::Source::Published { cadence_s: 300 },
+            at: Some(NOW),
+            unread: Vec::new(),
+        },
+        took: Duration::ZERO,
+        wait: Duration::from_secs(150),
+    };
+    let passes = [
+        None,
+        Some("no answer in 20012 ms"),
+        Some("no answer in 20007 ms"),
+        Some("no answer in 20031 ms"),
+        None,
+    ];
+    let mut log = Log::default();
+    let said: Vec<String> = passes
+        .iter()
+        .zip(0_i64..)
+        .flat_map(|(why, pass)| log.news(&host(*why), NOW + pass * 150))
+        .collect();
+    let of_host: Vec<&String> = said.iter().filter(|l| !l.contains(" tick ")).collect();
+    assert_eq!(
+        of_host,
+        [
+            "2026-09-23T13:26:40Z 192.168.0.33 · gathered",
+            "2026-09-23T13:29:10Z 192.168.0.33 · failed: no answer in 20012 ms",
+            "2026-09-23T13:36:40Z 192.168.0.33 · gathered",
+        ],
+        "one line per change of state, each with its time"
+    );
+    assert_eq!(
+        said.len() - of_host.len(),
+        1,
+        "the tick did not change: {said:?}"
+    );
+}
+
+/// The answer an open window gathered is not a change of state.
+#[test]
+fn an_answer_the_window_gathered_is_no_news() {
+    let pass = |gathered: bool| Cycle {
+        pass: Pass {
+            hosts: vec![HostPass {
+                key: "k".into(),
+                host: "h".into(),
+                gathered,
+                fresh: !gathered,
+                why: None,
+                at: NOW,
+                unknown: Vec::new(),
+            }],
+        },
+        tick: Tick {
+            secs: 150,
+            rate_s: 150,
+            host: String::new(),
+            source: crate::ops::tick::Source::Fallback { rate_s: 150 },
+            at: None,
+            unread: Vec::new(),
+        },
+        took: Duration::ZERO,
+        wait: Duration::from_secs(150),
+    };
+    let mut log = Log::default();
+    assert_eq!(log.news(&pass(true), NOW).len(), 2, "the host and the tick");
+    assert_eq!(log.news(&pass(false), NOW), Vec::<String>::new());
 }

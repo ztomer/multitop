@@ -16,6 +16,16 @@ hour with four hosts, and a restart drew the old samples on to the new ones as i
 Nothing is written now. A restart starts an empty graph that says how many samples it has, a panel
 rebuilt after a settings change keeps its graph, and the first start deletes `~/.cache/multitop/history`.
 
+### Changed — a host's Ops answer is written when it changed (MON.OPSWRITEONCHANGE)
+
+Every pass rewrote every host's whole answer, 169 KB for four hosts about every seven minutes, though
+most passes move only ages, loads and the time. The answer file (`ops/<user@host_port>.json`, same name,
+now compact) is written when the answer changed; what moved goes to a small file in `ops/latest/`, and
+the panel reads the two together, so its figures and its age line are still those of the last pass. A
+program that opens the answer file itself finds the pools as they are now, under the time of the last
+write. The agent's log has a line, with its time, when a host's state or the tick changes, not one per
+host per pass.
+
 ### Changed — `--serve` speaks TLS through aws-lc-rs, with a post-quantum key exchange (MON.KOTLIN25)
 
 rustls 0.23.48 deprecated its ring provider, which has no post-quantum key exchange. `--serve` now uses

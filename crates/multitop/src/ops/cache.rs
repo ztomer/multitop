@@ -17,6 +17,9 @@
 //! the VIEW can show the answer the poll found instead of asking the estate
 //! a second time.
 //!
+//! A host's file is written when its answer changed; what moved since, the
+//! time first, is in a small file beside it (`latest.rs`).
+//!
 //! **ONE WRITER'S WORDS, READ BY EVERYONE.** The due rule is the same rule
 //! the routines client follows: a host is due when its last answer is older
 //! than the poll's interval. Two pollers that both follow it cannot ask the
@@ -29,6 +32,8 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use super::latest::{self, Latest};
 
 /// One answer, as the server gave it.
 ///
@@ -267,8 +272,41 @@ impl Cache {
     /// be read would leave the card blank for ever.
     #[must_use]
     pub fn read(&self, key: &str) -> Option<RawSnapshot> {
-        let path = self.path(key)?;
-        let text = std::fs::read_to_string(path).ok()?;
+        let read = || {
+            let base = std::fs::read_to_string(self.path(key)?).ok()?;
+            let alone: Option<RawSnapshot> = serde_json::from_str(&base).ok();
+            let Some(latest) = self.latest(key) else {
+                return Some((alone, false));
+            };
+            let newer = alone.as_ref().is_none_or(|a| latest.at > a.at);
+            let whole = latest
+                .over(&base)
+                .and_then(|w| serde_json::from_value(w).ok());
+            Some(match whole {
+                Some(whole) => (Some(whole), false),
+                None => (alone, newer),
+            })
+        };
+        // A newer small file for ANOTHER answer file: a write fell between the
+        // two reads, so read once more. If the two still do not
+        // belong together, the answer file alone is the answer.
+        match read()? {
+            (_, true) => read()?.0,
+            (answer, false) => answer,
+        }
+    }
+
+    /// Where what moved since the answer file was written lives.
+    #[must_use]
+    pub fn latest_path(&self, key: &str) -> Option<PathBuf> {
+        self.dir
+            .as_ref()
+            .map(|d| d.join(latest::DIR).join(file_name(key)))
+    }
+
+    /// What moved since the answer file was written.
+    fn latest(&self, key: &str) -> Option<Latest> {
+        let text = std::fs::read_to_string(self.latest_path(key)?).ok()?;
         serde_json::from_str(&text).ok()
     }
 
@@ -290,10 +328,18 @@ impl Cache {
                 return Ok(());
             }
         }
-        if let Some(dir) = &self.dir {
+        let new = serde_json::to_value(raw).map_err(|e| e.to_string())?;
+        let moved = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|base| Latest::beside(&base, raw.at, &new));
+        let (path, text) = match (moved, self.latest_path(key)) {
+            (Some(moved), Some(latest)) => (latest, serde_json::to_string(&moved)),
+            _ => (path, serde_json::to_string(raw)),
+        };
+        let text = text.map_err(|e| e.to_string())?;
+        if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
-        let text = serde_json::to_string_pretty(raw).map_err(|e| e.to_string())?;
         crate::state::write_atomic(&path, &text, &crate::state::Durability::Sync)
     }
 

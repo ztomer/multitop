@@ -52,6 +52,7 @@ pub mod answers;
 pub mod cache;
 pub mod deploy;
 pub mod gather;
+pub mod latest;
 pub mod model;
 pub mod model_health;
 pub mod pass;
@@ -358,6 +359,10 @@ mod tests;
 #[cfg(test)]
 #[path = "cache_tests.rs"]
 mod cache_tests;
+
+#[cfg(test)]
+#[path = "latest_tests.rs"]
+mod latest_tests;
 
 #[cfg(test)]
 #[path = "pass_tests.rs"]

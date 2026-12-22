@@ -38,8 +38,12 @@ secrecy = "0.10"
 getrandom = "0.4"
 subtle = "2.6"
 regex = "1"
+# The time on a line of the ops agent's log. Already in the tree through rcgen.
+time = { version = "0.3.55", default-features = false, features = ["formatting", "std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["std"] }
+# What moved in a host's kept answer since its file was written (ops/latest.rs), as RFC 6902.
+json-patch = "6.0.0"
 axum = { version = "0.8", features = ["json"] }
 # 0.5, and the reason this line ever mattered is in server_test.rs's
 # `the_tower_this_crate_declares_drives_the_router_axum_builds`. Declared 0.4

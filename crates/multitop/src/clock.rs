@@ -5,10 +5,21 @@
 //! kept under a window the server gave: both are read against this clock,
 //! and a second copy of it would be a second answer to "what time is it".
 
+use time::format_description::well_known::Rfc3339;
+
 /// Epoch seconds now.
 #[must_use]
 pub fn now_epoch() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+}
+
+/// An epoch second as a log writes it: `2026-12-23T00:05:09Z`.
+#[must_use]
+pub fn utc(epoch: i64) -> String {
+    time::OffsetDateTime::from_unix_timestamp(epoch)
+        .ok()
+        .and_then(|at| at.format(&Rfc3339).ok())
+        .unwrap_or_else(|| epoch.to_string())
 }

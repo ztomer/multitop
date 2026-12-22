@@ -19,13 +19,14 @@
 //! cannot be left half-dead" - is the agent's too: each cycle opens a fresh
 //! session, and a session that breaks is dropped rather than kept.
 //!
-//! **THE TICK IS STATED, AND SO IS A CADENCE THAT COULD NOT BE READ.** The
-//! log says how long the agent will wait and where that number came from,
+//! **THE TICK IS STATED, AND SO IS A CADENCE THAT COULD NOT BE READ.** At its
+//! first pass, and again when it changes, the log says how long the agent will wait and where that number came from,
 //! and a host whose cadence could not be read is named, with the rate the
 //! agent is keeping for it. Nothing is silently replaced by a number this
 //! repo carries, and nothing is called a published rate that was not
 //! published.
 
+use std::collections::HashMap;
 use std::future::Future;
 use std::ops::DerefMut;
 #[cfg(unix)]
@@ -39,7 +40,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use crate::config::Server;
 use crate::mcp::client::Client;
 use crate::ops::cache::Cache;
-use crate::ops::pass::{self, Pass};
+use crate::ops::pass::{self, HostPass, Pass};
 use crate::ops::tick::{self, Tick};
 
 /// One cycle: the pass, and the tick that follows it.
@@ -95,24 +96,61 @@ where
     }
 }
 
-/// What the agent says about the cycle it just ran.
+/// The agent's log: what it last said of each host and of its tick, so a
+/// line is written when a STATE changes and not once a pass.
 ///
-/// The pass's own lines first - what each host answered - then the hosts
-/// whose cadence could not be read, and last the tick: how long until the
-/// next pass, and where that number came from.
-#[must_use]
-pub fn lines(cycle: &Cycle, now: i64) -> Vec<String> {
-    let mut out: Vec<String> = cycle
-        .pass
-        .hosts
-        .iter()
-        .map(|host| format!("{} · {}", host.host, pass::said(host)))
-        .collect();
-    for host in &cycle.tick.unread {
-        out.push(format!("{} · {}", host.host, host.note()));
+/// Two lines in three used to say `gathered` (MON.OPSWRITEONCHANGE).
+#[derive(Debug, Default)]
+pub struct Log {
+    said: HashMap<String, String>,
+}
+
+impl Log {
+    /// The lines this cycle adds, each with its time: a log that is silent
+    /// while nothing changes has to say when the change came.
+    ///
+    /// The hosts first - what each answered, and that its cadence could not
+    /// be read - and last the tick: how long until the next pass, and where
+    /// that number came from.
+    #[must_use]
+    pub fn news(&mut self, cycle: &Cycle, now: i64) -> Vec<String> {
+        let mut out = Vec::new();
+        for host in &cycle.pass.hosts {
+            let note = cycle.tick.unread.iter().find(|r| r.host == host.host);
+            let note = note.map_or_else(String::new, |r| format!(" · {}", r.note()));
+            // An answer the open window gathered is the same state as one
+            // this agent gathered.
+            let answered = HostPass {
+                gathered: host.gathered || host.fresh,
+                ..host.clone()
+            };
+            let state = format!("{}{note}", pass::said(&answered));
+            if self.is_new(&host.key, &state) {
+                out.push(format!("{} · {}{note}", host.host, pass::said(host)));
+            }
+        }
+        let undated = Tick {
+            at: None,
+            ..cycle.tick.clone()
+        };
+        if self.is_new("", &undated.line(now)) {
+            out.push(cycle.tick.line(now));
+        }
+        let at = crate::clock::utc(now);
+        out.iter().map(|line| format!("{at} {line}")).collect()
     }
-    out.push(cycle.tick.line(now));
-    out
+
+    /// Whether `state` is not what was last said of `who`.
+    ///
+    /// Digits do not count for a host: a failure that names a new process
+    /// or another number of milliseconds is the same failure.
+    fn is_new(&mut self, who: &str, state: &str) -> bool {
+        let state: String = state
+            .chars()
+            .filter(|c| who.is_empty() || !c.is_ascii_digit())
+            .collect();
+        self.said.insert(who.to_string(), state.clone()) != Some(state)
+    }
 }
 
 /// The agent's loop: a pass, the tick's wait, and again.
@@ -136,9 +174,10 @@ where
 {
     let binary = std::env::current_exe().ok();
     let started = binary.as_deref().and_then(stamp_of);
+    let mut log = Log::default();
     loop {
         let cycle = cycle(servers, cache, now, open).await;
-        for line in lines(&cycle, now()) {
+        for line in log.news(&cycle, now()) {
             println!("{line}");
         }
         // The binary was replaced under this agent: hand over to the new
