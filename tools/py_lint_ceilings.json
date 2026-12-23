@@ -36,6 +36,5 @@
   "tools/measure_poll.py": 3,
   "tools/probe_discover.py": 3,
   "tools/ratchet_check.py": 4,
-  "tools/rewrite_empty_asserts.py": 1,
   "tools/ssh_bytes.py": 3
 }
