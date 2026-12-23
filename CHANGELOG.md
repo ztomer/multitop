@@ -18,6 +18,12 @@ manifest, the lock, `crates/multitop/build.rs` or the toolchain changed, and at 
 that leaves it out says NOT RUN. `build` on a machine with no cargo-fuzz now fails instead of passing;
 with no argument the script does both layers, as before.
 
+### Changed — the bench budgets and the installed binary are judged at a release (MON.RELEASEONLYCHECKS)
+
+`tools/bench_check.py` and `tools/installed_freshness.py` each built a release-grade `multitop` on every
+push. They now run on a push with a tag, which `release.sh` makes after it installs, and on a push that
+changes the check, its allow file or the benches; any other push says NOT RUN for both.
+
 ## v0.72.0 — The graph history stays in memory, and the agent starts fewer programs and writes only on change _(2026-12-22)_
 
 ### Changed — the graph history is kept in memory only (MON.HISTORYSAVE)

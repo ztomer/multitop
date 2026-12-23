@@ -106,3 +106,22 @@ def test_the_fuzz_build_runs_when_what_it_links_changed() -> None:
         if (ROOT / member / "build.rs").is_file():
             owed.add(f"{member}/build.rs")
     assert _scope("tools/fuzz_check.sh build") == owed  # noqa: S101
+
+
+def test_the_checks_a_release_owes_wait_for_one() -> None:
+    """The bench budgets and the installed binary are judged at a release, whose push carries a tag
+    and so runs every step (tests/test_release_installs_before_push.py), and when they change."""
+    bench = "python3 tools/bench_check.py --self-test && python3 tools/bench_check.py"
+    assert _scope(bench) == {"tools/bench_check.py", "crates/multitop/benches"}  # noqa: S101
+    fresh = "python3 tools/installed_freshness.py"
+    assert _scope(fresh) == {  # noqa: S101
+        "tools/installed_freshness.py",
+        "tools/installed_freshness_allow.json",
+    }
+
+
+def test_every_declared_input_exists() -> None:
+    """A path that was renamed away no longer names what its step judges."""
+    declared = {p for s in _steps() for p in _scope(TAGS.sub("", s)) or ()}
+    assert declared, "no step declares a scope"  # noqa: S101
+    assert not [p for p in sorted(declared) if not (ROOT / p).exists()]  # noqa: S101

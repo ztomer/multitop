@@ -103,12 +103,13 @@ export CARGO_INCREMENTAL=0
 # runs them with MULTITOP_LIVE=1, beside the Rust #[ignore] live suites; opted in, a
 # missing agent or an unreachable host is an error, never a skip.
 #
-# installed_freshness runs on the PRE-PUSH list and deliberately not on every
-# commit: its subject is the machine's installed binary, so it is red on any
-# commit that changes the source until ./install.sh runs again. On a push from a
-# clean tree it runs that install itself and says so (MON.FRESHINSTALLPUSH); on the
-# pre-commit hook it would be red on every commit, which is the same reason
-# tools/lint_linux.sh is here and not there. It is also not on a
+# installed_freshness judges a RELEASE, not a push and not a commit: its subject is
+# the machine's installed binary, which any commit that changes the source leaves
+# behind until ./install.sh runs again. release.sh installs, tags, then pushes, and a
+# push with a tag runs every step; its scope= leaves it out of a push that changed
+# neither the check nor its allow file (MON.RELEASEONLYCHECKS). When it runs over a
+# clean tree and finds this machine's own install stale, it runs that install itself
+# and says so (MON.FRESHINSTALLPUSH). It is also not on a
 # `tools/check_*.py` name, so check_gate_parity.py does not demand it in the
 # commit gate and in CI -- a gate that needs an install has nothing to check on a
 # runner.
@@ -148,6 +149,8 @@ GOH_PY_LINT_CEILINGS=tools/py_lint_ceilings.json
 #     fuzz: a changed type breaks `check` in seconds, on every push; the ASan build adds only the
 #     link, so it runs when a manifest, the lock, the toolchain or fuzz/ moved (66 pushes in 30
 #     days paid ~258 s each for it, MON.FUZZBUILDSCOPE).
+#     bench_check and installed_freshness: judged at the release, whose push carries the tag, and
+#     when the check itself (or the bench) changed (MON.RELEASEONLYCHECKS).
 # tests/test_gate_concurrency.py holds the count, the tags and the order. Measured on one tree at
 # load 60-130, serial: coverage 104 s, fuzz 140, android 130, lint_linux 83, the [cargo] chain
 # 265 (bench 190 before the thin-LTO bench profile), the rest 35.
@@ -155,7 +158,7 @@ GOH_PY_LINT_CEILINGS=tools/py_lint_ceilings.json
 # a worker per core beside two other steps is the machine-sized pool goh's check_worker_share
 # refuses (MON.GATESRCNAUTO; tests/test_gatesrc_worker_share.py).
 GOH_CI_JOBS=3
-GOH_CI_STEPS='bash tools/coverage_check.sh:[cargo] "$GOH_DIR/gates/rust_gate.sh":[cargo] tools/fuzz_check.sh check:[cargo,scope=fuzz+Cargo.toml+Cargo.lock+crates/agent/Cargo.toml+crates/multitop/Cargo.toml+crates/spawn/Cargo.toml+crates/testassert/Cargo.toml+crates/vault/Cargo.toml+crates/multitop/build.rs+rust-toolchain.toml] tools/fuzz_check.sh build:bash tools/android_gate.sh:[cargo] cargo build -p multitop && env -u MULTITOP_LIVE python3 -m pytest tests/ -q -n "$(. "$GOH_DIR/lib/worker_share.sh" && goh_workers)" --dist loadscope:cargo test --workspace --all-features --doc:[cargo] python3 tools/bench_check.py --self-test && python3 tools/bench_check.py:[cargo] python3 tools/installed_freshness.py:tools/lint_linux.sh:"$GOH_DIR/gates/structural.sh" --full:tools/checkers.sh:"$GOH_DIR/gates/py_staged.sh" --all .:python3 tools/ratchet_check.py --self-test && python3 tools/ratchet_check.py:bash "$GOH_DIR/gates/python.sh" "$GOH_DIR/checks/check_ci_local_parity.py"'
+GOH_CI_STEPS='bash tools/coverage_check.sh:[cargo] "$GOH_DIR/gates/rust_gate.sh":[cargo] tools/fuzz_check.sh check:[cargo,scope=fuzz+Cargo.toml+Cargo.lock+crates/agent/Cargo.toml+crates/multitop/Cargo.toml+crates/spawn/Cargo.toml+crates/testassert/Cargo.toml+crates/vault/Cargo.toml+crates/multitop/build.rs+rust-toolchain.toml] tools/fuzz_check.sh build:bash tools/android_gate.sh:[cargo] cargo build -p multitop && env -u MULTITOP_LIVE python3 -m pytest tests/ -q -n "$(. "$GOH_DIR/lib/worker_share.sh" && goh_workers)" --dist loadscope:cargo test --workspace --all-features --doc:[cargo,scope=tools/bench_check.py+crates/multitop/benches] python3 tools/bench_check.py --self-test && python3 tools/bench_check.py:[cargo,scope=tools/installed_freshness.py+tools/installed_freshness_allow.json] python3 tools/installed_freshness.py:tools/lint_linux.sh:"$GOH_DIR/gates/structural.sh" --full:tools/checkers.sh:"$GOH_DIR/gates/py_staged.sh" --all .:python3 tools/ratchet_check.py --self-test && python3 tools/ratchet_check.py:bash "$GOH_DIR/gates/python.sh" "$GOH_DIR/checks/check_ci_local_parity.py"'
 # The upgrade window's steps (loop.db rules.upgrade_window): goh's local_ci runs them only on the
 # upgrade lane's branch (GOH_UPGRADE_LANE, default lane-upgrade.*). tools/android_lint_upstream.sh
 # fails on every newer Android library, AGP or Gradle release, which the push gate only prints

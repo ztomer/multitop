@@ -110,17 +110,19 @@ overwrites them on a reinstall), so nothing repo-specific lives in
 `.githooks/`. The pre-push one runs the gate on the **pushed commit in a clean
 worktree** (gates_of_heck's push gate), never on the working tree.
 
-**Pushing a tag skips it** when the remote already has the commit it names:
-that commit was gated to get there, so re-running the suite against it cannot
-learn anything. Cutting v0.43.0 ran the full suite four times before this
-changed, and the tag run is the one a timeout killed halfway through the
-release. The tag's version claim is still checked against its commit.
+**Pushing a tag skips it** when the remote already has the commit it names and
+that commit's own push ran every step: re-running the suite against it cannot
+learn anything. If that push left a scoped step out, the tag's push runs them
+all. Cutting v0.43.0 ran the full suite four times before this changed, and the
+tag run is the one a timeout killed halfway through the release. The tag's
+version claim is still checked against its commit.
 
-The **benchmark thresholds** need a quiet machine to mean anything; they run
-in the pre-push list, not the commit hook. The ratchet and the fuzz targets run
-in all three places, each moved there after it caught something too late: the
-ratchet went red on a commit the hook passed, and a fuzz target stopped
-compiling and reached a release.
+The **benchmark thresholds** and the installed binary's freshness
+(`tools/installed_freshness.py`) are judged at a release, whose push carries the
+tag; a plain push runs them only when the check or the bench itself changed. The
+ratchet and the fuzz targets run in all three places, each moved there after it
+caught something too late: the ratchet went red on a commit the hook passed, and
+a fuzz target stopped compiling and reached a release.
 
 ### When a push looks stuck
 
