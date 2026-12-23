@@ -14,8 +14,20 @@ Entries from v0.34.2 to v0.46.2 are short: they were written from git history on
 With `--local`, any save in Settings added `localhost` with port 0 to `[[servers]]`, and the file did not load
 at the next start. With `--remote` or `--local-only`, where the file's servers are not read, a save **replaced
 the file's `[[servers]]` with the hosts from the command line**. Hosts given on the command line are never
-written now. Beside `--local` the file's own servers are added, edited, deleted and imported as before; the
-`localhost` row, and every row with `--remote` or `--local-only`, says that it came from the command line.
+written now. Beside `--local` the file's own servers are added, edited, deleted and imported as before. Edit
+on a host from the command line opens on its password, saved where every other password is, and changes nothing
+else; what would change the file says that the host came from the command line.
+
+### Fixed — a save keeps the `[[servers]]` entries that are not on screen (MON.SAVEDROPSROWS)
+
+multitop shows one local host, and none on a build that cannot sample its own machine. A second local entry
+in the file was left out of the list, and **the next save in Settings deleted it**. The save now compares the
+list before and after the edit: an entry that was never on screen, or that was added to the file by hand while
+multitop ran, stays as written, comments and place included. In the same function:
+
+- An entry without a `port` is recognised, so its comment and its own keys no longer move to another entry.
+- A list written as `servers = [{ host = "..." }]` keeps the keys multitop does not know.
+- A file that cannot be read as text is left alone and the save says so; it was replaced by the list alone.
 
 ### Fixed — saving a server no longer copies the custom panels into `[[servers]]` (MON.SAVEPANELSASSERVERS)
 

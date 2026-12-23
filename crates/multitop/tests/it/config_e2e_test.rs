@@ -93,7 +93,13 @@ fn test_config_save_servers_roundtrip() {
         test_server("host2", "user2", 2222, None),
     ];
 
-    save_servers(&config_path, &servers, &multitop::state::Durability::Sync).unwrap();
+    save_servers(
+        &config_path,
+        &[],
+        &servers,
+        &multitop::state::Durability::Sync,
+    )
+    .unwrap();
 
     let content = fs::read_to_string(&config_path).unwrap();
     let config = parse(&content).unwrap();
@@ -409,6 +415,7 @@ notes = "staging"
     multitop::config::save_servers(
         &config_path,
         &loaded.servers,
+        &loaded.servers,
         &multitop::state::Durability::Sync,
     )
     .unwrap();
@@ -470,6 +477,7 @@ user = ""
     );
     multitop::config::save_servers(
         &config_path,
+        &loaded.servers,
         &loaded.servers,
         &multitop::state::Durability::Sync,
     )

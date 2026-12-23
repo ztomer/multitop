@@ -75,7 +75,13 @@ fn server_configuration_persists_without_password_fields() {
     std::fs::write(&file, toml).unwrap();
 
     let servers = multitop::config::parse(toml).unwrap().servers;
-    multitop::config::save_servers(&file, &servers, &multitop::state::Durability::Sync).unwrap();
+    multitop::config::save_servers(
+        &file,
+        &servers,
+        &servers,
+        &multitop::state::Durability::Sync,
+    )
+    .unwrap();
     let updated = std::fs::read_to_string(&file).unwrap();
     let cfg2 = multitop::config::parse(&updated).unwrap();
     assert_eq!(cfg2.servers[0].host, "192.168.0.33");

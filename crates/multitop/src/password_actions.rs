@@ -28,7 +28,7 @@ fn write_servers(
         .config_path
         .clone()
         .ok_or_else(|| "No configuration file is active.".to_string())?;
-    crate::config::save_servers(&path, &new_servers, &app.durability)?;
+    crate::config::save_servers(&path, &app.servers(), &new_servers, &app.durability)?;
     // Read before the swap: `replace_panels` builds fresh panels, and a fresh
     // panel does not remember that a run was under way.
     let interrupted = app.running_upgrade_hosts();
@@ -262,7 +262,7 @@ fn on_cycle_banner_style(app: &mut App) {
 }
 
 fn on_import_ssh_hosts(app: &mut App, tasks: &mut Tasks) {
-    let existing: Vec<Server> = app.panels.iter().map(|p| p.server.clone()).collect();
+    let existing = app.servers();
     let outcome = crate::config::ssh_config_path()
         .and_then(|path| std::fs::read_to_string(path).ok())
         .map(|text| {

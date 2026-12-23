@@ -226,7 +226,11 @@ fn draft_lines(
     let accent = ink(chrome.accent);
     let muted = Style::default().fg(ink(chrome.muted));
     lines.push(Line::from(Span::styled(
-        "Editing server",
+        if draft.password_only() {
+            "Editing password (command-line host)"
+        } else {
+            "Editing server"
+        },
         Style::default().fg(accent),
     )));
     let masked_pass = crate::fmt::mask_secret(&draft.password);
@@ -240,9 +244,13 @@ fn draft_lines(
     .iter()
     .enumerate()
     {
-        lines.push(Line::from(format!(
-            "{} {label:<16}: {value}",
-            if index == draft.field { ">" } else { " " }
+        let fixed = draft.password_only() && index != draft.field;
+        lines.push(Line::from(Span::styled(
+            format!(
+                "{} {label:<16}: {value}",
+                if index == draft.field { ">" } else { " " }
+            ),
+            if fixed { muted } else { Style::default() },
         )));
     }
     lines.push(Line::from(Span::styled(
@@ -250,7 +258,11 @@ fn draft_lines(
         muted,
     )));
     lines.push(Line::from(Span::styled(
-        "[Tab/Up/Down] Field  [Enter] Save  [Esc] Cancel",
+        if draft.password_only() {
+            "[Enter] Save  [Esc] Cancel"
+        } else {
+            "[Tab/Up/Down] Field  [Enter] Save  [Esc] Cancel"
+        },
         muted,
     )));
 }

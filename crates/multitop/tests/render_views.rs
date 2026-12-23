@@ -356,7 +356,7 @@ const SCREENS: &[Screen] = &[
     }},
     Screen { name: "settings-list", build: |t| settings(2, t) },
     Screen { name: "settings-panels-row", build: panels_row::refused },
-    Screen { name: "settings-remote-row", build: panels_row::remote_refused },
+    Screen { name: "settings-remote-row", build: panels_row::remote_password },
     Screen { name: "settings-row-editor", build: |t| {
         let mut app = settings(2, t);
         let panel = app.panels[0].server.clone();

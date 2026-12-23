@@ -109,6 +109,7 @@ fn app_with_vault(
     };
     multitop::config::save_servers(
         &config_path,
+        &[],
         &config.servers,
         &multitop::state::Durability::Sync,
     )

@@ -28,7 +28,30 @@ port = 2222
 user = "admin"
 "#;
 
-const REFUSED: &str = "Given on the command line: only the file's servers are edited here.";
+const REFUSED: &str = "Given on the command line: only passwords can be changed here.";
+
+/// Three entries, of which the second is not shown: `@` is the first's host,
+/// `%` the second's.
+const PARTLY_SHOWN: &str = r#"# My machines. Keep these notes.
+theme = "Kare"
+
+# The media box. Reboots on Sundays.
+[[servers]]
+host = "@"
+user = "admin"
+
+# This desk. Not always worth a panel.
+[[servers]]
+host = "%" # by its address
+user = "me"
+room = "attic"
+
+# Spare box.
+[[servers]]
+host = "spare"
+port = 2222
+user = "admin"
+"#;
 
 struct Started {
     app: App,
@@ -44,12 +67,18 @@ impl Started {
     /// multitop started with `args` beside a configuration file of `FILE`,
     /// with Settings open.
     async fn with(args: &[&str]) -> Self {
+        Self::on(FILE, args, true).await
+    }
+
+    /// The same beside `file`. `sampled` is false for a build whose agent
+    /// cannot sample its own machine, which leaves local rows out.
+    async fn on(file: &str, args: &[&str], sampled: bool) -> Self {
         let store = password_store::lock_for_test_async().await;
         password_store::enable_mock_store();
         password_store::clear_mock_store();
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
-        std::fs::write(&path, FILE).unwrap();
+        std::fs::write(&path, file).unwrap();
         std::fs::write(dir.path().join("ssh_config"), "Host new-1\n  User admin\n").unwrap();
         std::env::set_var("MULTITOP_SSH_CONFIG", dir.path().join("ssh_config"));
 
@@ -57,6 +86,7 @@ impl Started {
             panic!("{args:?} did not start");
         };
         let (servers, _) = resolve_servers(&opts, &path).unwrap();
+        let servers = ssh::keep_samplable(servers, sampled, &mut std::io::sink());
         let tasks = Tasks::new(servers.len());
         let mut app = App::new(servers);
         app.config_path = Some(path);
@@ -140,14 +170,97 @@ async fn beside_the_local_row_the_files_servers_are_still_edited() {
 }
 
 #[tokio::test]
-async fn the_local_row_is_not_edited_in_settings() {
-    for key in [ENTER, E, D] {
-        let mut m = Started::with(&["--local"]).await;
-        m.press(&[key]);
-        assert_eq!(m.notice(), REFUSED, "{key:?}");
-        m.press(&[Y]);
-        assert_eq!(m.file(), FILE, "{key:?}");
-        assert_eq!(m.app.panels.len(), 3, "{key:?}");
+async fn the_local_row_is_not_deleted_in_settings() {
+    let mut m = Started::with(&["--local"]).await;
+    m.press(&[D]);
+    assert_eq!(m.notice(), REFUSED);
+    m.press(&[Y]);
+    assert_eq!(m.file(), FILE);
+    assert_eq!(m.app.panels.len(), 3);
+}
+
+/// Edit reaches the password and nothing else: no other key of the form moves
+/// off it, and neither the row nor the file changes.
+#[tokio::test]
+async fn a_host_from_the_command_line_can_be_given_a_password() {
+    for args in [
+        &["--local"][..],
+        &["--remote", "one,two"],
+        &["--local-only"],
+    ] {
+        for open in [ENTER, E] {
+            let mut m = Started::with(args).await;
+            let before = m.app.servers();
+            let typed = [
+                KeyCode::Tab,
+                KeyCode::Char('p'),
+                KeyCode::Up,
+                KeyCode::Char('w'),
+            ];
+            m.press(&[open]);
+            m.press(&typed);
+            m.press(&[DOWN, ENTER]);
+            assert_eq!(m.app.servers(), before, "{args:?}");
+            assert_eq!(m.file(), FILE, "{args:?}");
+            let saved = password_store::load(&before[0]).unwrap();
+            assert_eq!(saved.as_deref(), Some("pw"), "{args:?}: {}", m.notice());
+
+            // The offer to create a vault, declined. Then emptied, it is taken
+            // back, as for any other host.
+            m.press(&[KeyCode::Esc]);
+            m.press(&[open, KeyCode::Backspace, KeyCode::Backspace, ENTER]);
+            assert_eq!(password_store::load(&before[0]).unwrap(), None, "{args:?}");
+            assert_eq!(m.file(), FILE, "{args:?}");
+        }
+    }
+}
+
+/// An entry the program left out of the list is not one the user deleted: it
+/// stays, with its notes and its place (MON.SAVEDROPSROWS).
+#[tokio::test]
+async fn a_save_keeps_the_entries_that_are_not_shown() {
+    let a = [KeyCode::Char('a'), KeyCode::Char('x'), ENTER];
+    // A second local entry, and one this build's agent cannot sample.
+    for (first, hidden, sampled) in [
+        ("localhost", "127.0.0.1", true),
+        ("media", "localhost", false),
+    ] {
+        let file = PARTLY_SHOWN.replace('@', first).replace('%', hidden);
+        let kept =
+            &file[file.find("# This desk").unwrap()..file.find("# Spare box").unwrap()].trim_end();
+        let edited = format!("{first}2");
+        let cases: [(&str, &[KeyCode], &[&str]); 6] = [
+            ("save", &[E, ENTER], &[first, hidden, "spare"]),
+            ("add", &a, &[first, hidden, "spare", "x"]),
+            (
+                "edit",
+                &[E, KeyCode::Char('2'), ENTER],
+                &[&edited, hidden, "spare"],
+            ),
+            ("delete", &[D, Y], &[hidden, "spare"]),
+            ("delete last", &[DOWN, D, Y], &[first, hidden]),
+            (
+                "import",
+                &[KeyCode::Char('i')],
+                &[first, hidden, "spare", "new-1"],
+            ),
+        ];
+        for (what, keys, hosts) in cases {
+            let mut m = Started::on(&file, &[], sampled).await;
+            assert_eq!(m.app.panels.len(), 2, "{what}");
+            m.press(keys);
+            assert_eq!(
+                m.reloaded(),
+                hosts,
+                "{what} beside {hidden}: {}",
+                m.notice()
+            );
+            assert!(
+                m.file().contains(kept),
+                "{what} beside {hidden}:\n{}",
+                m.file()
+            );
+        }
     }
 }
 
@@ -160,15 +273,10 @@ async fn a_list_from_the_command_line_is_not_saved_over_the_files() {
         &["--local-only"],
     ];
     for args in starts {
-        for key in ['a', 'e', '\n', 'd', 'i'] {
+        for key in ['a', 'd', 'i'] {
             let mut m = Started::with(args).await;
             let shown = m.app.panels.len();
-            let first = if key == '\n' {
-                ENTER
-            } else {
-                KeyCode::Char(key)
-            };
-            m.press(&[first]);
+            m.press(&[KeyCode::Char(key)]);
             let said = m.notice().to_string();
             m.press(&[KeyCode::Char('x'), Y, ENTER]);
             assert_eq!(m.file(), FILE, "{args:?} {key:?}");

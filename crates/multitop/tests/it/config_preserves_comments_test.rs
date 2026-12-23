@@ -55,7 +55,12 @@ fn server(host: &str, cmd: Option<&str>) -> Server {
     }
 }
 
-/// A list without one is not the file's: written, it would empty `[[servers]]`.
+/// The rows on screen before the save: all of the file's.
+fn annotated() -> Vec<Server> {
+    multitop::config::parse(ANNOTATED).unwrap().servers
+}
+
+/// Written, a list without one would empty `[[servers]]`.
 #[test]
 fn a_list_with_no_servers_row_is_refused_and_the_file_kept() {
     let path = scratch("none").expect("a scratch dir");
@@ -63,7 +68,12 @@ fn a_list_with_no_servers_row_is_refused_and_the_file_kept() {
     let mut given = server("192.168.0.33", None);
     given.origin = multitop::config::Origin::CommandLine;
 
-    let refused = save_servers(&path, &[given], &multitop::state::Durability::Sync);
+    let refused = save_servers(
+        &path,
+        &annotated(),
+        &[given],
+        &multitop::state::Durability::Sync,
+    );
 
     assert!(refused.is_err(), "{refused:?}");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), ANNOTATED);
@@ -76,6 +86,7 @@ fn saving_servers_keeps_comments_and_other_settings() {
 
     save_servers(
         &path,
+        &annotated(),
         &[
             server("192.168.0.33", Some("us;ud")),
             server("192.168.0.90", None),
@@ -116,6 +127,7 @@ fn removing_a_server_keeps_the_remaining_comments() {
 
     save_servers(
         &path,
+        &annotated(),
         &[server("192.168.0.90", None)],
         &multitop::state::Durability::Sync,
     )
@@ -270,4 +282,55 @@ fn a_config_write_that_fails_leaves_the_old_file_intact() {
     );
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Read as empty, a file that is not text would be replaced by the list alone.
+#[test]
+fn a_file_that_cannot_be_read_is_not_replaced() {
+    let path = scratch("unread").expect("a scratch dir");
+    let bytes = [ANNOTATED.as_bytes(), b"# caf\xe9\n"].concat();
+    std::fs::write(&path, &bytes).unwrap();
+
+    let refused = save_servers(
+        &path,
+        &annotated(),
+        &annotated(),
+        &multitop::state::Durability::Sync,
+    );
+
+    assert!(refused.is_err(), "{refused:?}");
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+}
+
+/// Both spellings of the list load, so a save may lose an entry of neither.
+#[test]
+fn an_inline_list_keeps_the_entries_that_are_not_shown() {
+    let path = scratch("inline").expect("a scratch dir");
+    let text =
+        "servers = [{ host = \"a\" }, { host = \"b\", room = \"attic\" }, { host = \"c\" }]\n";
+    std::fs::write(&path, text).unwrap();
+    let rows = multitop::config::parse(text).unwrap().servers;
+    let shown = [rows[0].clone(), rows[2].clone()];
+
+    save_servers(
+        &path,
+        &shown,
+        &shown[1..],
+        &multitop::state::Durability::Sync,
+    )
+    .unwrap();
+
+    let after = std::fs::read_to_string(&path).unwrap();
+    let hosts: Vec<String> = multitop::config::parse(&after)
+        .unwrap()
+        .servers
+        .into_iter()
+        .map(|s| s.host)
+        .collect();
+    assert_eq!(hosts, ["b", "c"], "{after}");
+    assert!(after.contains("attic"), "{after}");
+
+    std::fs::write(&path, "servers = \"a\"\n").unwrap();
+    let refused = save_servers(&path, &[], &shown, &multitop::state::Durability::Sync);
+    assert!(refused.is_err(), "{refused:?}");
 }

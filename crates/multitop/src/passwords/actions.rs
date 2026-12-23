@@ -142,6 +142,7 @@ fn draft_key(app: &mut App, key: KeyCode) -> PasswordAction {
     };
     match key {
         KeyCode::Esc => manager.draft = None,
+        KeyCode::Tab | KeyCode::Down | KeyCode::Up if draft.password_only() => {}
         KeyCode::Tab | KeyCode::Down => draft.field = (draft.field + 1) % 5,
         KeyCode::Up => draft.field = draft.field.checked_sub(1).unwrap_or(4),
         KeyCode::Backspace => {
@@ -152,15 +153,24 @@ fn draft_key(app: &mut App, key: KeyCode) -> PasswordAction {
             let Some(draft) = manager.draft.take() else {
                 return PasswordAction::None;
             };
-            let typed = draft.password.clone();
+            // An emptied password field means "this host has no password of its
+            // own". Keeping the old one would contradict what the editor showed
+            // when it was saved, and there is no other way to take one back now
+            // that the separate Passwords list is gone.
+            let password = Some(draft.password.clone()).filter(|p| !p.trim().is_empty());
             let original_idx = draft.original;
+            if let (true, Some(panel)) = (draft.password_only(), original_idx) {
+                return password.map_or(PasswordAction::Delete { panel }, |password| {
+                    PasswordAction::Save {
+                        panel,
+                        password,
+                        resume_upgrade: false,
+                    }
+                });
+            }
             match draft.clone().into_server() {
                 Ok(server) => {
-                    let mut servers: Vec<Server> = app
-                        .panels
-                        .iter()
-                        .map(|panel| panel.server.clone())
-                        .collect();
+                    let mut servers = app.servers();
                     let target_idx = if let Some(index) = original_idx {
                         servers[index] = server;
                         index
@@ -172,12 +182,7 @@ fn draft_key(app: &mut App, key: KeyCode) -> PasswordAction {
                     return PasswordAction::ApplyServerEdit {
                         servers,
                         target_idx,
-                        // An emptied password field means "this host has no
-                        // password of its own". Keeping the old one would
-                        // contradict what the editor showed when it was saved,
-                        // and there is no other way to take one back now that
-                        // the separate Passwords list is gone.
-                        password: (!typed.trim().is_empty()).then_some(typed),
+                        password,
                     };
                 }
                 Err(error) => {
@@ -194,23 +199,26 @@ fn draft_key(app: &mut App, key: KeyCode) -> PasswordAction {
 /// Why `key` changes nothing here, when the row it is for is not a
 /// `[[servers]]` one: those are all that is ever written.
 ///
-/// With no such row in the list (`servers` is their count) the file's own were
-/// not read, for a file without any does not load: the hosts are the command
-/// line's, and a row added to them would be saved over the file's.
-fn not_ours_to_write(key: KeyCode, row: Option<&Server>, servers: usize) -> Option<String> {
+/// `given` says that the whole list is the command line's. The file's servers
+/// were not read then, so what would be added to them is not on screen.
+fn not_ours_to_write(key: KeyCode, row: Option<&Server>, given: bool) -> Option<String> {
+    let edits = matches!(key, KeyCode::Enter | KeyCode::Char('e' | 'E'));
     let origin = match key {
-        KeyCode::Enter | KeyCode::Char('e' | 'E' | 'd' | 'D') => row?.origin,
-        KeyCode::Char('a' | 'A' | 'i' | 'I') if servers == 0 => Origin::CommandLine,
+        _ if edits => row?.origin,
+        KeyCode::Char('d' | 'D') => row?.origin,
+        KeyCode::Char('a' | 'A' | 'i' | 'I') if given => Origin::CommandLine,
         _ => return None,
     };
     match origin {
         Origin::Servers => None,
+        // Its password is not the file's, and the form offers nothing else.
+        Origin::CommandLine if edits => None,
         Origin::Panels => Some(format!(
             "{} is a [[panels]] entry: edit it in the config file, then restart.",
             row?.host
         )),
         Origin::CommandLine => {
-            Some("Given on the command line: only the file's servers are edited here.".to_string())
+            Some("Given on the command line: only passwords can be changed here.".to_string())
         }
     }
 }
@@ -237,7 +245,11 @@ fn row_key(app: &mut App, key: KeyCode) -> PasswordAction {
         .filter(|p| p.server.origin == Origin::Servers)
         .count();
     let row = app.panels.get(manager.selected).map(|p| &p.server);
-    if let Some(why) = not_ours_to_write(key, row, servers) {
+    let given = app
+        .panels
+        .iter()
+        .all(|p| p.server.origin == Origin::CommandLine);
+    if let Some(why) = not_ours_to_write(key, row, given) {
         manager.notice = Some(why);
         return PasswordAction::None;
     }

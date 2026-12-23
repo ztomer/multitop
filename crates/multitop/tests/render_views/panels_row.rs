@@ -18,23 +18,32 @@ command = "nvidia-smi"
 "#;
 
 pub fn refused(term: (u16, u16)) -> App {
-    edit(1, multitop::config::parse(CONFIG).unwrap().servers, term)
+    press(
+        'e',
+        1,
+        multitop::config::parse(CONFIG).unwrap().servers,
+        term,
+    )
 }
 
-/// `--remote web-01,web-02`: no row is the file's.
-pub fn remote_refused(term: (u16, u16)) -> App {
+/// `--remote web-01,web-02`: Delete is refused, and Edit opens on the password.
+pub fn remote_password(term: (u16, u16)) -> App {
     let given = |host: &str| Server {
         host: host.into(),
         port: 22,
         ..Server::blank(Origin::CommandLine)
     };
-    edit(0, vec![given("web-01"), given("web-02")], term)
+    let mut app = press('d', 0, vec![given("web-01"), given("web-02")], term);
+    for key in ['e', 's', 'e', 'c'] {
+        multitop::passwords::handle_key(&mut app, KeyCode::Char(key));
+    }
+    app
 }
 
-fn edit(row: usize, rows: Vec<Server>, term: (u16, u16)) -> App {
+fn press(key: char, row: usize, rows: Vec<Server>, term: (u16, u16)) -> App {
     let mut app = App::new(rows);
     with_stats(&mut app, term);
     app.password_manager = Some(PasswordManager::new(row, false));
-    multitop::passwords::handle_key(&mut app, KeyCode::Char('e'));
+    multitop::passwords::handle_key(&mut app, KeyCode::Char(key));
     app
 }

@@ -32,7 +32,7 @@ fn config_save_and_load_servers_roundtrip() {
             origin: multitop::config::Origin::Servers,
         },
     ];
-    multitop::config::save_servers(&path, &servers, &multitop::state::Durability::Sync)
+    multitop::config::save_servers(&path, &[], &servers, &multitop::state::Durability::Sync)
         .expect("save ok");
 
     // Servers are loaded as part of Config.

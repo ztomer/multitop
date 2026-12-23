@@ -27,8 +27,21 @@ impl ServerDraft {
                 .and_then(|s| s.upgrade_cmd.clone())
                 .unwrap_or_default(),
             password: password.unwrap_or_default().to_string(),
-            field: 0,
+            field: if server.is_some_and(|s| s.origin == Origin::CommandLine) {
+                4
+            } else {
+                0
+            },
         }
+    }
+
+    /// Whether the password is all this form changes: a host given on the
+    /// command line has no entry in the file for the rest.
+    #[must_use]
+    pub fn password_only(&self) -> bool {
+        self.configured
+            .as_ref()
+            .is_some_and(|s| s.origin == Origin::CommandLine)
     }
 
     pub const fn active_field(&mut self) -> &mut String {

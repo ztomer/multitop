@@ -49,6 +49,12 @@ impl App {
         }
     }
 
+    /// The rows on screen, in order.
+    #[must_use]
+    pub fn servers(&self) -> Vec<Server> {
+        self.panels.iter().map(|p| p.server.clone()).collect()
+    }
+
     pub fn replace_panels(&mut self, servers: Vec<Server>) {
         self.panels_epoch += 1;
         // Generations continue upward instead of restarting at zero. `Frame` is
