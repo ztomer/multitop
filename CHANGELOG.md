@@ -9,6 +9,8 @@ Entries from v0.34.2 to v0.46.2 are short: they were written from git history on
 
 ## Unreleased
 
+## v0.72.0 — The graph history stays in memory, and the agent starts fewer programs and writes only on change _(2026-12-22)_
+
 ### Changed — the graph history is kept in memory only (MON.HISTORYSAVE)
 
 While the window was open, every 2 s sample rewrote one history file per host, about 0.5 to 0.7 GB an
