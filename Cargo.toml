@@ -3,6 +3,15 @@ resolver = "2"
 members = ["crates/agent", "crates/multitop", "crates/spawn", "crates/testassert", "crates/vault"]
 exclude = ["fuzz"]
 
+# Read by stable cargo itself. `unknown_lints` is what keeps the other line honest: a
+# misspelt or renamed lint is refused instead of ignored. fuzz/ is a workspace of its own
+# and states both again. Cargo stays silent on two kinds of unused dependency: one that
+# another dependency pulls in as well, and, in a --workspace run, one of a crate that is also
+# a build-dependency (crates/spawn). cargo-machete, in the same gate, reports both.
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+unknown_lints = "deny"
+
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }

@@ -14,6 +14,11 @@ cargo-fuzz = true
 # it's in a workspace when it's not" (tests/test_standalone_manifest_root.py).
 [workspace]
 
+# As the root workspace has it; nothing is inherited across the two.
+[lints.cargo]
+unused_dependencies = "deny"
+unknown_lints = "deny"
+
 [dependencies]
 libfuzzer-sys = "0.4"
 multitop-agent = { path = "../crates/agent" }
