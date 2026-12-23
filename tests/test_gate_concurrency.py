@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,6 +57,14 @@ def _tags(step: str) -> set[str]:
     return set(m.group(1).split(",")) if m else set()
 
 
+def _scope(command: str) -> set[str] | None:
+    """The declared inputs of the ONE step running `command`; None when it runs on every push."""
+    found = [s for s in _steps() if TAGS.sub("", s) == command]
+    assert len(found) == 1, f"{command!r} is {len(found)} steps of GOH_CI_STEPS"  # noqa: S101
+    scopes = [t.removeprefix("scope=") for t in _tags(found[0]) if t.startswith("scope=")]
+    return set(scopes[0].split("+")) if scopes else None
+
+
 def test_the_gate_runs_steps_at_once() -> None:
     jobs = _gatesrc("GOH_CI_JOBS")
     assert jobs.isdigit(), f"GOH_CI_JOBS is {jobs!r}"  # noqa: S101
@@ -81,3 +90,19 @@ def test_a_shared_proven_key_carries_no_tag() -> None:
 
 def test_the_longest_independent_step_starts_first() -> None:
     assert "coverage_check.sh" in _steps()[0], _steps()[0]  # noqa: S101
+
+
+def test_the_fuzz_targets_are_compiled_on_every_push() -> None:
+    assert _scope("tools/fuzz_check.sh check") is None  # noqa: S101
+
+
+def test_the_fuzz_build_runs_when_what_it_links_changed() -> None:
+    """Every manifest and build script of the workspace, read from Cargo.toml: a new crate that is
+    not in the scope is red here."""
+    members = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["members"]
+    owed = {"fuzz", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml"}
+    for member in members:
+        owed.add(f"{member}/Cargo.toml")
+        if (ROOT / member / "build.rs").is_file():
+            owed.add(f"{member}/build.rs")
+    assert _scope("tools/fuzz_check.sh build") == owed  # noqa: S101

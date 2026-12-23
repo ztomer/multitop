@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# The fuzz targets still compile against what they fuzz. Two layers:
-#   1. `cargo check` over fuzz/Cargo.toml -- always, cheap, stable toolchain.
+# The fuzz targets still compile against what they fuzz. Two layers, each an argument, both with
+# none (tools/fuzz_check.sh [check|build]). The push gate runs them as two steps (.gatesrc,
+# MON.FUZZBUILDSCOPE): `check` on every push, `build` when a manifest, the lock, the toolchain or
+# fuzz/ changed, and at a release.
+#   1. check: `cargo check` over fuzz/Cargo.toml -- cheap, stable toolchain.
 #      This is what catches the failure that actually happens: the protocol
 #      gained a variant and nobody rebuilt the protocol fuzzer.
-#   2. `cargo +nightly fuzz build <target>` per target -- the full ASan build,
-#      when cargo-fuzz and a nightly toolchain are present; a named skip
-#      otherwise. Named ON PURPOSE: nightly stays out of `rustup default`
+#   2. build: `cargo +nightly fuzz build` -- the full ASan build and link. Without
+#      cargo-fuzz on nightly, a run of both layers says it skipped this one; `build`
+#      alone fails, for a step that did nothing must never be recorded as passed
+#      (NOT APPLICABLE, 78, on a hosted runner: ci.yml's fuzz job builds there).
+#      Named ON PURPOSE: nightly stays out of `rustup default`
 #      (it ICEs on multitop-vault under clippy), and `-Zsanitizer=address` is
 #      nightly-only. Do not "simplify" to `cargo fuzz -s none` on stable: it
 #      builds, and it turns the vault fuzzers into panic-catchers -- the
@@ -15,18 +20,30 @@ cd "$(git rev-parse --show-toplevel)"
 GOH="${GOH_DIR:-${GOH:-$HOME/.local/share/goh/root}}"
 # shellcheck source=/dev/null # goh's tui/lib.sh: outside this repo; gates_of_heck lints it
 . "$GOH/tui/lib.sh"
+[ $# -le 1 ] || die "usage: tools/fuzz_check.sh [check|build] (got $# arguments)"
+layer="${1:-}" # empty: both
+case "$layer" in "" | check | build) ;; *) die "unknown layer '$layer' -- usage: tools/fuzz_check.sh [check|build]" ;; esac
 targets=(fuzz/fuzz_targets/*.rs)
 [ -e "${targets[0]}" ] || die "no fuzz targets found -- fuzz/fuzz_targets is empty"
-# --locked: fuzz/Cargo.lock tracks the workspace's version and dependencies,
-# and an unlocked check silently rewrote it DURING the commit hook -- the
-# commit went through and left the lockfile dirty behind it (the 0.47.3
-# bump). A stale lockfile is a finding with a named fix, not a side effect.
-info "fuzz targets compile (cargo check --locked)"
-cargo check --manifest-path fuzz/Cargo.toml --all-targets --locked --quiet \
-    || die "fuzz/Cargo.lock is stale -- run: cargo check --manifest-path fuzz/Cargo.toml --all-targets && git add fuzz/Cargo.lock"
-ok "fuzz targets compile"
+if [ "$layer" != build ]; then
+    # --locked: fuzz/Cargo.lock tracks the workspace's version and dependencies,
+    # and an unlocked check silently rewrote it DURING the commit hook -- the
+    # commit went through and left the lockfile dirty behind it (the 0.47.3
+    # bump). A stale lockfile is a finding with a named fix, not a side effect.
+    info "fuzz targets compile (cargo check --locked)"
+    cargo check --manifest-path fuzz/Cargo.toml --all-targets --locked --quiet \
+        || die "a fuzz target does not compile (cargo names it above), or fuzz/Cargo.lock is stale -- then run: cargo check --manifest-path fuzz/Cargo.toml --all-targets && git add fuzz/Cargo.lock"
+    ok "fuzz targets compile"
+fi
+[ "$layer" != check ] || exit 0
 if ! cargo +nightly fuzz --version >/dev/null 2>&1; then
-    warn "cargo-fuzz on nightly is not installed -- the ASan build is SKIPPED (cargo install cargo-fuzz; rustup toolchain install nightly)"
+    missing="cargo-fuzz on nightly is not installed (cargo install cargo-fuzz; rustup toolchain install nightly)"
+    if [ "$layer" = build ]; then
+        [ "${GITHUB_ACTIONS:-}" = true ] || die "$missing -- the ASan build did not run"
+        warn "NOT APPLICABLE on this hosted runner: $missing -- not a pass and not a failure"
+        exit 78
+    fi
+    warn "$missing -- the ASan build is SKIPPED"
     exit 0
 fi
 # The toolchain is a DATED nightly named in fuzz/nightly-pin (why, the upstream

@@ -9,6 +9,15 @@ Entries from v0.34.2 to v0.46.2 are short: they were written from git history on
 
 ## Unreleased
 
+### Changed — a push links the fuzz targets only when something they link changed (MON.FUZZBUILDSCOPE)
+
+Every push ran the full sanitizer build of the fuzz targets, about 258 s each and 4.7 h in 30 days. The
+push gate now has two steps: `tools/fuzz_check.sh check` compiles the targets on every push, which is
+what catches a type that changed under them, and `tools/fuzz_check.sh build` runs when `fuzz/`, a
+manifest, the lock, `crates/multitop/build.rs` or the toolchain changed, and at every release. A push
+that leaves it out says NOT RUN. `build` on a machine with no cargo-fuzz now fails instead of passing;
+with no argument the script does both layers, as before.
+
 ## v0.72.0 — The graph history stays in memory, and the agent starts fewer programs and writes only on change _(2026-12-22)_
 
 ### Changed — the graph history is kept in memory only (MON.HISTORYSAVE)

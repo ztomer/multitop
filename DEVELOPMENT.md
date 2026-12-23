@@ -93,12 +93,17 @@ The pre-push hook runs exactly that, once: the ONE step list in `.gatesrc`
 (`GOH_CI_STEPS`) through `gates_of_heck/gates/local_ci.sh` -- structural gates,
 every checker with its self-test, the house Rust gate (including the musl agent
 configuration), `cargo audit`, the tests, the python suites, the ratchet, the
-fuzz targets (`cargo check` always; the ASan build when nightly cargo-fuzz is
-installed), the benchmark thresholds (`tools/bench_check.py`), the 95% coverage
+fuzz targets (`tools/fuzz_check.sh check` always; `tools/fuzz_check.sh build`,
+the ASan build, which needs nightly cargo-fuzz), the benchmark thresholds (`tools/bench_check.py`), the 95% coverage
 floor, and the whole workspace's clippy on Linux in a container
 (`tools/lint_linux.sh`, needs Colima or Docker running). Until 2026-09-14 this
 was `scripts/local-ci.py`, a 481-line orchestrator with its own copy of the
 checker list -- the third list the gate-parity checker existed to police.
+
+A step with a `[scope=...]` prefix runs on a push only when one of the paths it
+names changed; otherwise the gate prints `NOT RUN, not passed` for it. A
+release, any push with a tag, a new branch, and `tools/gate.sh --full` by hand
+run every step.
 
 The hooks are gates_of_heck's stock delegates (`install.sh` owns them and
 overwrites them on a reinstall), so nothing repo-specific lives in
