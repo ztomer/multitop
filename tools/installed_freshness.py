@@ -139,7 +139,7 @@ def as_installed(built: Path, scratch: Path) -> Path:
     invariant, because they are never the same file:
 
       * `cp` is byte-exact -- verified, sha256 unchanged across the copy;
-      * `codesign -s - --identifier com.ztomer.multitop` on that copy
+      * `codesign -f -s - --identifier com.ztomer.multitop` on that copy
         reproduces the installed file's sha256 EXACTLY, and is idempotent, so
         running `install.sh` twice changes nothing;
       * but a freshly LINKED build carries the LINKER's ad-hoc signature --
@@ -164,13 +164,22 @@ def as_installed(built: Path, scratch: Path) -> Path:
                 "sign the build the way the installer does, and guessing an "
                 "identity would be a gate comparing against the wrong thing."
             )
-        subprocess.run(
-            ["codesign", "-s", "-", "--identifier", identifier, str(staged)],
-            check=True,
+        # -f as install.sh has it: build.sh signs the release build in place, and
+        # without it codesign refuses that one as already signed.
+        signed = subprocess.run(
+            ["codesign", "-f", "-s", "-", "--identifier", identifier, str(staged)],
+            check=False,
             capture_output=True,
             text=True,
             stdin=subprocess.DEVNULL,
         )
+        if signed.returncode != 0:
+            err(
+                f"installed_freshness: codesign could not sign a copy of {built} "
+                f"(exit {signed.returncode}), so there is nothing to compare the installed "
+                f"binary with: {signed.stderr.strip()}"
+            )
+            raise SystemExit(1)
     return staged
 
 

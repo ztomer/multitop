@@ -228,7 +228,7 @@ Enable the hooks after cloning (a one-time, per-clone setting -- it sets
 `core.hooksPath`, and records the stock hooks it installed):
 
 ```bash
-~/Projects/gates_of_heck/install.sh
+"${GOH_DIR:-$HOME/.local/share/goh/root}/install.sh"
 ```
 
 Clippy runs with `--all-targets` on purpose: tests and benches inherit the

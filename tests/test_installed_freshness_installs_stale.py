@@ -114,6 +114,42 @@ def test_the_installer_is_install_sh_on_this_build_into_the_installed_directory(
     _check(argv == want, f"{argv} != {want}")
 
 
+def _sign(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, refusal: str, unless: str | None = None) -> Path:
+    """`as_installed` on a planted build, under a codesign that refuses unless it is given a flag."""
+    built = tmp_path / "multitop"
+    built.write_bytes(NEW)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+
+    def codesign(argv: list[str], *, check: bool = False, **_: object) -> subprocess.CompletedProcess[str]:
+        code = 0 if unless in argv else 1
+        if check and code:
+            raise subprocess.CalledProcessError(code, argv, "", refusal)
+        return subprocess.CompletedProcess(argv, code, "", refusal if code else "")
+
+    monkeypatch.setattr(fresh.subprocess, "run", codesign)
+    monkeypatch.setattr(fresh.shutil, "which", lambda name: f"/usr/bin/{name}")
+    return fresh.as_installed(built, scratch)
+
+
+def test_a_build_that_is_already_signed_is_signed_again_as_install_sh_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # build.sh signs target/release/multitop, and codesign replaces a signature only with -f.
+    signed = _sign(tmp_path, monkeypatch, refusal="is already signed", unless="-f")
+    _check(signed.read_bytes() == NEW, "the staged copy is not the build")
+
+
+def test_a_build_codesign_refuses_fails_with_what_codesign_said(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as stop:
+        _sign(tmp_path, monkeypatch, refusal="multitop: is already signed")
+    _check(stop.value.code == 1, f"exit {stop.value.code}, wanted 1")
+    said = capsys.readouterr().err
+    _check("could not sign" in said and "is already signed" in said, f"the refusal reads: {said!r}")
+
+
 def _fake_git(monkeypatch: pytest.MonkeyPatch, *, status: str = "", status_code: int = 0, branch_code: int = 0) -> None:
     def git(*argv: str) -> subprocess.CompletedProcess[str]:
         if argv[0] == "status":
