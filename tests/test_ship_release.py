@@ -107,8 +107,9 @@ HAND_CUT = CHANGELOG.replace(
 
 
 def _run(cwd: Path, *argv: str, env: dict[str, str] | None = None, check: bool = True) -> subprocess.CompletedProcess:
-    # A hook that runs this suite binds git to ITS repository (GIT_DIR, GIT_INDEX_FILE ...): drop it.
-    full = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    # A hook that runs this suite binds git to ITS repository (GIT_DIR, GIT_INDEX_FILE ...), and a
+    # release's push gate carries that release's own title (GOH_SHIP_SUMMARY): drop both.
+    full = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "GOH_SHIP_"))}
     full |= {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t"}
     full |= {"GIT_COMMITTER_EMAIL": "t@t", "GOH_DIR": str(GOH), **(env or {})}
     done = subprocess.run(  # noqa: S603
@@ -370,6 +371,16 @@ def test_the_title_names_the_releases_own_headline_not_an_unrelated_older_entry(
     for said in (head, stanza[0] if stanza else ""):
         assert "the exporter writes every panel to CSV" in said, said  # noqa: S101
         assert "AVX" not in said, said  # noqa: S101
+
+
+def test_the_title_of_the_release_running_this_suite_never_reaches_a_fixture(tmp_path: Path, monkeypatch) -> None:
+    """v0.72.0's own push gate ran these cases under its title, and two fixtures took it."""
+    monkeypatch.setenv("GOH_SHIP_SUMMARY", "the title of a real release")
+    repo = _fixture(tmp_path, changelog=FEATURED)
+    done = _kit(repo, "0.1.1")
+    assert done.returncode == 0, done.stdout + done.stderr  # noqa: S101
+    head = _run(repo, "git", "log", "-1", "--format=%s").stdout.strip()
+    assert head.startswith("release v0.1.1: the exporter writes every panel to CSV"), head  # noqa: S101
 
 
 def test_an_unreleased_of_prose_sections_only_is_titled_from_its_headlines(tmp_path: Path) -> None:
