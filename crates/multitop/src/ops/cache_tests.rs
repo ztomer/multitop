@@ -425,6 +425,7 @@ fn a_host_is_filed_under_its_own_key() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: Some("/bin/mcp_host".into()),
+        origin: crate::config::Origin::Servers,
     };
     assert_eq!(host_key(&server), "ztomer@192.168.0.33:22");
     assert_eq!(

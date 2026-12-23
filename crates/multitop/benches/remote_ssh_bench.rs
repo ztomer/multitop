@@ -243,6 +243,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
 
     println!("[1/3] Establishing SSH connection & bootstrapping remote agent...");

@@ -1,9 +1,12 @@
-use crate::config::{validate_host, validate_user, Server, DEFAULT_PORT};
+use crate::config::{validate_host, validate_user, Origin, Server, DEFAULT_PORT};
 use secrecy::SecretString;
 
 #[derive(Clone, Debug)]
 pub struct ServerDraft {
     pub original: Option<usize>,
+    /// The row as it is configured, for what the editor does not show: its
+    /// name, `mcp` and command. `None` for a new server.
+    pub configured: Option<Server>,
     pub host: String,
     pub user: String,
     pub port: String,
@@ -16,6 +19,7 @@ impl ServerDraft {
     pub fn new(original: Option<usize>, server: Option<&Server>, password: Option<&str>) -> Self {
         Self {
             original,
+            configured: server.cloned(),
             host: server.map_or_else(String::new, |s| s.host.clone()),
             user: server.map_or_else(String::new, |s| s.user.clone()),
             port: server.map_or_else(|| DEFAULT_PORT.to_string(), |s| s.port.to_string()),
@@ -37,7 +41,9 @@ impl ServerDraft {
         }
     }
 
-    /// Convert this draft into a validated `Server`.
+    /// Convert this draft into a validated `Server`. What the editor does not
+    /// show stays as configured: dropping it here deleted a server's `name`
+    /// from the file at every edit.
     ///
     /// # Errors
     ///
@@ -57,10 +63,10 @@ impl ServerDraft {
             host: self.host,
             user: self.user,
             port,
-            name: None,
             upgrade_cmd: (!self.upgrade_cmd.trim().is_empty()).then_some(self.upgrade_cmd),
-            custom_command: None,
-            mcp: None,
+            ..self
+                .configured
+                .unwrap_or_else(|| Server::blank(Origin::Servers))
         })
     }
 }

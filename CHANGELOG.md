@@ -9,6 +9,28 @@ Entries from v0.34.2 to v0.46.2 are short: they were written from git history on
 
 ## Unreleased
 
+### Fixed — saving a server no longer copies the custom panels into `[[servers]]` (MON.SAVEPANELSASSERVERS)
+
+Adding, editing, deleting or importing a server in Settings wrote every `[[panels]]` entry under
+`[[servers]]` as well, without its command, so each custom panel came back at the next start with a plain
+host panel beside it. Only `[[servers]]` rows are written now, and `[[panels]]` stays as you wrote it, byte
+for byte. **A file this already happened to is not repaired**: a copied entry looks like any other server,
+so check `[[servers]]` for hosts you only have under `[[panels]]` and delete those entries.
+
+In the same path:
+
+- Edit and Delete on a `[[panels]]` row say that the row is edited in the config file, and change nothing.
+- Editing a server keeps its `name`, which every edit deleted from the file, and keeps its `mcp` and
+  `command` working without a restart.
+- The last `[[servers]]` entry cannot be deleted while only `[[panels]]` rows are left: such a file does
+  not load.
+- A new or imported server is listed before the custom panels, where the next start puts it.
+- After an edit a custom panel runs its command again; it got a monitor agent instead, and the command of
+  a panel that had moved kept running behind another host. Changing the sort (`c`, `m`) started an agent
+  on every custom panel too, and now leaves them alone.
+- A password in the file (`sudo_password`) or typed for a server is given to that account's server row
+  only, not to a custom panel or, when it is moved out of the file, to another account on the same machine.
+
 ### Changed — a push links the fuzz targets only when something they link changed (MON.FUZZBUILDSCOPE)
 
 Every push ran the full sanitizer build of the fuzz targets, about 258 s each and 4.7 h in 30 days. The

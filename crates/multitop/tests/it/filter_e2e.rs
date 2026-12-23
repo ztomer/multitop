@@ -64,6 +64,7 @@ fn server(host: &str, user: &str) -> Server {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }
 }
 

@@ -20,7 +20,7 @@ fn status(app: &App, text: &str) -> Msg {
 fn a_poll_drains_up_to_its_budget_and_leaves_the_rest() {
     let mut app = App::new(vec![Server {
         host: "a".to_string(),
-        ..Server::default()
+        ..Server::blank(crate::config::Origin::Servers)
     }]);
     let dir = tempfile::tempdir().expect("temp dir");
     let diag = crate::diag::Diag::new(dir.path().to_path_buf());

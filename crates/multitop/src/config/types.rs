@@ -34,7 +34,19 @@ pub struct CustomCommand {
     pub every: Duration,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+/// Which table of the configuration file a row belongs to.
+///
+/// No default: a row that does not say is one the writer has to guess about,
+/// and it guessed `[[servers]]` for every custom panel the user had.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origin {
+    /// `[[servers]]`, or a row that goes there once it is saved.
+    Servers,
+    /// `[[panels]]`: the user's own, never written by multitop.
+    Panels,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Server {
     pub host: String,
     /// The machine's name, as the operator knows it: `beelink` for `.33`.
@@ -60,9 +72,36 @@ pub struct Server {
     /// (2026-09-30): `zsh -l` carries `~/.local/bin`, the form above does
     /// not. Absent: the host has none, and the view says so.
     pub mcp: Option<String>,
+    /// The table this row was read from. A custom command does not tell: a
+    /// `[[servers]]` entry may have one, and a `[[panels]]` entry may not.
+    pub origin: Origin,
 }
 
 impl Server {
+    /// A row of `origin` with nothing filled in, for struct update.
+    #[must_use]
+    pub const fn blank(origin: Origin) -> Self {
+        Self {
+            host: String::new(),
+            name: None,
+            port: 0,
+            user: String::new(),
+            upgrade_cmd: None,
+            custom_command: None,
+            mcp: None,
+            origin,
+        }
+    }
+
+    /// Where a new `[[servers]]` row goes in a list: before the first
+    /// `[[panels]]` one, which is where the next start puts it.
+    #[must_use]
+    pub fn end_of_servers(list: &[Self]) -> usize {
+        list.iter()
+            .position(|s| s.origin == Origin::Panels)
+            .unwrap_or(list.len())
+    }
+
     /// SSH destination, `user@host` when a user is configured.
     #[must_use]
     pub fn target(&self) -> std::borrow::Cow<'_, str> {

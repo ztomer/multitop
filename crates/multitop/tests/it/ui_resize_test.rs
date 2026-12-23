@@ -36,6 +36,7 @@ fn sample_servers(count: usize) -> Vec<Server> {
             upgrade_cmd: None,
             custom_command: None,
             mcp: None,
+            origin: multitop::config::Origin::Servers,
         })
         .collect()
 }
@@ -224,6 +225,7 @@ fn a_long_filter_query_cannot_push_the_way_out_off_the_screen() {
                 upgrade_cmd: None,
                 custom_command: None,
                 mcp: None,
+                origin: multitop::config::Origin::Servers,
             }]);
             app.filter_query = "z".repeat(query_len);
 
@@ -272,6 +274,7 @@ fn a_vault_prompt_keeps_its_way_out_at_every_size() {
                     upgrade_cmd: None,
                     custom_command: None,
                     mcp: None,
+                    origin: multitop::config::Origin::Servers,
                 }]);
                 if creating {
                     // Set directly, as the render harness does: the modal is
@@ -338,6 +341,7 @@ fn a_status_line_is_not_eaten_by_the_banner() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }]);
     app.apply(multitop::app::Msg::Status {
         panel: 0,

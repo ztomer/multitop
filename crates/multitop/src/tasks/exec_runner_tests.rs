@@ -28,6 +28,7 @@ fn server() -> Server {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: crate::config::Origin::Servers,
     }
 }
 
@@ -75,6 +76,7 @@ async fn unterminated_final_line_is_not_appended_twice() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: crate::config::Origin::Servers,
     };
     let (tx, mut rx) = tokio::sync::mpsc::channel(256);
     let action = ExecAction {

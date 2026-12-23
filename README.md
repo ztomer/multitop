@@ -287,7 +287,9 @@ upgrade to a single unlock instead of an OS credential dialog followed by the
 vault prompt.
 
 Server changes are written to the config file and take effect immediately;
-panels are rebuilt without a restart.
+panels are rebuilt without a restart. Only `[[servers]]` is written. A
+`[[panels]]` entry is listed here too, and is edited in the config file itself:
+**E** and **D** on its row say so.
 
 Password values are never displayed or written to `config.toml`. A
 `sudo_password` key there is not supported — it is plaintext on disk and was

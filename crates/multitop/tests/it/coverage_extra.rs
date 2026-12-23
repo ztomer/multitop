@@ -30,6 +30,7 @@ fn port_plaintext_passwords_moves_and_strips() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
     let mut app = App::new(vec![server.clone()]);
     app.config_path = Some(std::path::PathBuf::from("/tmp/test_config_port.toml"));
@@ -43,6 +44,42 @@ fn port_plaintext_passwords_moves_and_strips() {
 
     assert_eq!(app.panels[0].sudo_password.as_deref(), Some("testpass"));
     assert!(app.panels[0].password_saved);
+}
+
+/// The password in the file is one account's. Another account on the same
+/// machine, and a custom panel on the same account, are not given it.
+#[test]
+fn a_ported_password_goes_to_its_own_row_only() {
+    use multitop::app::App;
+    use multitop::config::Origin;
+
+    let _guard = password_store::lock_for_test();
+    password_store::enable_mock_store();
+    password_store::clear_mock_store();
+
+    let row = |user: &str, origin| Server {
+        host: "port-test".into(),
+        port: 22,
+        user: user.into(),
+        ..Server::blank(origin)
+    };
+    let admin = row("admin", Origin::Servers);
+    let mut app = App::new(vec![
+        row("guest", Origin::Servers),
+        admin.clone(),
+        row("admin", Origin::Panels),
+    ]);
+    multitop::password_actions::port_plaintext_passwords(
+        &mut app,
+        std::path::Path::new("/nonexistent/config.toml"),
+        &[(admin, "testpass".to_string())],
+    );
+    let passwords: Vec<_> = app
+        .panels
+        .iter()
+        .map(|p| p.sudo_password.as_deref())
+        .collect();
+    assert_eq!(passwords, [None, Some("testpass"), None]);
 }
 
 #[test]
@@ -64,6 +101,7 @@ fn apply_cycle_banner_style_no_config() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
     let mut app = App::new(vec![server]);
 
@@ -96,6 +134,7 @@ fn apply_import_ssh_hosts_no_file() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
     let mut app = App::new(vec![server]);
     app.config_path = Some(std::path::PathBuf::from("/tmp/test_config_import.toml"));
@@ -129,6 +168,7 @@ fn apply_save_with_empty_password_deletes() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
     let mut app = App::new(vec![server]);
     app.config_path = Some(std::path::PathBuf::from("/tmp/test_config_save.toml"));
@@ -167,6 +207,7 @@ fn apply_delete_action() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
     let mut app = App::new(vec![server]);
     app.password_manager = Some(multitop::passwords::PasswordManager::new(0, false));
@@ -200,6 +241,7 @@ fn apply_apply_servers() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
     let mut app = App::new(vec![server]);
 
@@ -212,6 +254,7 @@ fn apply_apply_servers() {
             upgrade_cmd: None,
             custom_command: None,
             mcp: None,
+            origin: multitop::config::Origin::Servers,
         },
         Server {
             name: None,
@@ -221,6 +264,7 @@ fn apply_apply_servers() {
             upgrade_cmd: None,
             custom_command: None,
             mcp: None,
+            origin: multitop::config::Origin::Servers,
         },
     ];
 
@@ -250,6 +294,7 @@ fn app_scroll_panel_up_down() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
     let mut app = App::new(vec![server]);
 
@@ -289,6 +334,7 @@ fn app_accessors() {
         upgrade_cmd: Some("true".into()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
     let app = App::new(vec![server]);
 
@@ -324,7 +370,7 @@ fn apply_rotate_with_no_vault_says_there_is_none() {
 
     let mut app = App::new(vec![Server {
         host: "h1".into(),
-        ..Server::default()
+        ..Server::blank(multitop::config::Origin::Servers)
     }]);
     app.password_manager = Some(PasswordManager::new(0, false));
     let (tx, _rx) = tokio::sync::mpsc::channel(16);
@@ -361,6 +407,7 @@ fn the_upgrade_header_names_a_session_password() {
         upgrade_cmd: Some("true".into()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }]);
     assert_eq!(app.upgrade_pane_header(9), Vec::<String>::new());
     app.panels[0].sudo_password = Some("typed".into());

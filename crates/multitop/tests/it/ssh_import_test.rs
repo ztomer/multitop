@@ -23,6 +23,7 @@ fn server(host: &str, user: &str, port: u16, cmd: Option<&str>) -> Server {
         upgrade_cmd: cmd.map(ToString::to_string),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }
 }
 

@@ -32,6 +32,7 @@ fn state() -> AppState {
             upgrade_cmd: None,
             custom_command: None,
             mcp: None,
+            origin: multitop::config::Origin::Servers,
         }],
         theme: None,
         upgrade_history_lines: 5000,

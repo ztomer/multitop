@@ -124,6 +124,7 @@ fn upgrade_pane_header_not_configured() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }]);
     a.panels[0].mode = Mode::Upgrade;
 
@@ -159,6 +160,7 @@ fn confirm_upgrade_skips_hosts_without_cmd() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }]);
     a.config_path = Some(std::env::temp_dir().join("cov_skip.toml"));
     a.panels[0].mode = Mode::Upgrade;
@@ -179,6 +181,7 @@ fn note_nothing_to_upgrade_says_so() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }]);
 
     a.note_nothing_to_upgrade();

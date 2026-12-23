@@ -35,6 +35,7 @@ fn srv() -> Server {
         upgrade_cmd: Some("true".into()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }
 }
 

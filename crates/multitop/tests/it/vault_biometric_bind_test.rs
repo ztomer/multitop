@@ -30,6 +30,7 @@ fn test_server(host: &str) -> Server {
         upgrade_cmd: Some("true".to_string()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }
 }
 
@@ -293,7 +294,7 @@ async fn a_vault_note_with_every_panel_filtered_out_is_shown_on_screen() {
     let _g = isolate().await;
     let mut app = App::new(vec![multitop::config::Server {
         host: "alpha".into(),
-        ..Default::default()
+        ..multitop::config::Server::blank(multitop::config::Origin::Servers)
     }]);
     app.filter_query = "no-such-host".into();
     let shown = app.filtered_indices();

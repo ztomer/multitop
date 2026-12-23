@@ -74,6 +74,7 @@ fn server(host: &str, cmd: Option<&str>) -> Server {
         upgrade_cmd: cmd.map(str::to_string),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }
 }
 
@@ -169,6 +170,8 @@ fn hosts(n: usize) -> Vec<Server> {
 
 #[path = "render_views/ops.rs"]
 mod ops_screen;
+#[path = "render_views/panels_row.rs"]
+mod panels_row;
 
 #[path = "render_views/cells.rs"]
 mod cells;
@@ -352,6 +355,7 @@ const SCREENS: &[Screen] = &[
         app
     }},
     Screen { name: "settings-list", build: |t| settings(2, t) },
+    Screen { name: "settings-panels-row", build: panels_row::refused },
     Screen { name: "settings-row-editor", build: |t| {
         let mut app = settings(2, t);
         let panel = app.panels[0].server.clone();

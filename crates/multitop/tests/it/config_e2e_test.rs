@@ -22,6 +22,7 @@ fn test_server(host: &str, user: &str, port: u16, upgrade_cmd: Option<&str>) -> 
         upgrade_cmd: upgrade_cmd.map(String::from),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }
 }
 

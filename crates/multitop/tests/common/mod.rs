@@ -43,5 +43,6 @@ pub fn local_server(host: &str) -> Server {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }
 }

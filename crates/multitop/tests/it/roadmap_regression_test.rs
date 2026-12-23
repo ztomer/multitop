@@ -39,6 +39,7 @@ fn test_server(user: &str, host: &str) -> Server {
         upgrade_cmd: Some("echo upgrade".to_string()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }
 }
 
@@ -153,6 +154,7 @@ fn test_username_consistency_across_panes() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
 
     assert_eq!(server_with_user.target(), "alice@db-host");
@@ -181,6 +183,7 @@ fn a_packet_from_the_old_panel_list_cannot_paint_the_new_one() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
     let b = Server {
         host: "beta".to_string(),

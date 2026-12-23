@@ -54,7 +54,7 @@ fn server(host: &str, mcp: &str) -> Server {
         user: "ztomer".to_string(),
         name: std::env::var("MULTITOP_LIVE_NAME").ok(),
         mcp: Some(mcp.to_string()),
-        ..Server::default()
+        ..Server::blank(multitop::config::Origin::Servers)
     }
 }
 

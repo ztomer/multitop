@@ -12,6 +12,7 @@ fn server(cmd: Option<&str>) -> Server {
         upgrade_cmd: cmd.map(str::to_string),
         custom_command: None,
         mcp: None,
+        origin: crate::config::Origin::Servers,
     }
 }
 
@@ -286,6 +287,7 @@ mod header_width_tests {
             upgrade_cmd: Some("sudo apt update && sudo apt upgrade -y".into()),
             custom_command: None,
             mcp: None,
+            origin: crate::config::Origin::Servers,
         };
         for credential in [
             Credential::Stored,

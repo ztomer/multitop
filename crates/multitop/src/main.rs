@@ -197,11 +197,7 @@ fn resolve_servers(
     let local_server = config::Server {
         host: "localhost".into(),
         port: 0,
-        user: String::new(),
-        name: None,
-        upgrade_cmd: None,
-        custom_command: None,
-        mcp: None,
+        ..config::Server::blank(config::Origin::Servers)
     };
     let mut initial_theme: Option<String> = None;
 
@@ -214,11 +210,7 @@ fn resolve_servers(
             .map(|h| config::Server {
                 host: h.clone(),
                 port: 22,
-                user: String::new(),
-                name: None,
-                upgrade_cmd: None,
-                custom_command: None,
-                mcp: None,
+                ..config::Server::blank(config::Origin::Servers)
             })
             .collect();
         if opts.local && !list.iter().any(ssh::is_local) {

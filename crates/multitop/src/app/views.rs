@@ -72,12 +72,12 @@ impl App {
             // entries on one machine with different users or ports are
             // different credentials, and handing the first one's password to
             // the rest would send one account's sudo password to another's
-            // session.
-            let key = crate::password_store::account(&panel.server);
+            // session. A custom panel on a server's account is a third thing:
+            // its command is not handed the password typed for the server.
             if let Some(old) = self
                 .panels
                 .iter()
-                .find(|p| crate::password_store::account(&p.server) == key)
+                .find(|p| crate::password_store::same_credential(&p.server, &panel.server))
             {
                 panel.sudo_password.clone_from(&old.sudo_password);
                 panel.password_saved = old.password_saved;

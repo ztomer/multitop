@@ -15,6 +15,7 @@ fn test_state(token: &str) -> AppState {
             upgrade_cmd: None,
             custom_command: None,
             mcp: None,
+            origin: crate::config::Origin::Servers,
         }],
         config: crate::config::Config {
             servers: vec![],

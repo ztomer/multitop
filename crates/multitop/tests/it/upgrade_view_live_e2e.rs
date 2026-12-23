@@ -358,6 +358,7 @@ async fn an_unreachable_host_reaches_a_terminal_state() {
         upgrade_cmd: Some(SAFE_CMD.to_string()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }]);
 
     h.start().await;

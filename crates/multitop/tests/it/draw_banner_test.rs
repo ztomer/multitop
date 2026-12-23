@@ -31,6 +31,7 @@ fn test_server(host: &str) -> Server {
         upgrade_cmd: Some("true".to_string()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }
 }
 

@@ -46,6 +46,7 @@ pub fn target(
         upgrade_cmd: Some(cmd.to_string()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
     if is_local(&server) {
         return Err(format!(

@@ -50,6 +50,7 @@ fn server(host: &str) -> Server {
         upgrade_cmd: Some("ls -l ; ls -l".to_string()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }
 }
 
@@ -95,8 +96,22 @@ struct Harness {
 
 impl Harness {
     fn new(hosts: &[&str]) -> Self {
+        Self::showing(hosts.iter().map(|h| server(h)).collect())
+    }
+
+    /// The app as it starts on a configuration file that holds `text`.
+    fn on_config(text: &str) -> Self {
+        let h = Self::showing(multitop::config::parse(text).unwrap().servers);
+        std::fs::write(h.config_path(), text).unwrap();
+        h
+    }
+
+    fn config_path(&self) -> &std::path::Path {
+        self.app.config_path.as_deref().unwrap()
+    }
+
+    fn showing(servers: Vec<Server>) -> Self {
         isolate_ssh_config();
-        let servers: Vec<Server> = hosts.iter().map(|h| server(h)).collect();
         let mut app = App::new(servers.clone());
         let dir = tempfile::tempdir().unwrap();
         app.config_path = Some(dir.path().join("config.toml"));
@@ -135,7 +150,7 @@ impl Harness {
             &mut self.tasks,
         );
         // What `run`'s event loop does after a press that edited the server
-        // list. `Tasks::fit_to` and `restart_all_agents` are private, so the
+        // list. `Tasks::fit_to` and `start_panels` are private, so the
         // sizing is reproduced with a fresh `Tasks` of the right length -- the
         // property that matters here is that during the press itself, `servers`
         // and `tasks` are still the previous list's size.
@@ -234,6 +249,7 @@ async fn setup() -> tokio::sync::MutexGuard<'static, ()> {
 // One list, one row editor. A password belongs to the host it is for.
 // ---------------------------------------------------------------------------
 
+mod custom_panels;
 mod password_editor;
 mod render_and_sweep;
 mod state_walk;

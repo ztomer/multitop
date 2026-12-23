@@ -23,7 +23,7 @@ fn server() -> config::Server {
         port: 22,
         user: "ztomer".into(),
         mcp: Some("/srv/media_server/bin/mcp_host --root /srv/media_server".into()),
-        ..config::Server::default()
+        ..config::Server::blank(crate::config::Origin::Servers)
     }
 }
 

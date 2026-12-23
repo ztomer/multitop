@@ -97,6 +97,7 @@ fn live_server() -> Option<Server> {
         upgrade_cmd: Some("ls -l; ls -l".to_string()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     })
 }
 

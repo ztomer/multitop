@@ -22,6 +22,7 @@ async fn writing_the_server_list_creates_the_directory_it_needs() {
             upgrade_cmd: None,
             custom_command: None,
             mcp: None,
+            origin: multitop::config::Origin::Servers,
         }],
         &multitop::state::Durability::Sync,
     )

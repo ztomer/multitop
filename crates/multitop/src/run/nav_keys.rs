@@ -164,7 +164,7 @@ fn set_sort(
     app.sort = sort;
     if old_sort != app.sort {
         app.persist_state();
-        super::event_loop::restart_all_agents(app, dims_rx, tx, tasks);
+        super::start_panels::resort_agents(app, dims_rx, tx, tasks);
     }
 }
 

@@ -261,6 +261,7 @@ async fn test_remote_upgrade_connection_failure() {
         upgrade_cmd: Some("ls -l".to_string()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
 
     let msgs = run(server, None, 100).await;

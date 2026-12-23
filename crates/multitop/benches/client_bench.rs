@@ -137,6 +137,7 @@ fn main() {
                 upgrade_cmd: None,
                 custom_command: None,
                 mcp: None,
+                origin: multitop::config::Origin::Servers,
             })
             .collect();
         let mut app = App::new(servers);

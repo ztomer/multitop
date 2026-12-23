@@ -5,7 +5,7 @@ use super::*;
 fn host() -> Server {
     Server {
         host: "web-01".into(),
-        ..Server::default()
+        ..Server::blank(crate::config::Origin::Servers)
     }
 }
 

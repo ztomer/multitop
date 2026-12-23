@@ -14,6 +14,7 @@ mod spawn_failure_tests {
             upgrade_cmd: None,
             custom_command: None,
             mcp: None,
+            origin: crate::config::Origin::Servers,
         }
     }
 

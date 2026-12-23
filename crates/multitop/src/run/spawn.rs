@@ -328,6 +328,7 @@ mod replace_agent_tests {
             upgrade_cmd: None,
             custom_command: None,
             mcp: None,
+            origin: crate::config::Origin::Servers,
         }
     }
 
@@ -439,7 +440,7 @@ mod handshake_tests {
         let local = Server {
             host: "localhost".to_string(),
             port: 0,
-            ..Server::default()
+            ..Server::blank(crate::config::Origin::Servers)
         };
         let line = replacement_line(&local).await;
         assert!(

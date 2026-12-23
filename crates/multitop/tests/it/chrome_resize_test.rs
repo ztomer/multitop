@@ -281,7 +281,7 @@ async fn agent_restarts_after(events: Vec<crossterm::event::Event>) -> u32 {
     let server = multitop::config::Server {
         host: "resize-host.example".to_string(),
         user: "admin".to_string(),
-        ..multitop::config::Server::default()
+        ..multitop::config::Server::blank(multitop::config::Origin::Servers)
     };
     let outcome = tokio::time::timeout(
         Duration::from_secs(20),

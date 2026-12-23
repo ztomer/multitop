@@ -73,7 +73,7 @@ mod tests {
     fn panel() -> Panel {
         Panel::new(crate::config::Server {
             host: "h".to_string(),
-            ..crate::config::Server::default()
+            ..crate::config::Server::blank(crate::config::Origin::Servers)
         })
     }
 

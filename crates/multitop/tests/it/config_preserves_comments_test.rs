@@ -51,6 +51,7 @@ fn server(host: &str, cmd: Option<&str>) -> Server {
         upgrade_cmd: cmd.map(ToString::to_string),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }
 }
 

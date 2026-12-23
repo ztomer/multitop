@@ -37,6 +37,7 @@ fn local_server_deduplication() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
 
     let mut servers = vec![s1, s2, s3];
@@ -125,6 +126,7 @@ fn a_state_write_that_failed_is_reported() {
         upgrade_cmd: Some("apt upgrade".to_string()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }]);
 
     // A config path whose parent is a regular file: `save_state` cannot create
@@ -178,6 +180,7 @@ fn the_failed_state_write_notice_survives_confirm_upgrade() {
         upgrade_cmd: Some("apt upgrade".to_string()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }]);
 
     let blocker =

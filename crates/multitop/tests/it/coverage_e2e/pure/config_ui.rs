@@ -7,6 +7,7 @@ fn server_draft_valid() {
     use multitop::passwords::ServerDraft;
     let draft = ServerDraft {
         original: None,
+        configured: None,
         host: "valid-host".into(),
         user: "admin".into(),
         port: "22".into(),
@@ -24,6 +25,7 @@ fn server_draft_invalid_port() {
     use multitop::passwords::ServerDraft;
     let draft = ServerDraft {
         original: None,
+        configured: None,
         host: "valid-host".into(),
         user: "admin".into(),
         port: "abc".into(),
@@ -39,6 +41,7 @@ fn server_draft_port_zero() {
     use multitop::passwords::ServerDraft;
     let draft = ServerDraft {
         original: None,
+        configured: None,
         host: "valid-host".into(),
         user: "admin".into(),
         port: "0".into(),

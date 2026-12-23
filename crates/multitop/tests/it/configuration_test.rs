@@ -40,6 +40,7 @@ fn server(host: &str) -> Server {
         upgrade_cmd: Some("sudo apt update".to_string()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }
 }
 

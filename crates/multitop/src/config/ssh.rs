@@ -1,4 +1,4 @@
-use crate::config::{Server, DEFAULT_PORT};
+use crate::config::{Origin, Server, DEFAULT_PORT};
 
 #[must_use]
 pub fn ssh_config_path() -> Option<std::path::PathBuf> {
@@ -19,11 +19,12 @@ pub fn merge_ssh_hosts(existing: &[Server], imported: Vec<Server>) -> (Vec<Serve
     let known: std::collections::HashSet<String> = existing.iter().map(&key).collect();
 
     let mut merged = existing.to_vec();
+    let end = Server::end_of_servers(existing);
     let mut added = 0;
     let mut seen = known;
     for server in imported {
         if seen.insert(key(&server)) {
-            merged.push(server);
+            merged.insert(end + added, server);
             added += 1;
         }
     }
@@ -55,10 +56,7 @@ pub fn parse_ssh_config(text: &str) -> Vec<Server> {
                         host: real_hostname.take().unwrap_or(host),
                         port: current_port,
                         user: current_user.clone(),
-                        name: None,
-                        upgrade_cmd: None,
-                        custom_command: None,
-                        mcp: None,
+                        ..Server::blank(Origin::Servers)
                     });
                 }
                 let first_host = parts.next().unwrap_or("");
@@ -95,10 +93,7 @@ pub fn parse_ssh_config(text: &str) -> Vec<Server> {
             host: real_hostname.take().unwrap_or(host),
             port: current_port,
             user: current_user,
-            name: None,
-            upgrade_cmd: None,
-            custom_command: None,
-            mcp: None,
+            ..Server::blank(Origin::Servers)
         });
     }
 

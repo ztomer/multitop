@@ -422,7 +422,7 @@ pub fn port_plaintext_passwords(
                 // Populate the matching panel so this session does not prompt
                 // for something we just imported.
                 for p in &mut app.panels {
-                    if p.server.host == server.host && p.server.port == server.port {
+                    if crate::password_store::same_credential(&p.server, server) {
                         p.sudo_password = Some(secret.clone());
                         p.password_saved = true;
                         p.lookup = crate::panel::CredentialLookup::Answered;

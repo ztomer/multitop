@@ -136,6 +136,14 @@ pub fn account(server: &Server) -> String {
     format!("{user}@{}:{}", server.host, server.port)
 }
 
+/// Whether a password set for the row `a` is also the row `b`'s: the same
+/// account, in the same table. A custom panel on a server's account runs a
+/// command of its own and is not handed the server's password.
+#[must_use]
+pub fn same_credential(a: &Server, b: &Server) -> bool {
+    a.origin == b.origin && account(a) == account(b)
+}
+
 fn entry(server: &Server) -> Result<Entry, String> {
     Entry::new(SERVICE, &account(server)).map_err(|error| error.to_string())
 }
@@ -243,6 +251,7 @@ mod tests {
             upgrade_cmd: None,
             custom_command: None,
             mcp: None,
+            origin: crate::config::Origin::Servers,
         };
 
         assert_eq!(load(&server).unwrap(), None);

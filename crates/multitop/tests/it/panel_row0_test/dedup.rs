@@ -22,6 +22,7 @@ fn one_notice_is_one_notice_across_views() {
         upgrade_cmd: Some("apt upgrade".to_string()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }]);
     app.panels[0].note(N.to_string());
     app.enter_upgrade_view();

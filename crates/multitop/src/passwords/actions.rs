@@ -1,5 +1,5 @@
 use crate::app::App;
-use crate::config::Server;
+use crate::config::{Origin, Server};
 use crate::passwords::types::{PasswordAction, PasswordEdit, PasswordManager, ServerDraft};
 use crossterm::event::KeyCode;
 use secrecy::{ExposeSecret, SecretString};
@@ -165,8 +165,9 @@ fn draft_key(app: &mut App, key: KeyCode) -> PasswordAction {
                         servers[index] = server;
                         index
                     } else {
-                        servers.push(server);
-                        servers.len() - 1
+                        let end = Server::end_of_servers(&servers);
+                        servers.insert(end, server);
+                        end
                     };
                     return PasswordAction::ApplyServerEdit {
                         servers,
@@ -206,6 +207,27 @@ fn row_key(app: &mut App, key: KeyCode) -> PasswordAction {
         return answer_pending_delete(app, key);
     }
 
+    // A `[[panels]]` row is the user's own table, and nothing here writes it.
+    // Editing one used to add it to `[[servers]]` instead.
+    if let (KeyCode::Enter | KeyCode::Char('e' | 'E' | 'd' | 'D'), Some(panel)) =
+        (key, app.panels.get(manager.selected))
+    {
+        if panel.server.origin == Origin::Panels {
+            manager.notice = Some(format!(
+                "{} is a [[panels]] entry: edit it in the config file, then restart.",
+                panel.server.host
+            ));
+            return PasswordAction::None;
+        }
+    }
+    // Not the length of the list: a file whose only entries are `[[panels]]`
+    // does not load.
+    let servers = app
+        .panels
+        .iter()
+        .filter(|p| p.server.origin == Origin::Servers)
+        .count();
+
     match key {
         // Leaving is Esc or `q`, the two keys that mean "back" everywhere else
         // in the app. `e` used to close it -- the key that opens the panel is
@@ -231,7 +253,7 @@ fn row_key(app: &mut App, key: KeyCode) -> PasswordAction {
             });
         }
         KeyCode::Char('a' | 'A') => manager.draft = Some(ServerDraft::new(None, None, None)),
-        KeyCode::Char('d' | 'D') if app.panels.len() > 1 => {
+        KeyCode::Char('d' | 'D') if servers > 1 => {
             let host = app
                 .panels
                 .get(manager.selected)

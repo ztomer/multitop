@@ -13,6 +13,7 @@ fn screen_after(line: String, cols: u16) -> String {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: crate::config::Origin::Servers,
     }]);
     app.apply(frame(0, app.panels_epoch, line));
     let mut term =

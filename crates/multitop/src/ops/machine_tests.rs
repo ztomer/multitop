@@ -258,12 +258,12 @@ fn the_machine_gets_its_name_beside_its_address() {
     let server = crate::config::Server {
         host: "192.168.0.90".into(),
         name: Some("storage".into()),
-        ..crate::config::Server::default()
+        ..crate::config::Server::blank(crate::config::Origin::Servers)
     };
     assert_eq!(banner(&server), "storage (192.168.0.90)");
     let unnamed = crate::config::Server {
         host: "192.168.0.90".into(),
-        ..crate::config::Server::default()
+        ..crate::config::Server::blank(crate::config::Origin::Servers)
     };
     assert_eq!(banner(&unnamed), "192.168.0.90");
 }

@@ -186,6 +186,7 @@ fn frame_upgrade_view_shows_command() {
         upgrade_cmd: Some("sudo apt upgrade -y".into()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }]);
     a.panels[0].mode = Mode::Upgrade;
 

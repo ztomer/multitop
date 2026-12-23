@@ -1,6 +1,6 @@
 use crate::config::{
-    Config, ConfigError, CustomCommand, Server, DEFAULT_PORT, DEFAULT_UPGRADE_HISTORY_LINES,
-    MAX_PANEL_INTERVAL, MIN_UPGRADE_HISTORY_LINES, PANEL_INTERVAL,
+    Config, ConfigError, CustomCommand, Origin, Server, DEFAULT_PORT,
+    DEFAULT_UPGRADE_HISTORY_LINES, MAX_PANEL_INTERVAL, MIN_UPGRADE_HISTORY_LINES, PANEL_INTERVAL,
 };
 use std::path::Path;
 use std::time::Duration;
@@ -75,10 +75,8 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
                 host,
                 port,
                 user,
-                name: None,
-                upgrade_cmd: None,
                 custom_command: command,
-                mcp: None,
+                ..Server::blank(Origin::Panels)
             };
             out.push(server);
         }
@@ -202,6 +200,7 @@ fn parse_servers(servers: &[toml::Value]) -> Result<ParsedServers, ConfigError> 
             upgrade_cmd,
             custom_command,
             mcp,
+            origin: Origin::Servers,
         };
 
         if let Some(secret) = table

@@ -49,6 +49,7 @@ fn server(host: &str) -> Server {
         upgrade_cmd: Some("apt upgrade".into()),
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     }
 }
 

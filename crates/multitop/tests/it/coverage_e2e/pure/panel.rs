@@ -60,6 +60,7 @@ fn panel_show_last_frame_with_cached_frame() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     });
     p.show_frame(vec!["cached".into()]);
     p.show_last_frame(&multitop::palette_store::current());
@@ -133,6 +134,7 @@ fn a_notice_lands_in_notes_whatever_view_is_showing() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     });
     p.note("while monitoring".to_string());
     assert!(p.notes.iter().any(|l| l == "while monitoring"));

@@ -6,6 +6,7 @@
 //! - [`dims`] — agent render size computation
 //! - [`event_loop`] — the core `select!` loop + `panel_at_pos`
 //! - [`handle_key`] — key dispatch; [`commands`] — `execute_cmds`
+//! - [`start_panels`] — what each panel's slot runs, first start and after an edit
 //! - [`spawn`] — monitor spawn (re-exported)
 
 mod boot;
@@ -17,6 +18,7 @@ pub(super) mod event_loop;
 pub(super) mod handle_key;
 mod nav_keys;
 mod palette;
+mod start_panels;
 pub(super) mod tasks;
 pub(super) mod terminal;
 

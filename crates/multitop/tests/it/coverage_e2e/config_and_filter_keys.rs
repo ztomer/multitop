@@ -19,6 +19,7 @@ fn config_save_and_load_servers_roundtrip() {
             upgrade_cmd: Some("true".into()),
             custom_command: None,
             mcp: None,
+            origin: multitop::config::Origin::Servers,
         },
         Server {
             name: None,
@@ -28,6 +29,7 @@ fn config_save_and_load_servers_roundtrip() {
             upgrade_cmd: Some("true".into()),
             custom_command: None,
             mcp: None,
+            origin: multitop::config::Origin::Servers,
         },
     ];
     multitop::config::save_servers(&path, &servers, &multitop::state::Durability::Sync)

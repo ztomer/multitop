@@ -248,6 +248,7 @@ mod samplable_tests {
             upgrade_cmd: None,
             custom_command: None,
             mcp: None,
+            origin: crate::config::Origin::Servers,
         }
     }
 

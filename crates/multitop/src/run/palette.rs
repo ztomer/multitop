@@ -114,7 +114,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut app = App::new(vec![crate::config::Server {
             host: "alpha".into(),
-            ..Default::default()
+            ..crate::config::Server::blank(crate::config::Origin::Servers)
         }]);
         app.vault = Some(std::sync::Arc::new(multitop_vault::Vault::new(
             crate::vault::config_for(dir.path().join("vault.bin")),

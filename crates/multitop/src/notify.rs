@@ -190,7 +190,7 @@ mod tests {
     fn format_upgrade_success() {
         let server = Server {
             host: "db-prod".into(),
-            ..Default::default()
+            ..crate::config::Server::blank(crate::config::Origin::Servers)
         };
         let (title, body) = format_upgrade_notification(&server, true, Some(75));
         assert_eq!(title, "multitop: upgrade succeeded on db-prod");
@@ -201,7 +201,7 @@ mod tests {
     fn format_upgrade_failure() {
         let server = Server {
             host: "web-01".into(),
-            ..Default::default()
+            ..crate::config::Server::blank(crate::config::Origin::Servers)
         };
         let (title, body) = format_upgrade_notification(&server, false, None);
         assert_eq!(title, "multitop: upgrade failed on web-01");
@@ -212,7 +212,7 @@ mod tests {
     fn format_breach() {
         let server = Server {
             host: "worker-02".into(),
-            ..Default::default()
+            ..crate::config::Server::blank(crate::config::Origin::Servers)
         };
         let (title, body) = format_breach_notification(&server, "CPU", 92, 80);
         assert_eq!(title, "multitop: alert on worker-02");
@@ -223,7 +223,7 @@ mod tests {
     async fn dispatch_empty_targets_noop() {
         let server = Server {
             host: "dummy".into(),
-            ..Default::default()
+            ..crate::config::Server::blank(crate::config::Origin::Servers)
         };
         dispatch_upgrade_notification(&server, true, None, &[]);
         dispatch_breach_notification(&server, "MEM", 95, 85, &[]);
@@ -235,7 +235,7 @@ mod tests {
     async fn dispatch_with_targets() {
         let server = Server {
             host: "srv-alert".into(),
-            ..Default::default()
+            ..crate::config::Server::blank(crate::config::Origin::Servers)
         };
         let targets = vec![
             AlertTarget {

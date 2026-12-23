@@ -55,6 +55,7 @@ fn server(host: &str) -> Server {
         upgrade_cmd: None,
         custom_command: None,
         mcp: Some("/bin/mcp_host --root /srv".into()),
+        origin: crate::config::Origin::Servers,
     }
 }
 

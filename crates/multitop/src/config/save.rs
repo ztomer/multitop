@@ -1,4 +1,4 @@
-use crate::config::Server;
+use crate::config::{Origin, Server};
 use crate::state::Durability;
 use std::path::Path;
 
@@ -61,7 +61,9 @@ pub fn save_banner_style(path: &Path, style: crate::layout::BannerStyle, durabil
     let _ = crate::state::write_atomic(path, &doc.to_string(), durability);
 }
 
-/// Write the server list, preserving everything else the file holds.
+/// Write the `[[servers]]` rows of `servers`, preserving everything else the
+/// file holds. The list is the one on screen, `[[panels]]` rows included, and
+/// those are already in the file under their own table.
 ///
 /// # Errors
 /// Returns a string if the config directory cannot be created or the file
@@ -108,7 +110,7 @@ pub fn save_servers(
     // would still hand one table to two genuinely identical entries.
     let mut claimed = vec![false; existing.len()];
     let mut out = toml_edit::ArrayOfTables::new();
-    for server in servers {
+    for server in servers.iter().filter(|s| s.origin == Origin::Servers) {
         let matches_identity = |t: &toml_edit::Table| {
             t.get("host").and_then(|v| v.as_str()) == Some(server.host.as_str())
                 && t.get("port").and_then(toml_edit::Item::as_integer)

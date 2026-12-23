@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use crossterm::event::{Event, MouseEventKind};
 use ratatui::layout::Rect;
-use tokio::sync::mpsc::{self, Sender};
+use tokio::sync::mpsc;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
@@ -23,7 +23,7 @@ use crate::diag::Phase;
 use super::boot::boot_app;
 use super::dims::{self, AgentDims};
 use super::handle_key::handle_key;
-use super::spawn::spawn_monitor;
+use super::start_panels::start_panels;
 use super::tasks::Tasks;
 use super::terminal::{next_terminal_signal, SignalAction, TerminalSignals};
 
@@ -41,50 +41,6 @@ pub struct LoopOutcome {
     /// How many times the loop restarted every agent: a sort change or an
     /// edited server list is one, a terminal resize never is.
     pub agent_restarts: u32,
-}
-
-/// One task per panel at startup: a custom `[[panels]] command` runs again
-/// and again via Exec (rendered as a Fetch card), everything else gets a monitor
-/// stream. Iterates panels, not servers, so `panel.gen` is always available
-/// and the task list stays aligned with the panel list -- the one place that
-/// decides how many monitors exist.
-fn spawn_initial_tasks(
-    app: &mut App,
-    tasks: &mut Tasks,
-    dims_rx: &Arc<watch::Receiver<(u16, u16)>>,
-    tx: &Sender<Msg>,
-) {
-    // Every later view task reads the live pane size through this.
-    tasks.dims = Some(Arc::clone(dims_rx));
-    // Iterate panels, not servers, so `panel.gen` is always available and
-    // the task list stays aligned with the panel list — the one place that
-    // decides how many monitors exist.
-    for (i, panel) in app.panels.iter().enumerate() {
-        if let Some(cmd) = panel.server.custom_command.clone() {
-            // `[[panels]] command="…"` — runs every `interval_s`
-            // via Exec pty, rendered as a Fetch card (`render_payload.rs:20`).
-            let gen = panel.gen;
-            let server = panel.server.clone();
-            let pass = panel.sudo_password.clone();
-            tasks.set_aux(
-                i,
-                crate::tasks::spawn_custom(i, gen, server, cmd, pass, dims_rx.clone(), tx.clone()),
-            );
-            // The monitor stream is not needed for them. `open_custom` below
-            // sets their mode, after this loop's borrow of the panels.
-        } else {
-            tasks.monitors[i] = Some(spawn_monitor(
-                i,
-                panel.gen,
-                app.panels_epoch,
-                panel.server.clone(),
-                dims_rx.clone(),
-                app.sort,
-                tx.clone(),
-            ));
-        }
-    }
-    app.panels.iter_mut().for_each(crate::tasks::open_custom);
 }
 
 /// A click selects the pane under it; the wheel scrolls it. Everything else
@@ -264,7 +220,7 @@ where
 
     let dims_rx = Arc::new(dims_tx.subscribe());
     let mut dims = AgentDims::new(dims_tx, &terminal.size(), app.visible_panes());
-    spawn_initial_tasks(&mut app, &mut tasks, &dims_rx, &tx);
+    start_panels(&mut app, &mut tasks, &dims_rx, &tx);
 
     // Tracks which panel list the running tasks were started for.
     let mut known_epoch = app.panels_epoch;
@@ -325,7 +281,8 @@ where
                         // than the size the old panel list implied.
                         refit(terminal, &mut dims, &mut app);
                         if epoch_changed {
-                            restart_all_agents(&app, &dims_rx, &tx, &mut tasks);
+                            tasks.note_agent_restart();
+                            start_panels(&mut app, &mut tasks, &dims_rx, &tx);
                         }
                         dirty = true;
                     }
@@ -408,54 +365,6 @@ pub fn panel_at_pos(x: u16, y: u16, total_area: Rect, shown: &[usize]) -> Option
         .iter()
         .position(|a| x >= a.x && x < a.x + a.width && y >= a.y && y < a.y + a.height)
         .and_then(|slot| shown.get(slot).copied())
-}
-
-pub(super) fn restart_all_agents(
-    app: &App,
-    dims_rx: &Arc<watch::Receiver<(u16, u16)>>,
-    tx: &Sender<Msg>,
-    tasks: &mut Tasks,
-) {
-    tasks.note_agent_restart();
-    // Sized from the panel list here rather than trusted to have been sized
-    // elsewhere, and iterated over the panels rather than a caller's copy of
-    // them: the two are the same list, and only one of them cannot go stale.
-    tasks.fit_to(app.panels.len());
-    for (i, panel) in app.panels.iter().enumerate() {
-        let server = &panel.server;
-        if let Some(h) = tasks.monitors[i].take() {
-            h.abort();
-        }
-        tasks.monitors[i] = Some(spawn_monitor(
-            i,
-            panel.gen,
-            app.panels_epoch,
-            server.clone(),
-            dims_rx.clone(),
-            app.sort,
-            tx.clone(),
-        ));
-    }
-    if app.in_docker() {
-        let dims = *dims_rx.borrow();
-        for (i, panel) in app.panels.iter().enumerate() {
-            if panel.mode == crate::app::Mode::Docker {
-                let gen = panel.gen;
-                tasks.set_aux(
-                    i,
-                    crate::tasks::spawn_docker(
-                        i,
-                        gen,
-                        app.panels_epoch,
-                        panel.server.clone(),
-                        dims,
-                        app.sort,
-                        tx.clone(),
-                    ),
-                );
-            }
-        }
-    }
 }
 
 #[cfg(test)]

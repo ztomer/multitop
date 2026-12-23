@@ -113,7 +113,7 @@ fn a_short_interval_is_reported_and_kept() {
         let mut panel = Panel::new(Server {
             host: "gpu-01".into(),
             custom_command: Some(custom(every)),
-            ..Server::default()
+            ..Server::blank(crate::config::Origin::Servers)
         });
         open_custom(&mut panel);
         assert_eq!(panel.mode, Mode::Fetch);

@@ -38,6 +38,7 @@ fn test_servers() -> Vec<Server> {
             upgrade_cmd: Some("echo upgrade-1".into()),
             custom_command: None,
             mcp: None,
+            origin: multitop::config::Origin::Servers,
         },
         Server {
             name: None,
@@ -47,6 +48,7 @@ fn test_servers() -> Vec<Server> {
             upgrade_cmd: Some("echo upgrade-2".into()),
             custom_command: None,
             mcp: None,
+            origin: multitop::config::Origin::Servers,
         },
     ]
 }

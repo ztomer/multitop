@@ -149,6 +149,21 @@ impl Tasks {
         }
     }
 
+    /// Start a monitor on `idx`, superseding the one there.
+    pub(super) fn set_monitor(&mut self, idx: usize, handle: JoinHandle<()>) {
+        if let Some(old) = self.monitors[idx].replace(handle) {
+            old.abort();
+        }
+    }
+
+    /// End the monitor and the view task of `idx`: its slot goes to another
+    /// panel.
+    pub(super) fn stop_slot(&mut self, idx: usize) {
+        for old in [self.monitors[idx].take(), self.aux[idx].take()] {
+            old.inspect(JoinHandle::abort);
+        }
+    }
+
     /// Start an upgrade on `idx`.
     ///
     /// Aborting whatever was in the slot is safe rather than dangerous: a
@@ -263,6 +278,7 @@ mod tests {
             upgrade_cmd: Some("true".to_string()),
             custom_command: None,
             mcp: None,
+            origin: crate::config::Origin::Servers,
         }
     }
 

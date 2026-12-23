@@ -17,7 +17,7 @@ fn at(kind: MouseEventKind, column: u16, row: u16) -> MouseEvent {
 fn app() -> App {
     let server = |h: &str| Server {
         host: h.to_string(),
-        ..Server::default()
+        ..Server::blank(crate::config::Origin::Servers)
     };
     App::new(vec![server("a"), server("b")])
 }

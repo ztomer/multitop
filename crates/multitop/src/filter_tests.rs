@@ -16,7 +16,7 @@ fn loaded_panel(host: &str, mode: Mode) -> Panel {
     let mut p = Panel::new(Server {
         host: host.to_string(),
         user: "deploy".to_string(),
-        ..Server::default()
+        ..Server::blank(crate::config::Origin::Servers)
     });
     p.mode = mode;
     p.last_monitor = Some(Payload::Monitor(Snapshot {

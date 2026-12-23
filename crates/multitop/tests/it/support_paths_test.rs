@@ -261,6 +261,7 @@ async fn a_local_server_is_recognised_however_it_is_spelled() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
     assert!(multitop::ssh::is_local(&local("localhost", 22)));
     assert!(multitop::ssh::is_local(&local("127.0.0.1", 22)));
@@ -292,6 +293,7 @@ async fn no_ssh_command_asks_for_a_pty() {
         upgrade_cmd: None,
         custom_command: None,
         mcp: None,
+        origin: multitop::config::Origin::Servers,
     };
     let args: Vec<String> = multitop::ssh::ssh_command(&server)
         .as_std()
