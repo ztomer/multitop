@@ -9,6 +9,8 @@ Entries from v0.34.2 to v0.46.2 are short: they were written from git history on
 
 ## Unreleased
 
+## v0.73.0 — Saving servers in Settings leaves panels, hidden rows and command-line hosts alone, and a push builds less _(2026-12-23)_
+
 ### Fixed — Settings no longer writes hosts from the command line into the config file (MON.SAVECLIHOSTS)
 
 With `--local`, any save in Settings added `localhost` with port 0 to `[[servers]]`, and the file did not load
