@@ -2,6 +2,8 @@
 //! answers, and why the rest is absent. The protocol itself is rmcp's, and
 //! its wire is pinned against the real binary in `tests/it/mcp_stdio.rs`.
 
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
@@ -14,7 +16,9 @@ struct Fake {
     labels: Vec<String>,
     docker: Option<DockerEndpoint>,
     containers: Result<Value, String>,
-    asked_ages: Mutex<Vec<u32>>,
+    asked: Mutex<Vec<u32>>,
+    /// How many times `launchctl` was started.
+    listings: AtomicUsize,
 }
 
 impl Fake {
@@ -24,30 +28,32 @@ impl Fake {
             labels: vec!["com.me.nightly".into(), "com.me.watch".into()],
             docker: Some(DockerEndpoint::Unix("/h/.colima/default/docker.sock".into())),
             containers: Ok(json!({ "containers": [{ "name": "web", "state": "running" }] })),
-            asked_ages: Mutex::new(Vec::new()),
+            asked: Mutex::new(Vec::new()),
+            listings: AtomicUsize::new(0),
         }
     }
 }
 
 impl mcp_tools::System for Fake {
+    fn has_launchd(&self) -> bool {
+        self.launchd.is_some()
+    }
     fn launchctl_list(&self) -> Option<String> {
+        self.listings.fetch_add(1, Ordering::SeqCst);
         self.launchd.map(str::to_string)
     }
     fn agent_labels(&self) -> Vec<String> {
         self.labels.clone()
     }
-    fn ages(&self, pids: &[u32]) -> String {
-        self.asked_ages.lock().unwrap().extend_from_slice(pids);
-        pids.iter().map(|p| p.to_string() + " 01:00\n").collect()
+    fn started(&self, pids: &[u32]) -> HashMap<u32, i64> {
+        self.asked.lock().unwrap().extend_from_slice(pids);
+        pids.iter().map(|p| (*p, 940)).collect()
     }
     fn docker(&self) -> Option<DockerEndpoint> {
         self.docker.clone()
     }
     fn containers(&self, _: &DockerEndpoint) -> Result<Value, String> {
         self.containers.clone()
-    }
-    fn now(&self) -> i64 {
-        1_000
     }
 }
 
@@ -162,7 +168,7 @@ fn each_success_carries_every_field_its_schema_requires() {
 }
 
 #[test]
-fn cron_status_is_the_users_agents_with_ages_asked_only_for_them() {
+fn cron_status_is_the_users_agents_with_starts_asked_only_for_them() {
     let s = server(Fake::mac());
     let r = s.call("cron.status");
     assert_eq!(r.is_error, Some(false), "{r:?}");
@@ -175,12 +181,43 @@ fn cron_status_is_the_users_agents_with_ages_asked_only_for_them() {
     );
     assert_eq!(jobs[0]["label"], "com.me.nightly");
     assert_eq!(jobs[0]["last_rc"], 78);
-    assert_eq!(jobs[1]["running_since"], 1_000 - 60);
-    assert_eq!(*s.system.asked_ages.lock().unwrap(), [42]);
+    assert_eq!(jobs[1]["running_since"], 940);
+    assert_eq!(*s.system.asked.lock().unwrap(), [42]);
     // The text content carries the same answer for a client without
     // structured content.
     let as_text: Value = serde_json::from_str(&text(&r)).unwrap();
     assert_eq!(as_text, out);
+}
+
+/// One pass of a client: what the host is, what it lists, and the call.
+/// `launchctl` starts once in all of it.
+#[test]
+fn a_pass_asks_launchctl_once() {
+    let s = server(Fake::mac());
+    let _ = s.absent();
+    let _ = s.tools();
+    let _ = s.call("cron.status");
+    assert_eq!(s.system.listings.load(Ordering::SeqCst), 1);
+}
+
+/// A job that was healthy on one pass and failed by the next shows as
+/// failed: the one listing is asked anew, never kept.
+#[test]
+fn a_job_that_failed_since_the_last_pass_shows_as_failed() {
+    let rc = |s: &Server<Fake>| {
+        let out = s.call("cron.status").structured_content.unwrap();
+        out["jobs"][0]["last_rc"].clone()
+    };
+    let mut s = Server {
+        system: Arc::new(Fake {
+            launchd: Some("PID\tStatus\tLabel\n-\t0\tcom.me.nightly\n"),
+            ..Fake::mac()
+        }),
+    };
+    assert_eq!(rc(&s), 0);
+    Arc::get_mut(&mut s.system).unwrap().launchd =
+        Some("PID\tStatus\tLabel\n-\t78\tcom.me.nightly\n");
+    assert_eq!(rc(&s), 78);
 }
 
 #[test]

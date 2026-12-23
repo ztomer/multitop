@@ -220,6 +220,32 @@ pub fn get_net_macos() -> NetTotals {
     NetTotals::default()
 }
 
+/// When process `pid` started, epoch seconds; `None` once it has gone.
+#[cfg(target_os = "macos")]
+#[must_use]
+pub fn start_of(pid: u32) -> Option<i64> {
+    let size = i32::try_from(std::mem::size_of::<libc::proc_bsdinfo>()).ok()?;
+    let pid = i32::try_from(pid).ok()?;
+    // SAFETY: `proc_bsdinfo` is plain integers and byte arrays, so all zeroes
+    // is a value of it; the call writes at most `size` bytes into it.
+    let (info, wrote) = unsafe {
+        let mut info: libc::proc_bsdinfo = std::mem::zeroed();
+        let to = (&raw mut info).cast();
+        let wrote = libc::proc_pidinfo(pid, libc::PROC_PIDTBSDINFO, 0, to, size);
+        (info, wrote)
+    };
+    (wrote == size)
+        .then(|| i64::try_from(info.pbi_start_tvsec).ok())
+        .flatten()
+}
+
+/// Only a Mac's launch agents are asked for this.
+#[cfg(not(target_os = "macos"))]
+#[must_use]
+pub const fn start_of(_pid: u32) -> Option<i64> {
+    None
+}
+
 /// Every process, into `out`, with `pids` as the kernel's scratch list. Both
 /// are the caller's, kept between ticks, so a warm scan allocates nothing.
 #[cfg(target_os = "macos")]

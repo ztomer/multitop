@@ -51,6 +51,8 @@ shlex = "2.0.1"
 # of mach2; house rule: migrate on sight, never suppress the warning.
 [target.'cfg(target_os = "macos")'.dependencies]
 mach2 = "0.8"
+# The label in each of the user's launch agents, XML or binary (src/launchd_live.rs).
+plist = { version = "1.11.0", default-features = false }
 
 [dev-dependencies]
 tempfile = "3"

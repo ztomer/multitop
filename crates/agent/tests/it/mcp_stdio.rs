@@ -51,9 +51,15 @@ impl Drop for Server {
 
 impl Server {
     fn start() -> Result<Self, String> {
+        Self::start_with(&[])
+    }
+
+    /// The server with these variables in its environment.
+    fn start_with(env: &[(&str, &std::path::Path)]) -> Result<Self, String> {
         // spawn-ok(SP3 subject=start): the MCP stdio framing over the binary's own stdin/stdout is the subject; the one contract test of that entry point
         let mut child = multitop_spawn::command(env!("CARGO_BIN_EXE_multitop-agent"))
             .arg("mcp")
+            .envs(env.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -355,4 +361,53 @@ fn an_older_multitops_requests_without_client_info_are_answered() {
     assert!(d["result"]["supportedVersions"].is_array(), "{d}");
     let list = s.ask(2, "tools/list", json!({ "_meta": meta })).unwrap();
     assert!(list["result"]["tools"].is_array(), "{list}");
+}
+
+/// **A PASS STARTS ONE PROGRAM.** The machine's programs are stand-ins that
+/// write their own name down, so what the server started is counted from
+/// outside it: one `launchctl` for a pass over three launch agents, where
+/// there were three of it, a `plutil` per file and a `ps` (MON.AGENTLABELS).
+#[cfg(target_os = "macos")]
+#[test]
+fn a_pass_over_the_launch_agents_starts_one_program() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let (bin, started) = (dir.path().join("bin"), dir.path().join("started"));
+    let agents = dir.path().join("Library/LaunchAgents");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&agents).unwrap();
+    for label in ["dev.a", "dev.b", "dev.c"] {
+        let text = format!(
+            "<plist version=\"1.0\"><dict><key>Label</key><string>{label}</string></dict></plist>"
+        );
+        std::fs::write(agents.join(format!("{label}.plist")), text).unwrap();
+    }
+    let log = started.display();
+    let pid = std::process::id();
+    for (name, says) in [
+        (
+            "launchctl",
+            format!("{pid}\\t0\\tdev.a\\n-\\t78\\tdev.b\\n"),
+        ),
+        ("plutil", "dev.a\\n".to_string()),
+        ("ps", String::new()),
+    ] {
+        let path = bin.join(name);
+        let script = format!("#!/bin/sh\necho {name} >> '{log}'\nprintf '{says}'\n");
+        std::fs::write(&path, script).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    let mut s = Server::start_with(&[("HOME", dir.path()), ("PATH", &bin)]).unwrap();
+    s.ask_stateless(1, "server/discover", json!({})).unwrap();
+    s.ask_stateless(2, "tools/list", json!({})).unwrap();
+    let cron = json!({ "name": "cron.status", "arguments": {} });
+    let answer = s.ask_stateless(3, "tools/call", cron).unwrap();
+
+    let started = std::fs::read_to_string(&started).unwrap();
+    assert_eq!(started.lines().collect::<Vec<_>>(), ["launchctl"]);
+    let jobs = &answer["result"]["structuredContent"]["jobs"];
+    assert_eq!(jobs[0]["label"], "dev.a", "{answer}");
+    assert!(jobs[0]["running_since"].is_i64(), "{answer}");
+    assert_eq!(jobs[1]["last_rc"], 78, "{answer}");
 }

@@ -16,6 +16,14 @@ hour with four hosts, and a restart drew the old samples on to the new ones as i
 Nothing is written now. A restart starts an empty graph that says how many samples it has, a panel
 rebuilt after a settings change keeps its graph, and the first start deletes `~/.cache/multitop/history`.
 
+### Changed — a Mac's cron section starts one program a pass (MON.AGENTLABELS)
+
+`multitop-agent mcp` started `plutil` once per launch agent, `launchctl` four times and `ps` once for one
+read of the cron section, about 30 programs. It now reads the property lists and the start times itself
+and starts `launchctl list` once, asked anew each pass, so a job that failed since the last one shows as
+failed. A Mac whose `launchctl` does not answer says so in the section, where it used to claim it had no
+launchd.
+
 ### Changed — a host's Ops answer is written when it changed (MON.OPSWRITEONCHANGE)
 
 Every pass rewrote every host's whole answer, 169 KB for four hosts about every seven minutes, though

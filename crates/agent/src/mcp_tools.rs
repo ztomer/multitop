@@ -7,22 +7,28 @@
 //! [`absent`] says why, so they render as an absence with a reason -- never a
 //! green "none" for a log nothing writes.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::process::Command;
 
 use serde_json::{json, Value};
 
 use crate::docker_transport::DockerEndpoint;
+use crate::launchd_live::label_of;
 
 /// The machine, as the tools need it. [`Live`] asks the real one; a test
 /// supplies its own.
 pub trait System {
-    /// `launchctl list`, or `None` where there is no launchd.
+    /// Whether launchd runs this machine's jobs. Asked of the platform and
+    /// not of `launchctl`: a listing starts no program.
+    fn has_launchd(&self) -> bool;
+    /// `launchctl list`, or `None` when it did not answer. The one program a
+    /// pass starts, once: its answer is never kept, or a job that failed
+    /// since would still look healthy.
     fn launchctl_list(&self) -> Option<String>;
     /// The `Label` of each of the user's launch agents.
     fn agent_labels(&self) -> Vec<String>;
-    /// `ps -o pid=,etime=` for `pids`.
-    fn ages(&self, pids: &[u32]) -> String;
+    /// When each of `pids` started, epoch seconds.
+    fn started(&self, pids: &[u32]) -> HashMap<u32, i64>;
     /// The configured Docker daemon, if any.
     fn docker(&self) -> Option<DockerEndpoint>;
     /// The containers that daemon reports.
@@ -31,8 +37,6 @@ pub trait System {
     ///
     /// It could not be reached or answered something else.
     fn containers(&self, endpoint: &DockerEndpoint) -> Result<Value, String>;
-    /// Epoch seconds now.
-    fn now(&self) -> i64;
 }
 
 /// What a tool does to the machine.
@@ -151,8 +155,7 @@ impl Tool {
                     .filter(|r| labels.contains(&r.label))
                     .filter_map(|r| r.pid)
                     .collect();
-                let ages = crate::launchd::parse_etimes(&system.ages(&pids));
-                Ok(crate::launchd::jobs(&labels, &rows, &ages, system.now()))
+                Ok(crate::launchd::jobs(&labels, &rows, &system.started(&pids)))
             }
             Self::Containers => {
                 let endpoint = system.docker().ok_or("no Docker daemon is configured")?;
@@ -170,7 +173,7 @@ pub const ALL: [Tool; 2] = [Tool::Cron, Tool::Containers];
 #[must_use]
 pub fn listed(system: &dyn System) -> Vec<Tool> {
     let mut tools = Vec::new();
-    if system.launchctl_list().is_some() {
+    if system.has_launchd() {
         tools.push(Tool::Cron);
     }
     if system.docker().is_some() {
@@ -205,7 +208,7 @@ pub fn absent(system: &dyn System) -> Value {
         "disk.usage": "this agent has no disk.usage tool: it streams the disks it watches",
         "host.facts": "this agent has no host.facts tool: it streams the machine's cpu and memory",
     });
-    if system.launchctl_list().is_none() {
+    if !system.has_launchd() {
         why["cron.status"] = json!("no launchd here; this agent reads cron only from launchd");
     }
     if system.docker().is_none() {
@@ -240,16 +243,19 @@ impl Default for Live {
     }
 }
 
-fn output(cmd: &mut Command) -> Option<String> {
-    let out = cmd.output().ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
 impl System for Live {
+    fn has_launchd(&self) -> bool {
+        cfg!(target_os = "macos")
+    }
+
     fn launchctl_list(&self) -> Option<String> {
-        output(multitop_spawn::command("launchctl").arg("list"))
+        let out = multitop_spawn::command("launchctl")
+            .arg("list")
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
     }
 
     fn agent_labels(&self) -> Vec<String> {
@@ -265,35 +271,11 @@ impl System for Live {
             .filter(|p| p.extension().is_some_and(|e| e == "plist"))
             .collect();
         plists.sort();
-        // A plist with no Label (an updater's empty stub) is not a job.
-        plists
-            .iter()
-            .filter_map(|p| {
-                output(
-                    multitop_spawn::command("plutil")
-                        .args(["-extract", "Label", "raw", "-o", "-"])
-                        .arg(p),
-                )
-            })
-            .map(|l| l.trim().to_string())
-            .filter(|l| !l.is_empty())
-            .collect()
+        plists.iter().filter_map(|p| label_of(p)).collect()
     }
 
-    fn ages(&self, pids: &[u32]) -> String {
-        if pids.is_empty() {
-            return String::new();
-        }
-        let list = pids
-            .iter()
-            .map(u32::to_string)
-            .collect::<Vec<_>>()
-            .join(",");
-        // `ps` exits 1 when one PID has gone; what it printed still counts.
-        multitop_spawn::command("ps")
-            .args(["-o", "pid=,etime=", "-p", &list])
-            .output()
-            .map_or_default(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+    fn started(&self, pids: &[u32]) -> HashMap<u32, i64> {
+        crate::launchd_live::started(pids)
     }
 
     fn docker(&self) -> Option<DockerEndpoint> {
@@ -302,11 +284,5 @@ impl System for Live {
 
     fn containers(&self, endpoint: &DockerEndpoint) -> Result<Value, String> {
         crate::docker_ops::list(endpoint)
-    }
-
-    fn now(&self) -> i64 {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
     }
 }

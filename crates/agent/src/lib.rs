@@ -33,6 +33,7 @@ pub mod fetch;
 pub mod fmt;
 pub mod lab;
 pub mod launchd;
+pub mod launchd_live;
 pub mod mcp;
 pub mod mcp_tools;
 pub mod monitor;
