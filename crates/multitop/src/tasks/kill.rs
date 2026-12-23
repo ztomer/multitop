@@ -128,65 +128,6 @@ pub fn spawn_tail(
     })
 }
 
-/// Refresh interval for custom exec panels.
-const CUSTOM_PANEL_POLL_INTERVAL_MS: u64 = 250;
-
-/// `[[panels]] command="nvidia-smi …"` — runs every 250 ms via Exec pty,
-/// rendered as a Fetch card. Reuses the same `MTOP` framing as kill/tail.
-///
-/// The live size rather than a snapshot, because this one repeats: a terminal
-/// resized while the panel is up has to reach the *next* poll, and a size
-/// captured at spawn would be the size the panel had when the session started.
-/// The Ops poll is the same shape and takes the same receiver.
-#[must_use]
-pub fn spawn_custom(
-    idx: usize,
-    gen: u64,
-    server: Server,
-    command: String,
-    pass: Option<String>,
-    dims: std::sync::Arc<tokio::sync::watch::Receiver<(u16, u16)>>,
-    tx: Sender<Msg>,
-) -> JoinHandle<()> {
-    tokio::spawn(async move {
-        let mut interval = tokio::time::interval(std::time::Duration::from_millis(
-            CUSTOM_PANEL_POLL_INTERVAL_MS,
-        ));
-        loop {
-            interval.tick().await;
-            // Read and drop the borrow before awaiting: holding a `watch::Ref`
-            // across the await is what makes this future non-`Send`, and the
-            // value is a `Copy` pair, so there is no reason to hold it.
-            let size = *dims.borrow();
-            let _ = run_custom_once(idx, gen, &server, &command, pass.as_deref(), size, &tx).await;
-        }
-    })
-}
-
-async fn run_custom_once(
-    idx: usize,
-    gen: u64,
-    server: &Server,
-    command: &str,
-    pass: Option<&str>,
-    dims: (u16, u16),
-    tx: &Sender<Msg>,
-) -> String {
-    let header = format!("{command} on {}", server.host);
-    generic_exec(&ExecAction {
-        idx,
-        gen,
-        server,
-        command,
-        pass,
-        dims,
-        tx,
-        header: &header,
-        action_desc: "custom",
-    })
-    .await
-}
-
 async fn run_kill(action: ProcessAction, tx: &Sender<Msg>) -> String {
     let ProcessAction {
         idx,

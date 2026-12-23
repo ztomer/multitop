@@ -1,6 +1,7 @@
 // Configuration types and constants.
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 pub const EXAMPLE_CONFIG: &str = include_str!("../../../../config.example.toml");
 pub const DEFAULT_PORT: u16 = 22;
@@ -18,6 +19,21 @@ impl std::fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 
+/// How often a custom panel's command starts when the config does not say.
+pub const PANEL_INTERVAL: Duration = Duration::from_secs(2);
+/// The interval under which a custom panel says what its own costs.
+pub const SHORT_PANEL_INTERVAL: Duration = Duration::from_secs(2);
+/// The longest `interval_s`: a day. A panel that starts less often is a typo.
+pub const MAX_PANEL_INTERVAL: Duration = Duration::from_hours(24);
+
+/// What a custom panel runs, and how often it starts it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CustomCommand {
+    pub line: String,
+    /// `interval_s`, exactly as the config has it.
+    pub every: Duration,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Server {
     pub host: String,
@@ -32,9 +48,9 @@ pub struct Server {
     pub user: String,
     pub upgrade_cmd: Option<String>,
     /// `[[panels]] command="nvidia-smi …"` — when present
-    /// the panel runs this command on the host every `250ms` via the `Exec` pty
-    /// and is rendered as a `Fetch` card.
-    pub custom_command: Option<String>,
+    /// the panel runs this command on the host again and again via the `Exec`
+    /// pty and is rendered as a `Fetch` card.
+    pub custom_command: Option<CustomCommand>,
     /// `mcp = "cd <repo> && bin/mcp_host --root ."`: the command, run over
     /// this host's ssh session, that starts its `mcp_host` for the Ops
     /// view. `ssh` passes it as one argument, so the

@@ -50,3 +50,13 @@ port = 22
 user = ""
 # upgrade_cmd = "sudo apt update && sudo apt upgrade -y"
 
+# A panel that runs one command on a host again and again, beside the host
+# panels. `interval_s` is the least time between two starts, in seconds (2 when
+# absent, up to a day), and a run still going is never started a second time.
+# Under 2 s the panel says how many starts a minute that may be: on a remote
+# host each one is an ssh session. A run is stopped after 30 s, or after
+# `interval_s` when that is longer, and the panel says so.
+# [[panels]]
+# host = "192.168.0.90"
+# command = "nvidia-smi"
+# interval_s = 5

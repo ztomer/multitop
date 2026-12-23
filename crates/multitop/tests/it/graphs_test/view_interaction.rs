@@ -94,7 +94,10 @@ async fn a_panel_rebuilt_after_a_settings_change_keeps_its_graph() {
     // MON.HISTORYSAVE: the history is in memory only, so the rebuild has to hand it over.
     let _g = isolate().await;
     let mut custom = test_server("beta");
-    custom.custom_command = Some("uptime".into());
+    custom.custom_command = Some(multitop::config::CustomCommand {
+        line: "uptime".into(),
+        every: multitop::config::PANEL_INTERVAL,
+    });
     let servers = vec![test_server("alpha"), custom, test_server("beta")];
     let mut app = App::new(servers);
     app.panels[0].history.cpu.push(10.0);

@@ -43,8 +43,8 @@ pub struct LoopOutcome {
     pub agent_restarts: u32,
 }
 
-/// One task per panel at startup: a custom `[[panels]] command` runs every
-/// 250 ms via Exec (rendered as a Fetch card), everything else gets a monitor
+/// One task per panel at startup: a custom `[[panels]] command` runs again
+/// and again via Exec (rendered as a Fetch card), everything else gets a monitor
 /// stream. Iterates panels, not servers, so `panel.gen` is always available
 /// and the task list stays aligned with the panel list -- the one place that
 /// decides how many monitors exist.
@@ -61,7 +61,7 @@ fn spawn_initial_tasks(
     // decides how many monitors exist.
     for (i, panel) in app.panels.iter().enumerate() {
         if let Some(cmd) = panel.server.custom_command.clone() {
-            // `[[panels]] command="…"` — runs every 250 ms
+            // `[[panels]] command="…"` — runs every `interval_s`
             // via Exec pty, rendered as a Fetch card (`render_payload.rs:20`).
             let gen = panel.gen;
             let server = panel.server.clone();
@@ -70,10 +70,8 @@ fn spawn_initial_tasks(
                 i,
                 crate::tasks::spawn_custom(i, gen, server, cmd, pass, dims_rx.clone(), tx.clone()),
             );
-            // Custom panels start as Fetch so the card is visible without `f`.
-            // The monitor stream is not needed for them.
-            // Note: `app.panels[i].mode` is still Monitor at this point; set
-            // through mutable borrow after the loop to avoid borrow checker.
+            // The monitor stream is not needed for them. `open_custom` below
+            // sets their mode, after this loop's borrow of the panels.
         } else {
             tasks.monitors[i] = Some(spawn_monitor(
                 i,
@@ -86,12 +84,7 @@ fn spawn_initial_tasks(
             ));
         }
     }
-    for (i, panel) in app.panels.iter_mut().enumerate() {
-        if panel.server.custom_command.is_some() {
-            panel.mode = crate::panel::Mode::Fetch;
-        }
-        let _ = i;
-    }
+    app.panels.iter_mut().for_each(crate::tasks::open_custom);
 }
 
 /// A click selects the pane under it; the wheel scrolls it. Everything else

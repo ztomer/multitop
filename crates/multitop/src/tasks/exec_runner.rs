@@ -1,5 +1,6 @@
 //! Shared exec pty reader and agent installer for process actions.
 
+use std::future::Future;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 use tokio::process::ChildStderr;
@@ -40,7 +41,29 @@ pub struct ExecAction<'a> {
     pub action_desc: &'a str,
 }
 
+/// Run the action for as long as it takes, and say how it ended.
 pub async fn generic_exec(action: &ExecAction<'_>) -> String {
+    match exec_within(action, Duration::MAX).await {
+        Ok(note) | Err(note) => note,
+    }
+}
+
+/// `run`, or why it was stopped: it is dropped at `deadline`, which ends the
+/// agent it owns ([`ssh::ExecChild`]).
+pub async fn within<T>(deadline: Duration, run: impl Future<Output = T>) -> Result<T, String> {
+    tokio::time::timeout(deadline, run)
+        .await
+        .map_err(|_| format!("no end in {} s, stopped", deadline.as_secs()))
+}
+
+/// Run the action and say how it ended; `Err` when its command was still
+/// going at `deadline` and was stopped. Installing the agent has no deadline:
+/// a slow link must not start it over for ever.
+///
+/// # Errors
+///
+/// The command was stopped, and the text says after how long.
+pub async fn exec_within(action: &ExecAction<'_>, deadline: Duration) -> Result<String, String> {
     let _ = action
         .tx
         .send(Msg::AuxBegin {
@@ -51,8 +74,8 @@ pub async fn generic_exec(action: &ExecAction<'_>) -> String {
         .await;
     let mut last_err = String::new();
     for attempt in 0..2 {
-        match attempt_once(action).await {
-            Ok(note) => return note,
+        match within(deadline, attempt_once(action)).await? {
+            Ok(note) => return Ok(note),
             Err(need_agent) => {
                 if let Some(arch) = need_agent {
                     if attempt == 0
@@ -74,7 +97,7 @@ pub async fn generic_exec(action: &ExecAction<'_>) -> String {
     if last_err.is_empty() {
         last_err = format!("{} failed on {}", action.action_desc, action.server.host);
     }
-    last_err
+    Ok(last_err)
 }
 
 pub async fn install_agent(

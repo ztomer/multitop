@@ -34,6 +34,15 @@ program that opens the answer file itself finds the pools as they are now, under
 write. The agent's log has a line, with its time, when a host's state or the tick changes, not one per
 host per pass.
 
+### Changed — a custom panel's command starts every 2 s, and a hung one is ended (MON.PANELINTERVAL)
+
+A `[[panels]]` command started up to every 250 ms, over ssh for a remote host: up to 240 starts a
+minute. It now starts every 2 s, or every `interval_s` seconds if the panel sets one, and starts missed
+during a slow run are not caught up. An interval under 2 s is kept, and a notice in the panel says how
+many starts a minute it may cost. A run still going after 30 s (or after `interval_s`, when that is
+longer) is stopped and the panel says so, so a command that never ends by itself is now restarted; it
+used to run for as long as the panel was open.
+
 ### Changed — `--serve` speaks TLS through aws-lc-rs, with a post-quantum key exchange (MON.KOTLIN25)
 
 rustls 0.23.48 deprecated its ring provider, which has no post-quantum key exchange. `--serve` now uses

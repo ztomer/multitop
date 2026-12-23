@@ -1,8 +1,9 @@
 use crate::config::{
-    Config, ConfigError, Server, DEFAULT_PORT, DEFAULT_UPGRADE_HISTORY_LINES,
-    MIN_UPGRADE_HISTORY_LINES,
+    Config, ConfigError, CustomCommand, Server, DEFAULT_PORT, DEFAULT_UPGRADE_HISTORY_LINES,
+    MAX_PANEL_INTERVAL, MIN_UPGRADE_HISTORY_LINES, PANEL_INTERVAL,
 };
 use std::path::Path;
+use std::time::Duration;
 
 const MAX_ALERT_PCT: u8 = 100;
 
@@ -55,7 +56,7 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
     let (mut out, plaintext) = parse_servers(servers)?;
 
     // `[[panels]] command="nvidia-smi …"` — treated as
-    // additional servers whose panel runs the command every 250 ms via Exec
+    // additional servers whose panel runs the command every `interval_s` via Exec
     // and is rendered as a Fetch card (`crates/multitop/src/render_payload.rs:20`).
     if let Some(toml::Value::Array(panels)) = value.get("panels") {
         for (idx, entry) in panels.iter().enumerate() {
@@ -69,11 +70,7 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
                 _ => continue,
             };
             let (host, user, port) = endpoint(table, host, "Panel", idx)?;
-            let command = table
-                .get("command")
-                .and_then(|v| v.as_str())
-                .map(str::to_string)
-                .filter(|s| !s.trim().is_empty());
+            let command = custom_command(table, "Panel", idx)?;
             let server = Server {
                 host,
                 port,
@@ -183,12 +180,7 @@ fn parse_servers(servers: &[toml::Value]) -> Result<ParsedServers, ConfigError> 
             .map(str::to_string)
             .filter(|s| !s.trim().is_empty());
 
-        let custom_command = table
-            .get("command")
-            .or_else(|| table.get("custom_command"))
-            .and_then(|v| v.as_str())
-            .map(str::to_string)
-            .filter(|s| !s.trim().is_empty());
+        let custom_command = custom_command(table, "Server", idx)?;
 
         let mcp = table
             .get("mcp")
@@ -223,6 +215,40 @@ fn parse_servers(servers: &[toml::Value]) -> Result<ParsedServers, ConfigError> 
         out.push(server);
     }
     Ok((out, plaintext))
+}
+
+/// The command a table's panel runs and how often (`interval_s`), or `None`
+/// when it names no command. A short interval is kept as written, and the
+/// panel says what it costs.
+fn custom_command(
+    table: &toml::Table,
+    what: &str,
+    idx: usize,
+) -> Result<Option<CustomCommand>, ConfigError> {
+    let every = match table.get("interval_s") {
+        None => PANEL_INTERVAL,
+        Some(v) => v
+            .as_float()
+            .or_else(|| v.as_integer()?.to_string().parse().ok())
+            .and_then(|secs| Duration::try_from_secs_f64(secs).ok())
+            .filter(|every| !every.is_zero() && *every <= MAX_PANEL_INTERVAL)
+            .ok_or_else(|| {
+                ConfigError(format!(
+                    "{what} entry at index {idx} has an invalid 'interval_s': \
+                     a number of seconds over 0 and up to {}",
+                    MAX_PANEL_INTERVAL.as_secs()
+                ))
+            })?,
+    };
+    let line = table
+        .get("command")
+        .or_else(|| table.get("custom_command"))
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty());
+    Ok(line.map(|line| CustomCommand {
+        line: line.to_string(),
+        every,
+    }))
 }
 
 /// The validated `host`, `user` and `port` of a `[[servers]]` or `[[panels]]`
@@ -386,11 +412,32 @@ command = "   "
         assert_eq!(hosts, ["prod-01", "gpu-01", "gpu-02"]);
         let gpu = &cfg.servers[1];
         assert_eq!((gpu.user.as_str(), gpu.port), ("ops", 2222));
-        assert_eq!(gpu.custom_command.as_deref(), Some("nvidia-smi"));
+        let gpu = gpu.custom_command.as_ref().unwrap();
+        assert_eq!(gpu.line, "nvidia-smi");
+        assert_eq!(gpu.every, PANEL_INTERVAL, "the default");
         assert_eq!(
             cfg.servers[2].custom_command, None,
             "a blank command is none"
         );
+    }
+
+    /// The interval is the user's, short ones too: nothing rounds it up. One
+    /// that is no interval is refused with its name.
+    #[test]
+    fn a_panels_interval_is_kept_as_written() {
+        let every = |interval: &str| {
+            parse(&format!(
+                "[[servers]]\nhost = \"a\"\n[[panels]]\nhost = \"b\"\ncommand = \"c\"\ninterval_s = {interval}\n"
+            ))
+            .map(|cfg| cfg.servers[1].custom_command.as_ref().unwrap().every)
+        };
+        assert_eq!(every("0.25").unwrap(), Duration::from_millis(250));
+        assert_eq!(every("1").unwrap(), Duration::from_secs(1));
+        assert_eq!(every("300").unwrap(), Duration::from_secs(300));
+        for bad in ["0", "-1", "nan", "inf", "1e-12", "86401", "\"2\""] {
+            let why = every(bad).unwrap_err().0;
+            assert!(why.contains("interval_s"), "{bad}: {why}");
+        }
     }
 
     #[test]
