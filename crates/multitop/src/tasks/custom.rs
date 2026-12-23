@@ -25,7 +25,8 @@ use crate::ssh::STOP_GRACE;
 /// A longer interval is its own deadline: the run has until its next start.
 const LEAST_DEADLINE: Duration = Duration::from_secs(30);
 
-/// Keep one custom panel running.
+/// Keep one custom panel running, for as long as there is a panel to tell: a
+/// run nobody reads is ended, and no other is started.
 ///
 /// The live size rather than a snapshot, because this one repeats: a terminal
 /// resized while the panel is up has to reach the *next* poll, and a size
@@ -43,7 +44,7 @@ pub fn spawn_custom(
 ) -> JoinHandle<()> {
     tokio::spawn(async move {
         let deadline = custom.every.max(LEAST_DEADLINE);
-        paced(custom.every, |stopped| {
+        let runs = paced(custom.every, |stopped| {
             // Read and drop the borrow before awaiting: holding a `watch::Ref`
             // across the await is what makes this future non-`Send`, and the
             // value is a `Copy` pair, so there is no reason to hold it.
@@ -73,8 +74,11 @@ pub fn spawn_custom(
                     .await;
                 Some(stopped)
             }
-        })
-        .await;
+        });
+        tokio::select! {
+            () = runs => {}
+            () = tx.closed() => {}
+        }
     })
 }
 

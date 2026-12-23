@@ -74,6 +74,21 @@ fn agent_labels_read_each_plist_label_in_name_order() {
     assert_eq!(labels, ["dev.a", "dev.b"]);
 }
 
+/// A label that is no name is no job. `plutil` printed `true`, and `1` for a
+/// list of one, for these: launchd takes neither for a label, so the section
+/// must not list a job called "1".
+#[cfg(target_os = "macos")]
+#[test]
+fn a_label_that_is_no_name_is_no_job() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("agent.plist");
+    for label in ["<true/>", "<array><string>a</string></array>", "<dict/>"] {
+        let text = format!("<plist version=\"1.0\"><dict><key>Label</key>{label}</dict></plist>");
+        std::fs::write(&path, text).unwrap();
+        assert_eq!(label_of(&path), None, "{label}");
+    }
+}
+
 /// Each kind of property list gives the label `plutil -extract Label raw`
 /// gave for the same bytes (macOS 27.3, 2026-12-22); where that printed
 /// nothing or refused the file, there is no label.

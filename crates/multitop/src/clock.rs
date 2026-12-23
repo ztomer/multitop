@@ -23,3 +23,16 @@ pub fn utc(epoch: i64) -> String {
         .and_then(|at| at.format(&Rfc3339).ok())
         .unwrap_or_else(|| epoch.to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A second no calendar can write is logged as the number it is, so the
+    /// line still says when.
+    #[test]
+    fn a_second_past_the_calendar_is_its_number() {
+        assert_eq!(utc(1_797_984_309), "2026-12-23T00:05:09Z");
+        assert_eq!(utc(i64::MAX), "9223372036854775807");
+    }
+}
