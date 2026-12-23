@@ -6,8 +6,9 @@ exclude = ["fuzz"]
 # Read by stable cargo itself. `unknown_lints` is what keeps the other line honest: a
 # misspelt or renamed lint is refused instead of ignored. fuzz/ is a workspace of its own
 # and states both again. Cargo stays silent on two kinds of unused dependency: one that
-# another dependency pulls in as well, and, in a --workspace run, one of a crate that is also
-# a build-dependency (crates/spawn). cargo-machete, in the same gate, reports both.
+# another dependency pulls in as well (seen in crates/vault), and, in a --workspace run, one of
+# crates/spawn, which is a build-dependency too; `-p multitop-spawn` does refuse it. cargo-machete,
+# in the same gate, named both when each was planted (2026-12-23).
 [workspace.lints.cargo]
 unused_dependencies = "deny"
 unknown_lints = "deny"
