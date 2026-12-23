@@ -64,6 +64,10 @@ keyring = { version = "4", default-features = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = "3.7"
 security-framework-sys = "2.17"
+# secure_enclave's bioutil probe is its only user here: declared for Linux it is an unused
+# dependency (cargo's lint, first seen by tools/lint_linux.sh at the v0.73.0 release).
+# Every process starts by absolute path through it (MON.SPAWNPATHPROBE; clippy.toml disallows Command::new).
+multitop-spawn = { path = "../spawn" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # 5, and one manifest line: every call this crate makes through zbus --
@@ -93,11 +97,8 @@ tokio = { version = "1", features = ["time"] }
 # tpm2-tss on macOS, which has the Secure Enclave instead.
 tss-esapi = "7.7"
 
-# multitop-spawn (secure_enclave's bioutil probe) and libc (mlock.rs) have Unix-only users:
-# declared for Windows they are unused dependencies (MON.WINDOWS).
+# libc (mlock.rs) has Unix-only users: declared for Windows it is an unused dependency (MON.WINDOWS).
 [target.'cfg(unix)'.dependencies]
-# Every process starts by absolute path through it (MON.SPAWNPATHPROBE; clippy.toml disallows Command::new).
-multitop-spawn = { path = "../spawn" }
 libc = "0.2"
 
 # Windows (MON.WINDOWS, best effort, untested): VirtualLock/VirtualUnlock for mlock.rs.
