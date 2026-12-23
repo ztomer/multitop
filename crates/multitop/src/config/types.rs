@@ -102,6 +102,14 @@ impl Server {
             .unwrap_or(list.len())
     }
 
+    /// Whether a saved password is looked up for this row. Passwords are saved
+    /// by account, so a custom panel on a server's account would be given the
+    /// server's, and its command would be handed it.
+    #[must_use]
+    pub const fn takes_saved_password(&self) -> bool {
+        matches!(self.origin, Origin::Servers) || self.custom_command.is_none()
+    }
+
     /// SSH destination, `user@host` when a user is configured.
     #[must_use]
     pub fn target(&self) -> std::borrow::Cow<'_, str> {

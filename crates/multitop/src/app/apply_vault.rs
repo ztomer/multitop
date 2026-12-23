@@ -95,10 +95,10 @@ impl App {
                 Vec::new()
             };
         for p in &mut self.panels {
-            let key = crate::password_store::account(&p.server);
-            if p.sudo_password.is_some() {
+            if !p.wants_saved_password() {
                 continue;
             }
+            let key = crate::password_store::account(&p.server);
             if let Some((_, pass)) = to_load.iter().find(|(k, _)| k == &key) {
                 p.set_sudo_password(pass.clone(), true);
             } else if let Ok(Some(pass)) = crate::password_store::load(&p.server) {

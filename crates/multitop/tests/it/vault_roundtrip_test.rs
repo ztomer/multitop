@@ -383,3 +383,45 @@ async fn an_open_vault_never_prints_what_it_holds() {
     // It still says enough to be useful.
     assert!(rendered.contains("alpha"), "{rendered}");
 }
+
+/// The vault keeps a password by account. A custom panel on a server's account
+/// is not given it, by the unlock or by the upgrade view that opens after it:
+/// the panel's command would be handed it at the next start.
+#[tokio::test]
+async fn an_unlocked_vault_gives_a_custom_panel_no_password() {
+    let _g = isolate().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (_config_path, vault) = make_vault(&dir).expect("a vault on disk");
+    let server = test_server("alpha");
+    let mut unlocked = vault.unlock_with_password(MASTER).expect("unlock");
+    unlocked
+        .set_password(
+            password_store::account(&server),
+            &SecretString::from("hunter2".to_string()),
+        )
+        .expect("store the password");
+
+    let panel = Server {
+        custom_command: Some(multitop::config::CustomCommand {
+            line: "df".to_string(),
+            every: std::time::Duration::from_secs(5),
+        }),
+        origin: multitop::config::Origin::Panels,
+        ..server.clone()
+    };
+    let mut app = App::new(vec![server, panel]);
+    app.vault = Some(vault);
+    app.apply(Msg::VaultUnlocked {
+        epoch: app.vault_epoch,
+        unlocked: Box::new(unlocked),
+    });
+    let held = |app: &App| -> Vec<bool> {
+        app.panels
+            .iter()
+            .map(|p| p.sudo_password.is_some())
+            .collect()
+    };
+    assert_eq!(held(&app), [true, false], "after the unlock");
+    app.enter_upgrade_view();
+    assert_eq!(held(&app), [true, false], "after the upgrade view");
+}

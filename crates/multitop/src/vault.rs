@@ -69,7 +69,7 @@ pub fn create_vault(config_path: &std::path::Path) -> Option<Vault> {
 /// credential came from. The copy production ran was the one no test touched.
 /// One implementation now, and it is this one.
 pub fn try_load_vault_password(panel: &mut Panel, unlocked: &UnlockedVault) {
-    if panel.sudo_password.is_some() {
+    if !panel.wants_saved_password() {
         return;
     }
     let key = password_store::account(&panel.server);

@@ -193,3 +193,19 @@ async fn a_custom_panel_does_not_take_its_servers_password() {
         .collect();
     assert_eq!(passwords, [Some("for-the-server"), None]);
 }
+
+/// Passwords are saved by account, so the lookup for a custom panel on a
+/// server's account finds the server's. The panel does not ask.
+#[tokio::test]
+async fn a_custom_panel_does_not_look_up_its_servers_password() {
+    let _guard = setup().await;
+    let panel = "\n[[panels]]\nhost = \"media\"\nuser = \"admin\"\ncommand = \"df\"\n";
+    let mut h = Harness::on_config(&format!("{SERVERS}{panel}"));
+    let asked: Vec<usize> = h
+        .app
+        .enter_upgrade_view()
+        .into_iter()
+        .map(|(i, _)| i)
+        .collect();
+    assert_eq!(asked, [0]);
+}

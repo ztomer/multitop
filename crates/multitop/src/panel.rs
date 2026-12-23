@@ -450,7 +450,13 @@ impl Panel {
     /// answer, exactly as it was when the read was synchronous.
     #[must_use]
     pub const fn needs_credential_load(&self) -> bool {
-        !self.lookup.asked() && self.sudo_password.is_none()
+        !self.lookup.asked() && self.wants_saved_password()
+    }
+
+    /// Whether a password found in the vault or the store is this panel's to hold.
+    #[must_use]
+    pub const fn wants_saved_password(&self) -> bool {
+        self.sudo_password.is_none() && self.server.takes_saved_password()
     }
 
     /// Mark that a credential-store lookup has been dispatched for this panel.

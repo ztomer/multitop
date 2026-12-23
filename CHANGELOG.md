@@ -28,8 +28,9 @@ In the same path:
 - After an edit a custom panel runs its command again; it got a monitor agent instead, and the command of
   a panel that had moved kept running behind another host. Changing the sort (`c`, `m`) started an agent
   on every custom panel too, and now leaves them alone.
-- A password in the file (`sudo_password`) or typed for a server is given to that account's server row
-  only, not to a custom panel or, when it is moved out of the file, to another account on the same machine.
+- A password in the file (`sudo_password`) or typed for a server stays with that account's server row. A
+  custom panel on the same account no longer picks it up, from the list or from the saved passwords, and
+  a password moved out of the file no longer reaches another account on the same machine.
 
 ### Changed — a push links the fuzz targets only when something they link changed (MON.FUZZBUILDSCOPE)
 
