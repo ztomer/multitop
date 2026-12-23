@@ -289,7 +289,9 @@ vault prompt.
 Server changes are written to the config file and take effect immediately;
 panels are rebuilt without a restart. Only `[[servers]]` is written. A
 `[[panels]]` entry is listed here too, and is edited in the config file itself:
-**E** and **D** on its row say so.
+**E** and **D** on its row say so. The same goes for the row `--local` adds.
+With `--local-only` or `--remote` the config file's servers are not read, so
+nothing can be added, edited, deleted or imported here.
 
 Password values are never displayed or written to `config.toml`. A
 `sudo_password` key there is not supported — it is plaintext on disk and was

@@ -9,6 +9,14 @@ Entries from v0.34.2 to v0.46.2 are short: they were written from git history on
 
 ## Unreleased
 
+### Fixed — Settings no longer writes hosts from the command line into the config file (MON.SAVECLIHOSTS)
+
+With `--local`, any save in Settings added `localhost` with port 0 to `[[servers]]`, and the file did not load
+at the next start. With `--remote` or `--local-only`, where the file's servers are not read, a save **replaced
+the file's `[[servers]]` with the hosts from the command line**. Hosts given on the command line are never
+written now. Beside `--local` the file's own servers are added, edited, deleted and imported as before; the
+`localhost` row, and every row with `--remote` or `--local-only`, says that it came from the command line.
+
 ### Fixed — saving a server no longer copies the custom panels into `[[servers]]` (MON.SAVEPANELSASSERVERS)
 
 Adding, editing, deleting or importing a server in Settings wrote every `[[panels]]` entry under

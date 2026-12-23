@@ -66,13 +66,17 @@ pub fn save_banner_style(path: &Path, style: crate::layout::BannerStyle, durabil
 /// those are already in the file under their own table.
 ///
 /// # Errors
-/// Returns a string if the config directory cannot be created or the file
+/// Returns a string if there is no such row (the file would lose its servers,
+/// and one without any does not load), if the config directory cannot be created or the file
 /// cannot be written.
 pub fn save_servers(
     path: &Path,
     servers: &[Server],
     durability: &Durability,
 ) -> Result<(), String> {
+    if !servers.iter().any(|s| s.origin == Origin::Servers) {
+        return Err("the list has no [[servers]] row to save".to_string());
+    }
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }

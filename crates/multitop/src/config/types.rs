@@ -34,7 +34,7 @@ pub struct CustomCommand {
     pub every: Duration,
 }
 
-/// Which table of the configuration file a row belongs to.
+/// Where a row came from: a table of the configuration file, or the arguments.
 ///
 /// No default: a row that does not say is one the writer has to guess about,
 /// and it guessed `[[servers]]` for every custom panel the user had.
@@ -44,6 +44,8 @@ pub enum Origin {
     Servers,
     /// `[[panels]]`: the user's own, never written by multitop.
     Panels,
+    /// `--local`, `--local-only` or `--remote`: this run's only, never written.
+    CommandLine,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,7 +74,7 @@ pub struct Server {
     /// (2026-09-30): `zsh -l` carries `~/.local/bin`, the form above does
     /// not. Absent: the host has none, and the view says so.
     pub mcp: Option<String>,
-    /// The table this row was read from. A custom command does not tell: a
+    /// Where this row was read from. A custom command does not tell: a
     /// `[[servers]]` entry may have one, and a `[[panels]]` entry may not.
     pub origin: Origin,
 }
@@ -107,7 +109,7 @@ impl Server {
     /// server's, and its command would be handed it.
     #[must_use]
     pub const fn takes_saved_password(&self) -> bool {
-        matches!(self.origin, Origin::Servers) || self.custom_command.is_none()
+        !matches!(self.origin, Origin::Panels) || self.custom_command.is_none()
     }
 
     /// SSH destination, `user@host` when a user is configured.

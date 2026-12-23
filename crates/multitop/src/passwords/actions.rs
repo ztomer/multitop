@@ -191,6 +191,30 @@ fn draft_key(app: &mut App, key: KeyCode) -> PasswordAction {
     PasswordAction::None
 }
 
+/// Why `key` changes nothing here, when the row it is for is not a
+/// `[[servers]]` one: those are all that is ever written.
+///
+/// With no such row in the list (`servers` is their count) the file's own were
+/// not read, for a file without any does not load: the hosts are the command
+/// line's, and a row added to them would be saved over the file's.
+fn not_ours_to_write(key: KeyCode, row: Option<&Server>, servers: usize) -> Option<String> {
+    let origin = match key {
+        KeyCode::Enter | KeyCode::Char('e' | 'E' | 'd' | 'D') => row?.origin,
+        KeyCode::Char('a' | 'A' | 'i' | 'I') if servers == 0 => Origin::CommandLine,
+        _ => return None,
+    };
+    match origin {
+        Origin::Servers => None,
+        Origin::Panels => Some(format!(
+            "{} is a [[panels]] entry: edit it in the config file, then restart.",
+            row?.host
+        )),
+        Origin::CommandLine => {
+            Some("Given on the command line: only the file's servers are edited here.".to_string())
+        }
+    }
+}
+
 fn row_key(app: &mut App, key: KeyCode) -> PasswordAction {
     let Some(manager) = app.password_manager.as_mut() else {
         return PasswordAction::None;
@@ -207,26 +231,16 @@ fn row_key(app: &mut App, key: KeyCode) -> PasswordAction {
         return answer_pending_delete(app, key);
     }
 
-    // A `[[panels]]` row is the user's own table, and nothing here writes it.
-    // Editing one used to add it to `[[servers]]` instead.
-    if let (KeyCode::Enter | KeyCode::Char('e' | 'E' | 'd' | 'D'), Some(panel)) =
-        (key, app.panels.get(manager.selected))
-    {
-        if panel.server.origin == Origin::Panels {
-            manager.notice = Some(format!(
-                "{} is a [[panels]] entry: edit it in the config file, then restart.",
-                panel.server.host
-            ));
-            return PasswordAction::None;
-        }
-    }
-    // Not the length of the list: a file whose only entries are `[[panels]]`
-    // does not load.
     let servers = app
         .panels
         .iter()
         .filter(|p| p.server.origin == Origin::Servers)
         .count();
+    let row = app.panels.get(manager.selected).map(|p| &p.server);
+    if let Some(why) = not_ours_to_write(key, row, servers) {
+        manager.notice = Some(why);
+        return PasswordAction::None;
+    }
 
     match key {
         // Leaving is Esc or `q`, the two keys that mean "back" everywhere else
@@ -253,6 +267,8 @@ fn row_key(app: &mut App, key: KeyCode) -> PasswordAction {
             });
         }
         KeyCode::Char('a' | 'A') => manager.draft = Some(ServerDraft::new(None, None, None)),
+        // Not the length of the list: a file whose only entries are
+        // `[[panels]]` does not load.
         KeyCode::Char('d' | 'D') if servers > 1 => {
             let host = app
                 .panels

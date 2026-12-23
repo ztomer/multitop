@@ -197,7 +197,7 @@ fn resolve_servers(
     let local_server = config::Server {
         host: "localhost".into(),
         port: 0,
-        ..config::Server::blank(config::Origin::Servers)
+        ..config::Server::blank(config::Origin::CommandLine)
     };
     let mut initial_theme: Option<String> = None;
 
@@ -210,7 +210,7 @@ fn resolve_servers(
             .map(|h| config::Server {
                 host: h.clone(),
                 port: 22,
-                ..config::Server::blank(config::Origin::Servers)
+                ..config::Server::blank(config::Origin::CommandLine)
             })
             .collect();
         if opts.local && !list.iter().any(ssh::is_local) {
@@ -490,3 +490,7 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "main_hosts_tests.rs"]
+mod hosts_tests;
