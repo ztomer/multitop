@@ -14,7 +14,7 @@
   "tests/test_probe_discover.py": 10,
   "tests/test_release_one_push.py": 5,
   "tests/test_release_tap_bump.py": 5,
-  "tests/test_tmux_e2e.py": 3,
+  "tests/test_tmux_e2e.py": 1,
   "tests/test_tmux_harness.py": 9,
   "tests/tmux_harness.py": 14,
   "tools/_doc_paths_probe.py": 6,

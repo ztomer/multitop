@@ -77,6 +77,10 @@ class TmuxSession:
     #: Shell words before the binary on the pane's own command line (`env -u NAME HOME=... `).
     launch_prefix = ""
 
+    #: A file for the app's exit status, for a case whose pane is gone by then
+    #: (`hang_up`). The shell then outlives the hang-up only to write it.
+    status_file = None
+
     def __init__(self, binary, config_path, size=(80, 24), tag="e2e"):
         self.binary = binary
         self.config_path = config_path
@@ -96,7 +100,11 @@ class TmuxSession:
         # Holding the pane open keeps that message readable, which is the only
         # reason a `\n` interpolated into a TOML *comment* was ever findable.
         launch = f"{self.launch_prefix}{self.binary} -c {self.config_path}; "
-        launch += f"printf '\\n{self.EXIT_MARKER} rc=%s\\n' \"$?\"; sleep 300"
+        marker = f"printf '\\n{self.EXIT_MARKER} rc=%s\\n'"
+        if self.status_file:
+            launch = f"trap : HUP; {launch}rc=$?; echo $rc > {self.status_file}; {marker} $rc && sleep 300"
+        else:
+            launch += f'{marker} "$?"; sleep 300'
         self._serve(launch)
         # The pane's own command, so a dump can be found by pid rather than by
         # taking the newest file in a shared temp directory -- two of these
@@ -151,6 +159,12 @@ class TmuxSession:
                 os.remove(path)
             except OSError:
                 pass
+
+    def hang_up(self):
+        """Take the terminal away at once, as a closed window does. SIGKILL, not
+        `kill-server`: that one signals the pane first, so the app may restore a
+        terminal that is still there."""
+        os.kill(int(self._tmux("display-message", "-p", "#{pid}")), signal.SIGKILL)
 
     def __enter__(self):
         return self.start()

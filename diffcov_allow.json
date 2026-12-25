@@ -104,6 +104,16 @@
       "file": "crates/multitop/src/diag_signal.rs",
       "text": ")),",
       "reason": "moved verbatim from diag.rs into diag_signal.rs (MON.WINDOWS, to keep diag.rs under its line ceiling), never covered there either: the close of the unwritable-dump report; see the None => report(&format!( entry"
+    },
+    {
+      "file": "crates/multitop/src/run/terminal.rs",
+      "text": "pub(super) fn take_terminal() -> std::io::Result<HeldTerminal<CrosstermBackend<std::io::Stdout>>> {",
+      "reason": "take_terminal puts the process's own terminal in raw mode and the alternate screen, so a unit test running it would fight the developer for the terminal it prints into (why run/entry.rs, its one caller, is out of the coverage scope); tests/test_tmux_e2e.py runs it in a terminal of its own, outside the measured suite (MON.DROPABORT)"
+    },
+    {
+      "file": "crates/multitop/src/run/terminal.rs",
+      "text": "ratatui::Terminal::new(CrosstermBackend::new(std::io::stdout())).map(HeldTerminal::new)",
+      "reason": "take_terminal puts the process's own terminal in raw mode and the alternate screen, so a unit test running it would fight the developer for the terminal it prints into (why run/entry.rs, its one caller, is out of the coverage scope); tests/test_tmux_e2e.py runs it in a terminal of its own, outside the measured suite (MON.DROPABORT)"
     }
   ]
 }

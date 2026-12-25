@@ -26,16 +26,21 @@ static LOGO_DB: OnceLock<LogoDb> = OnceLock::new();
 /// panel with no logo rather than a panic in the middle of a frame.
 /// `the_embedded_logo_db_decompresses` pins the asset in the test suite.
 fn load_db() -> &'static LogoDb {
-    LOGO_DB.get_or_init(|| {
-        let compressed = include_bytes!("../data/logos.bin.zst");
-        match zstd::decode_all(&compressed[..]) {
-            Ok(raw) => parse_db(&raw),
-            Err(e) => {
-                eprintln!("multitop: embedded logo db does not decompress ({e}); no logos");
-                LogoDb { logos: Vec::new() }
-            }
+    LOGO_DB.get_or_init(|| decode_db(include_bytes!("../data/logos.bin.zst")))
+}
+
+fn decode_db(compressed: &[u8]) -> LogoDb {
+    match zstd::decode_all(compressed) {
+        Ok(raw) => parse_db(&raw),
+        Err(e) => {
+            // Never `eprintln!`: this runs while a frame is drawn, and it panics
+            // when the terminal has gone away.
+            crate::run::say_on_stderr(format_args!(
+                "multitop: embedded logo db does not decompress ({e}); no logos"
+            ));
+            LogoDb { logos: Vec::new() }
         }
-    })
+    }
 }
 
 fn parse_db(bytes: &[u8]) -> LogoDb {
@@ -285,6 +290,12 @@ pub fn render_fetch(
 mod tests {
     use super::*;
     use multitop_agent::color::KARE;
+
+    #[test]
+    fn a_logo_db_that_does_not_decompress_has_no_logos() {
+        let logos = decode_db(b"not zstd").logos;
+        assert!(logos.is_empty(), "expected no logos: {logos:?}");
+    }
 
     #[test]
     fn center_header_widths() {

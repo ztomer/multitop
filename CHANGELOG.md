@@ -9,6 +9,12 @@ Entries from v0.34.2 to v0.46.2 are short: they were written from git history on
 
 ## Unreleased
 
+### Fixed — closing the terminal window ends multitop instead of crashing it (MON.DROPABORT)
+
+When its window or tmux session was closed, multitop aborted (SIGABRT, a crash report on macOS): the terminal
+library shows the cursor on the way out, and reported that failure on the terminal that was gone. multitop now
+exits as it does on any other quit.
+
 ## v0.73.0 — Saving servers in Settings leaves panels, hidden rows and command-line hosts alone, and a push builds less _(2026-12-23)_
 
 ### Fixed — Settings no longer writes hosts from the command line into the config file (MON.SAVECLIHOSTS)

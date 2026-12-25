@@ -353,7 +353,7 @@ pub fn report(message: &str) {
     if std::io::stderr().is_terminal() {
         return;
     }
-    eprintln!("{message}");
+    crate::run::say_on_stderr(format_args!("{message}"));
 }
 
 #[cfg(unix)]

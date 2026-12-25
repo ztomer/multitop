@@ -5,7 +5,9 @@
 
 use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
 use crossterm::execute;
+use ratatui::backend::{Backend, CrosstermBackend};
 use std::io::Write as _;
+use std::mem::ManuallyDrop;
 
 /// Signals that decide whether this process may keep the terminal.
 ///
@@ -151,6 +153,40 @@ pub(super) fn leave_terminal_modes(w: &mut impl std::io::Write) {
     let _ = execute!(w, DisableMouseCapture);
 }
 
+/// The terminal multitop draws on, with a drop that cannot panic.
+///
+/// `ratatui::Terminal`'s own drop shows the cursor and reports a failure with
+/// `eprintln!`: on a closed window both writes fail, `eprintln!` panics, and the
+/// release profile aborts (MON.DROPABORT). So that drop never runs. Its buffers
+/// are not freed either: the process is on its way out.
+pub(super) struct HeldTerminal<B: Backend>(ManuallyDrop<ratatui::Terminal<B>>);
+
+impl<B: Backend> HeldTerminal<B> {
+    pub(super) const fn new(terminal: ratatui::Terminal<B>) -> Self {
+        Self(ManuallyDrop::new(terminal))
+    }
+}
+
+impl<B: Backend> Drop for HeldTerminal<B> {
+    fn drop(&mut self) {
+        // Ignored: the terminal is gone and has no cursor to show.
+        let _ = self.0.show_cursor();
+    }
+}
+
+impl<B: Backend> std::ops::Deref for HeldTerminal<B> {
+    type Target = ratatui::Terminal<B>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl<B: Backend> std::ops::DerefMut for HeldTerminal<B> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
 /// Take the terminal over: raw mode, the alternate screen, and a panic hook
 /// that gives both back -- what `ratatui::try_init` does, except the hook.
 ///
@@ -160,7 +196,7 @@ pub(super) fn leave_terminal_modes(w: &mut impl std::io::Write) {
 /// panics inside the panic hook when the terminal is gone. This one takes off
 /// every mode [`enter_terminal_modes`] set and reports through
 /// [`restore_terminal`], which cannot panic.
-pub(super) fn take_terminal() -> std::io::Result<ratatui::DefaultTerminal> {
+pub(super) fn take_terminal() -> std::io::Result<HeldTerminal<CrosstermBackend<std::io::Stdout>>> {
     use crossterm::terminal::{enable_raw_mode, EnterAlternateScreen};
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -170,7 +206,7 @@ pub(super) fn take_terminal() -> std::io::Result<ratatui::DefaultTerminal> {
     }));
     enable_raw_mode()?;
     execute!(std::io::stdout(), EnterAlternateScreen)?;
-    ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(std::io::stdout()))
+    ratatui::Terminal::new(CrosstermBackend::new(std::io::stdout())).map(HeldTerminal::new)
 }
 
 /// Rebuild the terminal after a resume. Anything that stopped this process left
@@ -227,6 +263,10 @@ impl Drop for TerminalGuard {
 }
 
 #[cfg(test)]
+#[path = "terminal_gone_tests.rs"]
+mod terminal_gone_tests;
+
+#[cfg(test)]
 mod tests {
 
     use super::*;
@@ -278,56 +318,6 @@ mod tests {
             }
         }
         leave_terminal_modes(&mut Broken);
-    }
-
-    /// Set in the child [`a_restore_with_stderr_gone_does_not_panic`] spawns.
-    const DEAD_STDERR_CHILD: &str = "MULTITOP_TEST_DEAD_STDERR_CHILD";
-
-    /// The child half: a restore that failed, reported to the process's real
-    /// stderr, which the parent has closed. Does nothing in a normal run.
-    #[test]
-    fn restore_reports_into_a_dead_stderr() {
-        if std::env::var_os(DEAD_STDERR_CHILD).is_none() {
-            return;
-        }
-        restore_terminal(
-            || Err(std::io::Error::other("the terminal went away")),
-            &mut std::io::stderr(),
-        );
-    }
-
-    /// The crash every `multitop` SIGABRT report of 2026-11-08 shows: the
-    /// terminal goes away, the restore fails, and reporting that failure on the
-    /// same dead terminal panicked inside `TerminalGuard::drop`. Reproduced for
-    /// real: this test binary is re-run with its stderr a pipe nobody reads, so
-    /// every write to it fails (`EPIPE`; Rust ignores `SIGPIPE`), as a write to a
-    /// closed tty does (`EIO`).
-    #[test]
-    fn a_restore_with_stderr_gone_does_not_panic() {
-        let name = format!(
-            "{}::restore_reports_into_a_dead_stderr",
-            module_path!().split_once("::").map_or("", |(_, rest)| rest)
-        );
-        let mut child = multitop_spawn::command(std::env::current_exe().unwrap())
-            .args([name.as_str(), "--exact", "--nocapture", "--test-threads=1"])
-            .env(DEAD_STDERR_CHILD, "1")
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .spawn()
-            .expect("re-run this test binary");
-        // Close the only reader before the child can write.
-        drop(child.stderr.take());
-        let out = child.wait_with_output().expect("reap the child");
-        let stdout = String::from_utf8_lossy(&out.stdout);
-        assert!(
-            stdout.contains("running 1 test\n"),
-            "the child did not run exactly the restore test: {stdout}"
-        );
-        assert!(
-            out.status.success(),
-            "reporting a failed restore to a dead stderr panicked: {stdout}"
-        );
     }
 
     /// A failed restore is still said when there is somewhere to say it.

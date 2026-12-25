@@ -12,6 +12,7 @@ machine is quiet and fails when it is not.
 """
 
 import os
+import shutil
 import sys
 import unittest
 
@@ -58,6 +59,21 @@ upgrade_cmd = '''{UPGRADE_CMD}'''
 """
 
 
+def binary_under_test():
+    """This build's multitop and None, or None and why these tests cannot run."""
+    binary = find_binary()
+    if binary is None:
+        return None, "no multitop binary in this build tree (cargo build, or set MULTITOP_BIN)"
+    # A stale binary is a failure, not a skip. Skipping would let a suite go
+    # green while testing nothing; this layer's whole value is that it drives
+    # the code that was actually written.
+    if (stale := stale_reason(binary)) and not os.environ.get("MULTITOP_BIN"):
+        raise AssertionError(stale)
+    if not shutil.which("tmux"):
+        return None, "tmux is not installed"
+    return binary, None
+
+
 class TmuxE2E(unittest.TestCase):
     """One session for the whole class: starting multitop is the slow part, and
     these tests only read state or move between views."""
@@ -67,19 +83,8 @@ class TmuxE2E(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        binary = find_binary()
-        if binary is None:
-            cls.skip_reason = "no multitop binary in this build tree (cargo build, or set MULTITOP_BIN)"
-            return
-        # A stale binary is a failure, not a skip. Skipping would let a suite go
-        # green while testing nothing; this layer's whole value is that it drives
-        # the code that was actually written.
-        if (stale := stale_reason(binary)) and not os.environ.get("MULTITOP_BIN"):
-            raise AssertionError(stale)
-        import shutil
-
-        if not shutil.which("tmux"):
-            cls.skip_reason = "tmux is not installed"
+        binary, cls.skip_reason = binary_under_test()
+        if cls.skip_reason:
             return
 
         # Its own directory: `state.toml` lives beside the config, so a config
@@ -96,8 +101,6 @@ class TmuxE2E(unittest.TestCase):
             cls.session.kill()
         path = getattr(cls, "config_path", None)
         if path:
-            import shutil
-
             shutil.rmtree(os.path.dirname(path), ignore_errors=True)
 
     def setUp(self):
@@ -303,6 +306,33 @@ class TmuxE2E(unittest.TestCase):
             screen,
             f"quitting must be a clean exit, not a crash:\n{screen}",
         )
+
+
+class TerminalGone(unittest.TestCase):
+    """A closed window is an ordinary end, not a crash (MON.DROPABORT)."""
+
+    def test_a_closed_terminal_ends_the_app_without_a_crash(self):
+        binary, skip_reason = binary_under_test()
+        if skip_reason:
+            self.skipTest(skip_reason)
+        directory = session_dir("gone")
+        self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
+        config_path = os.path.join(directory, "config.toml")
+        with open(config_path, "w") as handle:
+            handle.write(CONFIG)
+        session = TmuxSession(binary, config_path, tag="gone")
+        session.status_file = os.path.join(directory, "status")
+        self.addCleanup(session.kill)
+        session.start()
+        session.hang_up()
+
+        def status():
+            with open(session.status_file) as handle:
+                return handle.read().strip()
+
+        # 0 when SIGHUP reached the loop first, 1 when a failed write did. A
+        # panic is 134 (SIGABRT) from a release build and 101 from a debug one.
+        self.assertIn(session.wait_for(status, what="the app's exit status"), ("0", "1"))
 
 
 if __name__ == "__main__":
