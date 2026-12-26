@@ -234,7 +234,7 @@ fn malformed_net_dev_rows_are_skipped_rather_than_aborting_the_sum() {
 // ------------------------------------------- files the host makes any size
 //
 // The size of a pseudofile is the host's to decide: `/proc/net/dev` was 5,991
-// bytes on .33 (2026-11-01), and the reader that held it in one
+// bytes on host-a (2026-11-01), and the reader that held it in one
 // 2 KiB `read` counted only the interfaces that fitted. So each file is read
 // here at a size no fixed buffer of the old kind holds, with the line that
 // matters LAST.

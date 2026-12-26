@@ -9,7 +9,7 @@ use crate::mcp::fake::{discover, serve, tools, Reply};
 
 const NOW: i64 = 1_790_170_000;
 
-/// The answers as .33 gave them (2026-09-23), trimmed.
+/// The answers as host-a gave them (2026-09-23), trimmed.
 fn health_answer() -> Value {
     json!({"checks": [
         {"instance": "media_server", "check": "native:check_disk_space", "ok": true, "rc": 0, "ms": 128, "ts": NOW - 600, "age_s": 600, "age": "10 min ago"},
@@ -106,7 +106,7 @@ pub(super) fn host(
 
 #[tokio::test]
 async fn gather_asks_only_what_the_host_lists_and_one_failure_hides_nothing() {
-    // .158: no Docker tool at all - an absence, stated.
+    // host-c: no Docker tool at all - an absence, stated.
     let (rd, wr, seen) = serve(host(
         &["health.list", "cron.status", "alerts.since"],
         Reply::Silent,
@@ -198,7 +198,7 @@ pub(super) fn pal() -> multitop_agent::palette_view::PaletteView {
 #[test]
 fn a_troubled_host_names_each_thing_in_trouble_under_its_section() {
     let f = plain(&render(
-        "media-server",
+        "gallery-host",
         &OpsState::Ready(Box::new(snapshot())),
         80,
         40,
@@ -206,7 +206,7 @@ fn a_troubled_host_names_each_thing_in_trouble_under_its_section() {
         &pal(),
     ));
     assert!(
-        f[0].contains("ｍｅｄｉａ"),
+        f[0].contains("ｇａｌｌｅｒｙ"),
         "row 0 is the host banner (fullwidth): {f:?}"
     );
     let body = &f[1..];
@@ -256,7 +256,7 @@ fn a_clean_host_is_five_lines_and_absences_are_stated_not_alarmed() {
     s.containers = Part::Absent("no Docker on this host".into());
     s.alerts = Part::Ready(vec![]);
     let f = plain(&render(
-        "pihole",
+        "dnsbox",
         &OpsState::Ready(Box::new(s)),
         80,
         40,
@@ -375,7 +375,7 @@ fn the_glyphs_alone_tell_the_tones_apart() {
 
 #[test]
 fn a_container_without_a_health_check_is_not_counted_as_unhealthy() {
-    // .33, 2026-09-23: "44 running, 33 healthy" read as 11 unhealthy; none
+    // host-a, 2026-09-23: "44 running, 33 healthy" read as 11 unhealthy; none
     // were - 11 define no Docker health check, which is a different fact.
     let mut s = snapshot();
     s.containers = Part::Ready(

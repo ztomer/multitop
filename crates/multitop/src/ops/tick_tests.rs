@@ -88,14 +88,14 @@ fn cache(dir: &tempfile::TempDir) -> Cache {
 /// this repo carries: the two cadences give two different ticks.
 #[test]
 fn the_tick_follows_the_cadence_the_estate_published() {
-    let quarter = rate_of("192.168.0.33", Some(&published(AT, 900)));
+    let quarter = rate_of("198.51.100.5", Some(&published(AT, 900)));
     assert_eq!(
         quarter.rate_s, 450,
         "the rule is half the published cadence"
     );
     assert_eq!(quarter.source, Source::Published { cadence_s: 900 });
 
-    let fifth = rate_of("192.168.0.33", Some(&published(AT, 300)));
+    let fifth = rate_of("198.51.100.5", Some(&published(AT, 300)));
     assert_eq!(fifth.rate_s, 150, "a cadence that moves moves the rate");
     assert_eq!(fifth.source, Source::Published { cadence_s: 300 });
 
@@ -123,9 +123,9 @@ fn the_tick_follows_the_cadence_the_estate_published() {
 #[test]
 fn the_tick_is_the_fastest_rate_any_host_needs() {
     let rates = vec![
-        rate_of("192.168.0.33", Some(&published(AT, 900))),
-        rate_of("192.168.0.90", Some(&published(AT, 300))),
-        rate_of("192.168.0.158", Some(&published(AT, 900))),
+        rate_of("198.51.100.5", Some(&published(AT, 900))),
+        rate_of("198.51.100.8", Some(&published(AT, 300))),
+        rate_of("198.51.100.21", Some(&published(AT, 900))),
     ];
     let tick = tick_of(&rates);
     assert_eq!(
@@ -134,7 +134,7 @@ fn the_tick_is_the_fastest_rate_any_host_needs() {
         "the fastest host set the tick"
     );
     assert_eq!(
-        tick.host, "192.168.0.90",
+        tick.host, "198.51.100.8",
         "the tick names the host it follows"
     );
 }
@@ -162,7 +162,7 @@ fn a_host_that_published_no_cadence_keeps_the_rate_it_had() {
 /// and says so, rather than passing the fallback off as a published rate.
 #[test]
 fn a_host_this_client_has_never_read_keeps_the_fallback() {
-    let rate = rate_of("192.168.0.99", None);
+    let rate = rate_of("198.51.100.9", None);
     assert_eq!(rate.rate_s, super::rate::FALLBACK_INTERVAL_S);
     assert_eq!(
         rate.source,
@@ -176,7 +176,7 @@ fn a_host_this_client_has_never_read_keeps_the_fallback() {
 /// names nothing cannot be checked.
 #[test]
 fn the_tick_says_where_the_cadence_came_from() {
-    let tick = tick_of(&[rate_of("192.168.0.33", Some(&published(AT, 900)))]);
+    let tick = tick_of(&[rate_of("198.51.100.5", Some(&published(AT, 900)))]);
     let line = tick.line(AT + 12);
     assert!(
         line.contains("every 15 min"),
@@ -187,7 +187,7 @@ fn the_tick_says_where_the_cadence_came_from() {
         "the tick does not say where the cadence was read: {line}"
     );
     assert!(
-        line.contains("192.168.0.33"),
+        line.contains("198.51.100.5"),
         "the tick does not name the host it read the cadence from: {line}"
     );
     assert!(
@@ -223,9 +223,9 @@ fn a_cadence_that_could_not_be_read_is_said_in_words() {
 fn the_tick_is_read_from_the_answers_the_client_kept() {
     let dir = tempfile::tempdir().unwrap();
     let cache = cache(&dir);
-    let servers = vec![server("192.168.0.33"), server("127.0.0.1")];
+    let servers = vec![server("198.51.100.5"), server("127.0.0.1")];
     cache
-        .write("ztomer@192.168.0.33:22", &published(AT, 300))
+        .write("ztomer@198.51.100.5:22", &published(AT, 300))
         .unwrap();
     cache.write("ztomer@127.0.0.1:22", &raw(AT)).unwrap();
 
@@ -235,7 +235,7 @@ fn the_tick_is_read_from_the_answers_the_client_kept() {
         150 - TICK_MARGIN_S,
         "the tick did not follow the cadence the kept answers carry"
     );
-    assert_eq!(tick.host, "192.168.0.33");
+    assert_eq!(tick.host, "198.51.100.5");
     assert_eq!(tick.unread.len(), 1, "the host that published no cadence");
     assert_eq!(tick.unread[0].host, "127.0.0.1");
 }
@@ -245,7 +245,7 @@ fn the_tick_is_read_from_the_answers_the_client_kept() {
 /// whose cadence could not be read.
 #[test]
 fn a_host_that_published_a_cadence_says_so() {
-    let rate = rate_of("192.168.0.33", Some(&published(AT, 900)));
+    let rate = rate_of("198.51.100.5", Some(&published(AT, 900)));
     assert!(
         rate.note().contains("every 15 min"),
         "the note does not say what the host published: {}",
@@ -277,7 +277,7 @@ fn an_estate_with_no_host_is_said_not_guessed() {
 /// which it is.
 #[test]
 fn the_age_of_the_reading_is_in_words() {
-    let tick = tick_of(&[rate_of("192.168.0.33", Some(&published(AT, 900)))]);
+    let tick = tick_of(&[rate_of("198.51.100.5", Some(&published(AT, 900)))]);
     assert!(tick.line(AT + 1).contains("1 s ago"), "a second old");
     assert!(tick.line(AT + 90).contains("1 min ago"), "a minute old");
     assert!(tick.line(AT + 7_200).contains("2 h ago"), "two hours old");
@@ -300,7 +300,7 @@ fn the_age_of_the_reading_is_in_words() {
 fn the_tick_names_a_host_that_published_its_cadence() {
     let rates = vec![
         rate_of("127.0.0.1", Some(&raw(AT))),
-        rate_of("192.168.0.33", Some(&published(AT, 900))),
+        rate_of("198.51.100.5", Some(&published(AT, 900))),
     ];
     let tick = tick_of(&rates);
     assert_eq!(
@@ -309,7 +309,7 @@ fn the_tick_names_a_host_that_published_its_cadence() {
         "both hosts need the same rate"
     );
     assert_eq!(
-        tick.host, "192.168.0.33",
+        tick.host, "198.51.100.5",
         "the tick names a host that kept a rate instead of one that published one"
     );
     assert_eq!(tick.source, Source::Published { cadence_s: 900 });
@@ -317,17 +317,17 @@ fn the_tick_names_a_host_that_published_its_cadence() {
     // Two hosts that published the same cadence: the first one keeps the
     // tick, so the log names the same host every cycle.
     let rates = vec![
-        rate_of("192.168.0.33", Some(&published(AT, 900))),
-        rate_of("192.168.0.90", Some(&published(AT, 900))),
+        rate_of("198.51.100.5", Some(&published(AT, 900))),
+        rate_of("198.51.100.8", Some(&published(AT, 900))),
     ];
-    assert_eq!(tick_of(&rates).host, "192.168.0.33");
+    assert_eq!(tick_of(&rates).host, "198.51.100.5");
 }
 
 /// A host never read says so in its own note, and a tick set by such a host
 /// names it and says it has never been read.
 #[test]
 fn a_tick_set_by_a_host_never_read_names_it() {
-    let rate = rate_of("192.168.0.99", None);
+    let rate = rate_of("198.51.100.9", None);
     assert!(
         rate.note().ends_with("and this host has never been read"),
         "{}",

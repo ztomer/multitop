@@ -29,12 +29,12 @@ fn server(host: &str, user: &str, port: u16, cmd: Option<&str>) -> Server {
 
 const SSH_CONFIG: &str = "\
 Host media
-    HostName 192.168.0.33
+    HostName 198.51.100.5
     User ztomer
     Port 22
 
 Host spare
-    HostName 192.168.0.90
+    HostName 198.51.100.8
     User ztomer
 
 Host *
@@ -43,22 +43,22 @@ Host *
 
 #[test]
 fn new_hosts_are_added() {
-    let existing = vec![server("192.168.0.33", "ztomer", 22, Some("us;ud"))];
+    let existing = vec![server("198.51.100.5", "ztomer", 22, Some("us;ud"))];
     let (merged, added) = merge_ssh_hosts(&existing, parse_ssh_config(SSH_CONFIG));
 
     assert_eq!(added, 1, "only the spare box is new");
     assert_eq!(merged.len(), 2);
-    assert!(merged.iter().any(|s| s.host == "192.168.0.90"));
+    assert!(merged.iter().any(|s| s.host == "198.51.100.8"));
 }
 
 #[test]
 fn an_existing_host_keeps_its_upgrade_command() {
-    let existing = vec![server("192.168.0.33", "ztomer", 22, Some("us;ud"))];
+    let existing = vec![server("198.51.100.5", "ztomer", 22, Some("us;ud"))];
     let (merged, _) = merge_ssh_hosts(&existing, parse_ssh_config(SSH_CONFIG));
 
     let kept = merged
         .iter()
-        .find(|s| s.host == "192.168.0.33")
+        .find(|s| s.host == "198.51.100.5")
         .expect("the configured host must survive");
     assert_eq!(
         kept.upgrade_cmd.as_deref(),
@@ -70,14 +70,14 @@ fn an_existing_host_keeps_its_upgrade_command() {
 #[test]
 fn servers_absent_from_the_ssh_config_are_left_alone() {
     let existing = vec![
-        server("192.168.0.158", "ztomer", 22, Some("./update_sys.sh")),
+        server("198.51.100.21", "ztomer", 22, Some("./update_sys.sh")),
         server("127.0.0.1", "ztomer", 22, Some("update-local")),
     ];
     let (merged, added) = merge_ssh_hosts(&existing, parse_ssh_config(SSH_CONFIG));
 
     assert_eq!(added, 2);
     assert!(
-        merged.iter().any(|s| s.host == "192.168.0.158"),
+        merged.iter().any(|s| s.host == "198.51.100.21"),
         "a host the SSH config does not mention must not be dropped"
     );
     assert!(merged.iter().any(|s| s.host == "127.0.0.1"));
@@ -87,19 +87,19 @@ fn servers_absent_from_the_ssh_config_are_left_alone() {
 #[test]
 fn the_same_machine_under_a_different_account_is_a_different_server() {
     // Already configured as root; the SSH config offers ztomer on the same box.
-    let existing = vec![server("192.168.0.33", "root", 22, None)];
+    let existing = vec![server("198.51.100.5", "root", 22, None)];
     let (merged, added) = merge_ssh_hosts(&existing, parse_ssh_config(SSH_CONFIG));
 
     assert_eq!(
         added, 2,
-        "matching on host alone would have skipped ztomer@192.168.0.33"
+        "matching on host alone would have skipped ztomer@198.51.100.5"
     );
     assert!(merged
         .iter()
-        .any(|s| s.host == "192.168.0.33" && s.user == "ztomer"));
+        .any(|s| s.host == "198.51.100.5" && s.user == "ztomer"));
     assert!(merged
         .iter()
-        .any(|s| s.host == "192.168.0.33" && s.user == "root"));
+        .any(|s| s.host == "198.51.100.5" && s.user == "root"));
 }
 
 #[test]

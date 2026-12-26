@@ -43,7 +43,7 @@ fn answered(running: &str, deployed: &str) -> Snapshot {
 
 fn frame(state: &OpsState) -> Vec<String> {
     plain(&render(
-        "storage (192.168.0.90)",
+        "archive (198.51.100.8)",
         state,
         120,
         60,

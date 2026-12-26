@@ -212,8 +212,8 @@ pub fn ops_frame_pass(servers: &[config::Server], config_path: &Path, host: &str
 
 /// The Ops frame for `host`, as the lines the view draws.
 ///
-/// The host is named by the name the operator gave it ("beelink") or by
-/// its address ("192.168.0.33"). The frame is drawn from the client's own
+/// The host is named by the name the operator gave it ("gallery") or by
+/// its address ("198.51.100.5"). The frame is drawn from the client's own
 /// cache - the answer the poll found - with the colour taken out, so a
 /// checker can read it.
 ///

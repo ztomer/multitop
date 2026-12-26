@@ -28,7 +28,7 @@ fn no_upgrade_server(host: &str) -> Server {
 #[test]
 fn test_upgrade_skip_server_reaches_terminal_state() {
     let _keychain = isolate_keychain();
-    let mut app = App::new(vec![no_upgrade_server("192.168.0.90")]);
+    let mut app = App::new(vec![no_upgrade_server("198.51.100.8")]);
 
     let cmds = app.run_upgrade();
 
@@ -43,7 +43,7 @@ fn test_upgrade_skip_server_reaches_terminal_state() {
     let view = multitop::ui::pane_lines(&app, 0, usize::MAX, 0, 0)
         .0
         .join("\n");
-    assert!(view.contains("192.168.0.90"), "message must name the host");
+    assert!(view.contains("198.51.100.8"), "message must name the host");
     assert!(view.contains("skipped"), "message must say it was skipped");
     assert!(
         view.contains("upgrade_cmd"),
@@ -58,7 +58,7 @@ fn test_upgrade_mixed_servers_only_configured_run() {
     let _keychain = isolate_keychain();
     let mut app = App::new(vec![
         local_server("apt update && apt upgrade -y"),
-        no_upgrade_server("192.168.0.90"),
+        no_upgrade_server("198.51.100.8"),
     ]);
 
     let cmds = app.run_upgrade();
@@ -73,7 +73,7 @@ fn test_upgrade_mixed_servers_only_configured_run() {
         multitop::ui::pane_lines(&app, 1, usize::MAX, 0, 0)
             .0
             .join("\n")
-            .contains("192.168.0.90"),
+            .contains("198.51.100.8"),
         "skipped panel must still show why it was skipped"
     );
 }
@@ -83,7 +83,7 @@ fn test_upgrade_mixed_servers_only_configured_run() {
 #[test]
 fn test_upgrade_skip_message_persists_across_views() {
     let _store_guard = enable_test_mock_store_blocking();
-    let mut app = App::new(vec![no_upgrade_server("192.168.0.90")]);
+    let mut app = App::new(vec![no_upgrade_server("198.51.100.8")]);
     app.run_upgrade();
     let msg: Vec<String> = app.panels[0].last_upgrade.iter().cloned().collect();
 
@@ -111,13 +111,13 @@ fn test_upgrade_skip_hosts_helper_lists_unconfigured() {
     let _keychain = isolate_keychain();
     let app = App::new(vec![
         local_server("apt update"),
-        no_upgrade_server("192.168.0.90"),
-        no_upgrade_server("192.168.0.158"),
+        no_upgrade_server("198.51.100.8"),
+        no_upgrade_server("198.51.100.21"),
     ]);
 
     assert_eq!(
         app.upgrade_skip_hosts(),
-        vec!["192.168.0.90".to_string(), "192.168.0.158".to_string()]
+        vec!["198.51.100.8".to_string(), "198.51.100.21".to_string()]
     );
 }
 
@@ -127,7 +127,7 @@ fn test_upgrade_skip_hosts_helper_lists_unconfigured() {
 #[test]
 fn test_upgrade_skip_then_u_shows_message_not_modal() {
     let _store_guard = enable_test_mock_store_blocking();
-    let mut app = App::new(vec![no_upgrade_server("192.168.0.90")]);
+    let mut app = App::new(vec![no_upgrade_server("198.51.100.8")]);
     app.run_upgrade();
     app.switch_stats();
     assert!(!app.in_upgrade());

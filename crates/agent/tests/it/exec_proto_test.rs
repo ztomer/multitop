@@ -46,7 +46,7 @@ fn every_frame_survives_the_round_trip() {
             rows: 24,
         },
         ExecFrame::Begin {
-            host: "beelink (192.168.0.33)".into(),
+            host: "gallery (198.51.100.5)".into(),
             agent_version: "0.42.1".into(),
             pid: 4_294_967_295,
         },

@@ -30,7 +30,7 @@ fn sample_servers(count: usize) -> Vec<Server> {
     (0..count)
         .map(|i| Server {
             name: None,
-            host: format!("192.168.0.{}", 10 + i),
+            host: format!("198.51.100.{}", 10 + i),
             port: 22,
             user: "root".into(),
             upgrade_cmd: None,
@@ -45,15 +45,15 @@ fn sample_servers(count: usize) -> Vec<Server> {
 fn refit_header_expands_and_shrinks_dynamically() {
     let _keychain = isolate_keychain();
     let raw_header =
-        "\x1b[90m──────────\x1b[0m\x1b[36;1m ｂｅｅｌｉｎｋ \x1b[0m\x1b[90m──────────\x1b[0m";
+        "\x1b[90m──────────\x1b[0m\x1b[36;1m ｇａｌｌｅｒｙ \x1b[0m\x1b[90m──────────\x1b[0m";
 
     // 1. Expand width to 60 cols
     let refitted_wide = refit_header(raw_header, 60).expect("should refit wide");
-    assert!(refitted_wide.contains("ｂｅｅｌｉｎｋ"));
+    assert!(refitted_wide.contains("ｇａｌｌｅｒｙ"));
 
     // 2. Shrink width to 20 cols
     let refitted_narrow = refit_header(raw_header, 20).expect("should refit narrow");
-    assert!(refitted_narrow.contains("ｂｅｅｌｉｎｋ"));
+    assert!(refitted_narrow.contains("ｇａｌｌｅｒｙ"));
 }
 
 #[test]

@@ -107,7 +107,7 @@ async fn require_token(State(state): State<AppState>, req: Request, next: Next) 
 #[derive(Serialize)]
 struct HostInfo {
     host: String,
-    /// The machine's name from the config (`name = "beelink"`), when it has one.
+    /// The machine's name from the config (`name = "gallery"`), when it has one.
     name: Option<String>,
     port: u16,
     user: String,
@@ -134,7 +134,7 @@ async fn index() -> Html<&'static str> {
 }
 
 /// The snapshot `live` holds for a configured `host`: keyed by the server's
-/// host, or by a snap.host that contains it (e.g. "beelink (192.168.0.33)").
+/// host, or by a snap.host that contains it (e.g. "gallery (198.51.100.5)").
 fn snapshot_for<'a>(live: &'a LiveState, host: &str) -> Option<&'a Snapshot> {
     live.snapshots.get(host).or_else(|| {
         live.snapshots

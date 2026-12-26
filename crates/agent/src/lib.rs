@@ -103,7 +103,7 @@ pub enum Tell {
     /// A flag this build does not know. Reported rather than ignored: the first
     /// positional argument is the host label, so an unrecognised `--flag` used
     /// to become the *name of the host* -- `multitop-agent --help` printed a
-    /// binary monitor packet naming a host called `beelink (--help)`, on a
+    /// binary monitor packet naming a host called `gallery (--help)`, on a
     /// binary that is uploaded to every machine being monitored.
     Unknown(&'static str),
 }
@@ -436,23 +436,26 @@ mod tests {
 
     #[test]
     fn full_monitor_invocation() {
-        let a = args(&["monitor", "10.0.0.1", "120", "40"]);
+        let a = args(&["monitor", "192.0.2.1", "120", "40"]);
         assert_eq!(a.mode, Mode::Monitor);
-        assert_eq!(a.display_ip.as_deref(), Some("10.0.0.1"));
+        assert_eq!(a.display_ip.as_deref(), Some("192.0.2.1"));
         assert_eq!(a.cols, 120);
         assert_eq!(a.lines, 40);
     }
 
     #[test]
     fn docker_mode_selected() {
-        assert_eq!(args(&["docker", "10.0.0.1", "80", "24"]).mode, Mode::Docker);
+        assert_eq!(
+            args(&["docker", "192.0.2.1", "80", "24"]).mode,
+            Mode::Docker
+        );
     }
 
     #[test]
     fn mode_word_is_optional() {
-        let a = args(&["10.0.0.1", "100", "30"]);
+        let a = args(&["192.0.2.1", "100", "30"]);
         assert_eq!(a.mode, Mode::Monitor);
-        assert_eq!(a.display_ip.as_deref(), Some("10.0.0.1"));
+        assert_eq!(a.display_ip.as_deref(), Some("192.0.2.1"));
         assert_eq!(a.cols, 100);
     }
 
@@ -464,15 +467,15 @@ mod tests {
 
     #[test]
     fn malformed_dimensions_fall_back_to_defaults() {
-        let a = args(&["monitor", "10.0.0.1", "wide", "tall"]);
+        let a = args(&["monitor", "192.0.2.1", "wide", "tall"]);
         assert_eq!(a.cols, 80);
         assert_eq!(a.lines, 24);
     }
 
     #[test]
     fn partial_arguments_accepted() {
-        let a = args(&["monitor", "10.0.0.1"]);
-        assert_eq!(a.display_ip.as_deref(), Some("10.0.0.1"));
+        let a = args(&["monitor", "192.0.2.1"]);
+        assert_eq!(a.display_ip.as_deref(), Some("192.0.2.1"));
         assert_eq!(a.cols, 80);
     }
 }

@@ -58,7 +58,7 @@ fn host_line_is_fullwidth() {
 #[test]
 fn host_line_never_overflows_narrow_panel() {
     let s = Snapshot {
-        host: "a-very-long-hostname (10.0.0.1)".into(),
+        host: "a-very-long-hostname (192.0.2.1)".into(),
         ..snap()
     };
     assert!(strip_ansi(&render(&s, 20, 0, 4, &pal())[0]).contains('\u{ff41}'));

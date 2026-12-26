@@ -59,8 +59,8 @@ pub(super) fn raw(at: i64) -> RawSnapshot {
 fn an_answer_kept_is_the_answer_read_back() {
     let dir = tempfile::tempdir().unwrap();
     let cache = cache(&dir);
-    cache.write("ztomer@192.168.0.33:22", &raw(1_000)).unwrap();
-    let back = cache.read("ztomer@192.168.0.33:22").expect("the answer");
+    cache.write("ztomer@198.51.100.5:22", &raw(1_000)).unwrap();
+    let back = cache.read("ztomer@198.51.100.5:22").expect("the answer");
     assert_eq!(text(&back), text(&raw(1_000)));
 }
 
@@ -75,10 +75,10 @@ fn text(answer: &RawSnapshot) -> String {
 fn a_file_that_cannot_be_read_is_no_answer() {
     let dir = tempfile::tempdir().unwrap();
     let cache = cache(&dir);
-    let path = cache.path("ztomer@192.168.0.33:22").expect("a path");
+    let path = cache.path("ztomer@198.51.100.5:22").expect("a path");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path, "{not json at all").unwrap();
-    assert!(cache.read("ztomer@192.168.0.33:22").is_none());
+    assert!(cache.read("ztomer@198.51.100.5:22").is_none());
 }
 
 /// An answer that is OLDER than the one already kept does not replace it:
@@ -87,7 +87,7 @@ fn a_file_that_cannot_be_read_is_no_answer() {
 fn an_older_answer_does_not_replace_a_newer_one() {
     let dir = tempfile::tempdir().unwrap();
     let cache = cache(&dir);
-    let key = "ztomer@192.168.0.33:22";
+    let key = "ztomer@198.51.100.5:22";
     cache.write(key, &raw(2_000)).unwrap();
     cache.write(key, &raw(1_000)).unwrap();
     assert_eq!(cache.read(key).expect("the answer").at, 2_000);
@@ -106,7 +106,7 @@ fn an_older_answer_does_not_replace_a_newer_one() {
 fn the_cache_directory_holds_the_answers_and_nothing_else() {
     let dir = tempfile::tempdir().unwrap();
     let cache = cache(&dir);
-    let key = "ztomer@192.168.0.33:22";
+    let key = "ztomer@198.51.100.5:22";
     cache.write(key, &raw(2_000)).unwrap();
     let store = cache.catalogue_store(key);
     store
@@ -120,7 +120,7 @@ fn the_cache_directory_holds_the_answers_and_nothing_else() {
         .filter(|p| p.extension().is_some_and(|e| e == "json"))
         .filter(|p| {
             p.file_name()
-                .is_some_and(|n| n.to_string_lossy().contains("192.168.0.33"))
+                .is_some_and(|n| n.to_string_lossy().contains("198.51.100.5"))
         })
         .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
         .collect();
@@ -182,8 +182,8 @@ async fn the_answer_says_where_the_tool_list_came_from() {
 
     // The answer the poll KEEPS carries it, so the view can say it too.
     let cache = cache(&dir);
-    cache.write("ztomer@192.168.0.33:22", &second).unwrap();
-    let back = cache.read("ztomer@192.168.0.33:22").expect("the answer");
+    cache.write("ztomer@198.51.100.5:22", &second).unwrap();
+    let back = cache.read("ztomer@198.51.100.5:22").expect("the answer");
     assert!(
         matches!(back.catalogue, Catalogue::Kept { .. }),
         "the kept answer lost the list's state: {:?}",
@@ -205,7 +205,7 @@ async fn the_answer_says_where_the_tool_list_came_from() {
 fn the_kept_list_is_not_a_file_the_other_client_could_take_for_an_answer() {
     let dir = tempfile::tempdir().unwrap();
     let cache = cache(&dir);
-    let key = "ztomer@192.168.0.33:22";
+    let key = "ztomer@198.51.100.5:22";
     cache.write(key, &raw(1_000)).unwrap();
     let store = cache.catalogue_store(key);
     store
@@ -222,14 +222,14 @@ fn the_kept_list_is_not_a_file_the_other_client_could_take_for_an_answer() {
         .filter(|p| p.extension().is_some_and(|e| e == "json"))
         .filter(|p| {
             p.file_name()
-                .is_some_and(|n| n.to_string_lossy().contains("192.168.0.33"))
+                .is_some_and(|n| n.to_string_lossy().contains("198.51.100.5"))
         })
         .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
         .collect();
     found.sort();
     assert_eq!(
         found,
-        ["ztomer@192.168.0.33_22.json"],
+        ["ztomer@198.51.100.5_22.json"],
         "the other client would read the kept list for the answer: {found:?}"
     );
     // And the list is where it should be: in its own directory.
@@ -376,13 +376,13 @@ async fn the_answer_the_poll_kept_is_the_answer_the_view_draws() {
 
     let dir = tempfile::tempdir().unwrap();
     let cache = cache(&dir);
-    let key = "ztomer@192.168.0.33:22";
+    let key = "ztomer@198.51.100.5:22";
     cache.write(key, &raw).unwrap();
 
     let back = cache.read(key).expect("the answer");
     let snapshot = crate::ops::parse_snapshot(&back);
     let frame = crate::ops::render::render(
-        "media-server",
+        "gallery-host",
         &crate::ops::OpsState::Ready(Box::new(snapshot)),
         80,
         40,
@@ -418,7 +418,7 @@ fn a_host_the_cache_knows_nothing_about_is_due() {
 #[test]
 fn a_host_is_filed_under_its_own_key() {
     let server = crate::config::Server {
-        host: "192.168.0.33".into(),
+        host: "198.51.100.5".into(),
         port: 22,
         user: "ztomer".into(),
         name: None,
@@ -427,10 +427,10 @@ fn a_host_is_filed_under_its_own_key() {
         mcp: Some("/bin/mcp_host".into()),
         origin: crate::config::Origin::Servers,
     };
-    assert_eq!(host_key(&server), "ztomer@192.168.0.33:22");
+    assert_eq!(host_key(&server), "ztomer@198.51.100.5:22");
     assert_eq!(
-        file_name("ztomer@192.168.0.33:22"),
-        "ztomer@192.168.0.33_22.json"
+        file_name("ztomer@198.51.100.5:22"),
+        "ztomer@198.51.100.5_22.json"
     );
 }
 

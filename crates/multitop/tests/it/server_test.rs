@@ -251,7 +251,7 @@ async fn a_host_with_no_reading_is_never_counted_healthy() {
     let (mut state, _) = test_state("unread-tok");
     let mut unread = state.servers[0].clone();
     unread.host = "unread-host".into();
-    unread.name = Some("beelink".into());
+    unread.name = Some("gallery".into());
     state.servers.push(unread);
 
     let hosts = get_json(state.clone(), "/api/hosts").await;
@@ -259,7 +259,7 @@ async fn a_host_with_no_reading_is_never_counted_healthy() {
     assert!(hosts[0]["health"].is_u64(), "{hosts}");
     assert_eq!(hosts[0]["breaching"], false, "{hosts}");
     assert_eq!(hosts[1]["host"], "unread-host");
-    assert_eq!(hosts[1]["name"], "beelink");
+    assert_eq!(hosts[1]["name"], "gallery");
     assert_eq!(hosts[1]["has_snapshot"], false);
     assert!(hosts[1]["health"].is_null(), "{hosts}");
     assert_eq!(hosts[1]["breaching"], false, "{hosts}");

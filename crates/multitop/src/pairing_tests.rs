@@ -9,7 +9,7 @@ fn addr(s: &str) -> SocketAddr {
 
 fn good() -> (String, crate::serve_tls::Identity) {
     let id = crate::serve_tls::generate().unwrap();
-    let text = payload(addr("192.168.1.20:8443"), TOKEN, id.cert_der()).unwrap();
+    let text = payload(addr("203.0.113.20:8443"), TOKEN, id.cert_der()).unwrap();
     (text, id)
 }
 
@@ -20,7 +20,7 @@ fn the_server_parses_its_own_payload_by_the_clients_rules() {
     assert_eq!(
         f,
         Fields {
-            host: "192.168.1.20".into(),
+            host: "203.0.113.20".into(),
             port: 8443,
             token: TOKEN.into(),
             sha256: id.fingerprint(),
@@ -28,7 +28,7 @@ fn the_server_parses_its_own_payload_by_the_clients_rules() {
         }
     );
     // The field order and spelling the client's tests write by hand.
-    let expected_head = format!("multitop://pair?v=1&addr=192.168.1.20:8443&token={TOKEN}&sha256=");
+    let expected_head = format!("multitop://pair?v=1&addr=203.0.113.20:8443&token={TOKEN}&sha256=");
     assert!(text.starts_with(&expected_head), "{text}");
 }
 
@@ -47,9 +47,21 @@ fn a_token_the_client_would_refuse_yields_no_payload() {
     // string may carry only 64 lowercase hex digits.
     let id = crate::serve_tls::generate().unwrap();
     for token in ["a".repeat(32), TOKEN.to_uppercase(), format!("{TOKEN}00")] {
-        let e = payload(addr("192.168.1.20:8443"), &token, id.cert_der()).unwrap_err();
+        let e = payload(addr("203.0.113.20:8443"), &token, id.cert_der()).unwrap_err();
         assert!(e.contains("token"), "{e}");
     }
+}
+
+/// `--serve` prints the refusal, and a hand-written token may hold a `&`: what
+/// stands after it is a piece of the token.
+#[test]
+fn a_refusal_never_repeats_the_text() {
+    let id = crate::serve_tls::generate().unwrap();
+    let e = payload(addr("203.0.113.20:8443"), "aaaa&s3cr3t", id.cert_der()).unwrap_err();
+    assert!(e.contains("field") && !e.contains("s3cr3t"), "{e}");
+    let good = payload(addr("203.0.113.20:8443"), TOKEN, id.cert_der()).unwrap();
+    let e = check(&good.replace("v=1", "v=s3cr3t")).unwrap_err();
+    assert!(e.contains("version") && !e.contains("s3cr3t"), "{e}");
 }
 
 /// Every refusal `PairingPayloadTest.kt` asserts, held against this side's reader:
@@ -83,12 +95,12 @@ fn every_payload_the_client_refuses_is_refused_here() {
         ),
         text.replace(TOKEN, &TOKEN[2..]),
         text.replace(TOKEN, &format!("zz{}", &TOKEN[2..])),
-        text.replace("192.168.1.20:8443", "192.168.1.20"),
-        text.replace("192.168.1.20:8443", ":8443"),
+        text.replace("203.0.113.20:8443", "203.0.113.20"),
+        text.replace("203.0.113.20:8443", ":8443"),
         text.replace(":8443", ":0"),
         text.replace(":8443", ":65536"),
         text.replace(":8443", ":84x3"),
-        text.replace("192.168.1.20", "host name"),
+        text.replace("203.0.113.20", "host name"),
     ];
     for bad in &cases {
         assert!(
@@ -114,11 +126,11 @@ fn every_payload_the_client_refuses_is_refused_here() {
 
 #[test]
 fn an_unspecified_bind_advertises_the_routed_address() {
-    let lan: IpAddr = "192.168.1.20".parse().unwrap();
+    let lan: IpAddr = "203.0.113.20".parse().unwrap();
     let bind = addr("0.0.0.0:8443");
     assert_eq!(
         advertised(bind, |_| Some(lan)),
-        Some(addr("192.168.1.20:8443"))
+        Some(addr("203.0.113.20:8443"))
     );
     assert_eq!(advertised(bind, |_| None), None);
     assert_eq!(
@@ -128,9 +140,9 @@ fn an_unspecified_bind_advertises_the_routed_address() {
     let v6 = addr("[::]:8443");
     assert_eq!(
         advertised(v6, |is_v6| is_v6.then_some(lan)),
-        Some(addr("192.168.1.20:8443"))
+        Some(addr("203.0.113.20:8443"))
     );
-    let named = addr("10.0.0.5:9000");
+    let named = addr("192.0.2.5:9000");
     assert_eq!(
         advertised(named, |_| panic!("a named bind needs no route")),
         Some(named)
@@ -167,7 +179,7 @@ fn golden(name: &str) -> PathBuf {
         .join(name)
 }
 
-const GOLDEN_ADDR: &str = "192.168.1.20:8443";
+const GOLDEN_ADDR: &str = "203.0.113.20:8443";
 
 /// The pairing string the Kotlin tests parse (`ServerContractTest.kt`) is exactly
 /// what this module prints for the certificate beside it. Regenerate both with

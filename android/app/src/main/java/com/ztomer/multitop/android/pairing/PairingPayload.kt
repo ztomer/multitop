@@ -39,8 +39,8 @@ data class Pairing(
  * against the one `multitop --serve` prints.
  *
  * Strict by design: every field exactly once, nothing unknown, one canonical
- * spelling of each. A payload that is almost right is refused with the reason,
- * never repaired -- a guessed pin is no pin.
+ * spelling of each. A payload that is almost right is refused, never repaired --
+ * a guessed pin is no pin -- and no refusal repeats any of it.
  */
 object PairingPayload {
     sealed interface Result
@@ -55,6 +55,9 @@ object PairingPayload {
 
     const val PREFIX = "multitop://pair?"
     const val VERSION = "1"
+
+    /** The one answer to a text that is not whole: it never repeats the text, a piece of which can be the token. */
+    const val BROKEN = "The pairing text is cut or has extra text. Copy all of it again."
     private val FIELDS = setOf("v", "addr", "token", "sha256", "cert")
     private val TOKEN = Regex("[0-9a-f]{64}")
     private val NAME = Regex("[A-Za-z0-9.-]+")
@@ -66,15 +69,16 @@ object PairingPayload {
 
     fun parse(text: String): Result {
         val payload = text.trim()
-        if (!payload.startsWith(PREFIX)) return Refused("not a multitop pairing string (expected $PREFIX...)")
+        if (!payload.startsWith(PREFIX)) {
+            val holdsOne = PREFIX in payload || "&token=" in payload
+            return Refused(if (holdsOne) BROKEN else "not a multitop pairing string (expected $PREFIX...)")
+        }
         val fields = mutableMapOf<String, String>()
         for (part in payload.removePrefix(PREFIX).split('&')) {
             val key = part.substringBefore('=', missingDelimiterValue = "")
-            if (key !in FIELDS) return Refused("unknown or malformed field: ${part.substringBefore('=')}")
-            if (fields.put(key, part.substringAfter('=')) != null) return Refused("field given twice: $key")
+            if (key !in FIELDS || fields.put(key, part.substringAfter('=')) != null) return Refused(BROKEN)
         }
-        FIELDS.firstOrNull { it !in fields }?.let { return Refused("missing field: $it") }
-        return fromFields(fields)
+        return if (fields.size < FIELDS.size) Refused(BROKEN) else fromFields(fields)
     }
 
     /**
@@ -96,11 +100,8 @@ object PairingPayload {
         val address = address(fields.getValue("addr"))
         val cert = certificate(fields.getValue("cert"))
         return when {
-            version != VERSION -> Refused("unsupported pairing version $version (this app reads $VERSION)")
-            !TOKEN.matches(token) -> Refused("token must be 64 lowercase hex digits")
-            pin == null -> Refused("sha256 must be 64 lowercase hex digits, without colons")
-            address == null -> Refused("addr must be <host>:<port> with a port from 1 to $MAX_PORT")
-            cert == null -> Refused("cert is not an X.509 certificate in unpadded base64url")
+            version != VERSION -> Refused("the pairing text is of another version (this app reads version $VERSION)")
+            !TOKEN.matches(token) || pin == null || address == null || cert == null -> Refused(BROKEN)
             !pin.matches(cert) -> Refused("sha256 does not match cert: the pairing string is damaged or altered")
             else -> Parsed(Pairing(address.first, address.second, token, cert))
         }
@@ -108,10 +109,13 @@ object PairingPayload {
 
     private fun certificate(text: String): X509Certificate? {
         if (!BASE64URL.matches(text)) return null
-        val der = Base64.getUrlDecoder().decode(text)
         return try {
+            val der = Base64.getUrlDecoder().decode(text)
             CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(der)) as? X509Certificate
         } catch (_: CertificateException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            // The right letters, but a length no base64 has: a text cut inside the certificate.
             null
         }
     }

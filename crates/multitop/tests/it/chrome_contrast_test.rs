@@ -166,7 +166,7 @@ mod views {
 
     pub fn stats() -> (Mode, Payload) {
         let snapshot = Snapshot {
-            host: "srv-alpha (10.0.0.1)".into(),
+            host: "srv-alpha (192.0.2.1)".into(),
             agent_version: "0.0.0".into(),
             cpu_pct: 42.0,
             cpu_mhz: Some(3600.0),

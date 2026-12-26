@@ -85,7 +85,7 @@ class PairingStoreTest {
     fun `a sealed string the pairing rules refuse is unreadable, with the rule's reason`() {
         file().writeBytes(AesGcmSealer { key }.seal("multitop://pair?v=2".toByteArray()))
         val loaded = store().load()
-        assertTrue(loaded is PairingStore.Loaded.Unreadable && loaded.reason.contains("field"), "$loaded")
+        assertTrue(loaded is PairingStore.Loaded.Unreadable && loaded.reason == PairingPayload.BROKEN, "$loaded")
     }
 
     @Test

@@ -71,7 +71,7 @@ fn disk_answer() -> Value {
 /// two instances it declares.
 fn facts_answer() -> Value {
     json!({
-        "hostname": "storage",
+        "hostname": "archive",
         "kernel": "7.0.0-38-generic",
         "arch": "x86_64",
         "uptime_s": 54_745,
@@ -143,7 +143,7 @@ pub(super) fn snapshot() -> Snapshot {
 /// The frame of `snapshot`, as plain lines.
 pub(super) fn frame(s: &Snapshot) -> Vec<String> {
     plain(&render(
-        "storage (192.168.0.90)",
+        "archive (198.51.100.8)",
         &OpsState::Ready(Box::new(s.clone())),
         100,
         40,
@@ -256,16 +256,16 @@ fn the_disk_line_says_how_full_the_machine_is() {
 #[test]
 fn the_machine_gets_its_name_beside_its_address() {
     let server = crate::config::Server {
-        host: "192.168.0.90".into(),
-        name: Some("storage".into()),
+        host: "198.51.100.8".into(),
+        name: Some("archive".into()),
         ..crate::config::Server::blank(crate::config::Origin::Servers)
     };
-    assert_eq!(banner(&server), "storage (192.168.0.90)");
+    assert_eq!(banner(&server), "archive (198.51.100.8)");
     let unnamed = crate::config::Server {
-        host: "192.168.0.90".into(),
+        host: "198.51.100.8".into(),
         ..crate::config::Server::blank(crate::config::Origin::Servers)
     };
-    assert_eq!(banner(&unnamed), "192.168.0.90");
+    assert_eq!(banner(&unnamed), "198.51.100.8");
 }
 
 #[test]

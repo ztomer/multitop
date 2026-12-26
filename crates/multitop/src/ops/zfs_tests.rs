@@ -17,11 +17,11 @@ use crate::mcp::fake::{discover_absent, serve, tools, Reply};
 
 const NOW: i64 = 1_790_170_000;
 
-/// The reason `.158`'s `mcp_host` publishes for a host with no ZFS.
+/// The reason `host-c`'s `mcp_host` publishes for a host with no ZFS.
 const NO_ZFS: &str = "no ZFS on this host: no /usr/sbin/zpool";
 
 /// The pools of a host whose pool0 lost a member (the 2026-10-19 incident on
-/// `.90`), as `zfs.health` published them.
+/// `host-b`), as `zfs.health` published them.
 fn broken_pools() -> Value {
     json!({"pools": [
         {"name": "pool0", "state": "SUSPENDED", "action": "attach the missing device",
@@ -33,7 +33,7 @@ fn broken_pools() -> Value {
     ]})
 }
 
-/// The pools of a healthy host, as `.33` published them.
+/// The pools of a healthy host, as `host-a` published them.
 fn healthy_pools() -> Value {
     json!({"pools": [
         {"name": "pool0", "state": "ONLINE", "action": "", "msg": "", "scan": "scrub repaired 0B",
@@ -125,7 +125,7 @@ fn the_pool_state_is_read_from_the_tool_never_re_derived() {
 
 #[tokio::test]
 async fn a_host_that_serves_the_tool_is_named_and_its_pools_are_shown() {
-    // `.33`: the tool is listed, so it is asked, and its answer is the fact.
+    // `host-a`: the tool is listed, so it is asked, and its answer is the fact.
     let (snap, seen) = gather_from(
         &["health.list", "cron.status", ZFS_TOOL],
         &[],
@@ -143,7 +143,7 @@ async fn a_host_that_serves_the_tool_is_named_and_its_pools_are_shown() {
     s.health = Part::Absent("no health suite on this machine".into());
     s.cron = Part::Absent("no jobs".into());
     let f = plain(&render(
-        "media-server",
+        "gallery-host",
         &OpsState::Ready(Box::new(s)),
         80,
         40,
@@ -162,7 +162,7 @@ async fn a_host_that_serves_the_tool_is_named_and_its_pools_are_shown() {
 
 #[tokio::test]
 async fn a_host_without_the_tool_says_why_it_is_absent() {
-    // `.158`: no ZFS, so the tool is not listed and the server says why.
+    // `host-c`: no ZFS, so the tool is not listed and the server says why.
     let (snap, seen) = gather_from(
         &["health.list", "cron.status"],
         &[(ZFS_TOOL, NO_ZFS)],
@@ -181,7 +181,7 @@ async fn a_host_without_the_tool_says_why_it_is_absent() {
     s.health = Part::Absent("no health suite on this machine".into());
     s.cron = Part::Absent("no jobs".into());
     let f = plain(&render(
-        "pihole",
+        "dnsbox",
         &OpsState::Ready(Box::new(s)),
         80,
         40,
@@ -205,7 +205,7 @@ async fn a_pool_that_is_not_whole_is_visible_not_merely_listed() {
     s.health = Part::Absent("no health suite on this machine".into());
     s.cron = Part::Absent("no jobs".into());
     let f = plain(&render(
-        "storage",
+        "archive",
         &OpsState::Ready(Box::new(s)),
         80,
         40,
@@ -246,7 +246,7 @@ async fn an_answer_that_cannot_be_read_says_so_and_hides_nothing() {
         Part::Failed("zpool status failed (-32603)".into())
     );
     let f = plain(&render(
-        "storage",
+        "archive",
         &OpsState::Ready(Box::new(snap)),
         80,
         40,

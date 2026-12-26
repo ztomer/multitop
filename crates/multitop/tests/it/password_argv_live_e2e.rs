@@ -3,7 +3,7 @@
 //! `#[ignore]`d: needs a real host reachable over SSH with key auth. Run with
 //!
 //! ```text
-//! MULTITOP_LIVE_HOST=192.168.0.33 MULTITOP_LIVE_USER=ztomer \
+//! MULTITOP_LIVE_HOST=198.51.100.5 MULTITOP_LIVE_USER=ztomer \
 //!   cargo test --release -p multitop --test it password_argv_live_e2e:: -- --ignored --nocapture
 //! ```
 //!

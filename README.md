@@ -44,27 +44,35 @@ multitop
 ## Quick start
 
 ```bash
-# Monitor your local machine standalone as a top replacement (no SSH or config required):
+# This machine, as a top replacement: no SSH, no config file:
 multitop --local-only
 
-# Monitor specified remote servers directly via CLI (bypasses config.toml):
-multitop --remote 192.168.0.33,192.168.0.34
+# The same from the repo, without installing:
+./build.sh
+./multitop --local-only
+```
 
-# Include local machine alongside remote servers without a config file:
-multitop --local --remote 192.168.0.33
+### Your own servers
 
-# Or monitor remote servers via config file (~/.config/multitop/config.toml):
+The addresses here are examples; put in your own.
+
+```bash
+# Servers named on the command line (config.toml is not read):
+multitop --remote 198.51.100.5,198.51.100.6
+
+# This machine beside them:
+multitop --local --remote 198.51.100.5
+
+# Or keep them in a config file (~/.config/multitop/config.toml):
 mkdir -p ~/.config/multitop
 cp config.example.toml ~/.config/multitop/config.toml
-# edit it with your server list
+# uncomment the server in it, put in your own, then:
+multitop
+```
 
-# Build locally and run from the repo:
-./build.sh
-./multitop
+### The Ops view as a job
 
-# Or install to Homebrew's bindir and run from anywhere:
-./install.sh
-
+```bash
 # Run the Ops poll as a job, and install the launchd agent that runs it.
 # The agent paces ITSELF by the cadence the estate publishes, so the
 # installed job carries no interval at all:
@@ -75,7 +83,7 @@ multitop --ops-agent       # the agent: pass, wait the published cadence, again
 # Print the Ops frame for one host, uncoloured: the lines the Ops view
 # draws, from this client's own answers. The other client's parity check
 # reads it:
-multitop --ops-frame beelink
+multitop --ops-frame gallery
 ```
 
 ## What you see
@@ -208,12 +216,12 @@ multitop-agent --help
 banner_style = "plain"
 
 [[servers]]
-host = "192.168.0.33"
+host = "198.51.100.5"
 port = 22            # optional, default 22
 user = ""            # optional
-# The machine's name, as you know it ("beelink"). The Ops view's banner says it
+# The machine's name, as you know it ("gallery"). The Ops view's banner says it
 # beside the address; without it the banner says the address alone.
-# name = "beelink"
+# name = "gallery"
 # The command runs as the SSH user, so it needs its own `sudo`. Without it apt
 # exits 100 with "are you root?" -- the per-host sudo password does not save
 # you, because the preamble authenticates sudo and the command then runs

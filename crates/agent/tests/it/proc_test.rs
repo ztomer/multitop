@@ -261,8 +261,8 @@ fn pid_stat_empty_comm() {
 
 #[test]
 fn host_info_uses_supplied_ip() {
-    let r = host_info(Some("192.168.0.33"));
-    assert!(r.contains("192.168.0.33"), "{r}");
+    let r = host_info(Some("198.51.100.5"));
+    assert!(r.contains("198.51.100.5"), "{r}");
     assert!(r.ends_with(')'), "{r}");
 }
 

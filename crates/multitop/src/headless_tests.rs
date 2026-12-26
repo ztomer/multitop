@@ -18,8 +18,8 @@ const NOW: i64 = 1_790_170_000;
 /// A host, as the config carries it.
 fn server() -> config::Server {
     config::Server {
-        host: "192.168.0.33".into(),
-        name: Some("beelink".into()),
+        host: "198.51.100.5".into(),
+        name: Some("gallery".into()),
         port: 22,
         user: "ztomer".into(),
         mcp: Some("/srv/media_server/bin/mcp_host --root /srv/media_server".into()),
@@ -69,11 +69,11 @@ fn cached(dir: &std::path::Path) -> (PathBuf, Cache) {
 fn the_frame_is_printed_for_a_host() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let (config_path, _cache) = cached(dir.path());
-    let lines = ops_frame_lines(&[server()], &config_path, "beelink")
+    let lines = ops_frame_lines(&[server()], &config_path, "gallery")
         .expect("the frame is printed for the host's name");
     let said = lines.join("\n");
     assert!(
-        said.contains(&multitop_agent::fmt::fullwidth("beelink")),
+        said.contains(&multitop_agent::fmt::fullwidth("gallery")),
         "the frame does not name the host: {said}"
     );
     assert!(
@@ -92,7 +92,7 @@ fn the_frame_is_printed_for_a_host() {
 fn the_frame_is_uncoloured() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let (config_path, _cache) = cached(dir.path());
-    let lines = ops_frame_lines(&[server()], &config_path, "beelink").expect("the frame");
+    let lines = ops_frame_lines(&[server()], &config_path, "gallery").expect("the frame");
     for line in &lines {
         assert!(
             !line.contains('\u{1b}'),
@@ -108,9 +108,9 @@ fn the_frame_is_uncoloured() {
 fn the_host_is_found_by_its_name_or_its_address() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let (config_path, _cache) = cached(dir.path());
-    let by_name = ops_frame_lines(&[server()], &config_path, "beelink").expect("by name");
+    let by_name = ops_frame_lines(&[server()], &config_path, "gallery").expect("by name");
     let by_address =
-        ops_frame_lines(&[server()], &config_path, "192.168.0.33").expect("by address");
+        ops_frame_lines(&[server()], &config_path, "198.51.100.5").expect("by address");
     assert_eq!(by_name, by_address, "the same host, the same frame");
 }
 
@@ -131,9 +131,9 @@ fn a_host_that_is_not_configured_is_refused() {
 fn a_host_with_no_answer_has_no_frame() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let config_path = dir.path().join("config.toml");
-    let why = ops_frame_lines(&[server()], &config_path, "beelink")
+    let why = ops_frame_lines(&[server()], &config_path, "gallery")
         .expect_err("a host with no answer has no frame");
-    assert!(why.contains("beelink"), "the refusal names the host: {why}");
+    assert!(why.contains("gallery"), "the refusal names the host: {why}");
 }
 
 // ---------------------------------------------------------------- --serve
@@ -191,7 +191,7 @@ fn the_frame_pass_exits_by_whether_it_could_draw() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let (config_path, _cache) = cached(dir.path());
     assert_eq!(
-        ops_frame_pass(&[server()], &config_path, "beelink"),
+        ops_frame_pass(&[server()], &config_path, "gallery"),
         ExitCode::SUCCESS
     );
     assert_eq!(

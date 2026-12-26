@@ -2,7 +2,7 @@
 //! sessions so that a gather does not pull the whole list every time.
 //!
 //! The Ops gather pulled the **whole catalogue** on
-//! every gather - 65,467 B on `.33`, 51,716 B on `.90`, 32,724 B on `.158`,
+//! every gather - 65,467 B on `host-a`, 51,716 B on `host-b`, 32,724 B on `host-c`,
 //! measured - and the list is the SAME list every time: it changes at a
 //! RELEASE, not every gather. At the estate's own sampling rate that is
 //! the same catalogue, over and over, hundreds of times a day.

@@ -9,7 +9,7 @@
 //! fact of its own.
 //!
 //! The rows that come from an INSTANCE carry the instance's name, because a
-//! machine may run several roots (`.90` runs the storage root and the solver
+//! machine may run several roots (`host-b` runs the storage root and the solver
 //! root) and a row that does not say which root it came from cannot be
 //! attributed to either.
 

@@ -54,14 +54,14 @@ SSH_BASE = [
 ORACLE_CMD = "/bin/ls -1 /etc"
 REMOTE_AGENT = "/tmp/multitop-agent-livetest"
 
-#: Hosts to exercise, as `user@host:arch`. Overridable so this is not pinned to
-#: one person's network; a configured host without an agent or a connection is
-#: an error with the reason, never a skip and never quietly passed.
-DEFAULT_HOSTS = "ztomer@192.168.0.33:x86_64,ztomer@192.168.0.90:x86_64,ztomer@192.168.0.158:aarch64"
-
 
 def hosts():
-    raw = os.environ.get("MULTITOP_LIVE_HOSTS", DEFAULT_HOSTS)
+    """Hosts to exercise: MULTITOP_LIVE_HOSTS, as `user@host:arch`, comma-separated.
+
+    No default: the repo is public and names nobody's network. None set, or one
+    without an agent or a connection, is an error with the reason, never a skip.
+    """
+    raw = os.environ.get("MULTITOP_LIVE_HOSTS", "")
     out = []
     for entry in filter(None, (e.strip() for e in raw.split(","))):
         target, _, arch = entry.partition(":")
@@ -130,7 +130,7 @@ def preflight(host_list, agent_for, reachable):
     purpose; nothing narrows it by accident.
     """
     if not host_list:
-        return ["no live hosts configured (MULTITOP_LIVE_HOSTS is empty)"]
+        return ["no live hosts configured (set MULTITOP_LIVE_HOSTS to user@host:arch,...)"]
     problems = []
     missing = sorted({arch for _, arch in host_list if agent_for(arch) is None})
     if missing:

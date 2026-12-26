@@ -86,7 +86,7 @@ fn pairing_lines(
     let Some(addr) = crate::pairing::advertised(bind, route) else {
         return format!(
             "\n  pairing string: unavailable -- {bind} names no address a phone can dial; \
-             bind a LAN address instead, e.g. --serve 192.168.1.20:{}",
+             bind a LAN address instead, e.g. --serve 203.0.113.20:{}",
             bind.port()
         );
     };

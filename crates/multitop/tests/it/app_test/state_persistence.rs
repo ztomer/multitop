@@ -31,7 +31,7 @@ fn local_server_deduplication() {
     };
     let s3 = Server {
         name: None,
-        host: "192.168.0.33".into(),
+        host: "198.51.100.5".into(),
         port: 22,
         user: String::new(),
         upgrade_cmd: None,
@@ -57,7 +57,7 @@ fn local_server_deduplication() {
 
     assert_eq!(servers.len(), 2);
     assert_eq!(servers[0].host, "127.0.0.1");
-    assert_eq!(servers[1].host, "192.168.0.33");
+    assert_eq!(servers[1].host, "198.51.100.5");
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn server_configuration_persists_without_password_fields() {
     let _keychain = isolate_keychain();
     let toml = r#"
     [[servers]]
-    host = "192.168.0.33"
+    host = "198.51.100.5"
     upgrade_cmd = "us;ud"
     "#;
 
@@ -84,7 +84,7 @@ fn server_configuration_persists_without_password_fields() {
     .unwrap();
     let updated = std::fs::read_to_string(&file).unwrap();
     let cfg2 = multitop::config::parse(&updated).unwrap();
-    assert_eq!(cfg2.servers[0].host, "192.168.0.33");
+    assert_eq!(cfg2.servers[0].host, "198.51.100.5");
     assert!(!updated.contains("sudo_password"));
     let _ = std::fs::remove_dir_all(&dir);
 }

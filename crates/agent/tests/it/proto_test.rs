@@ -25,7 +25,7 @@ fn snapshot() -> Snapshot {
     Snapshot {
         cpu_mhz: Some(3600.0),
         proc_names: Vec::new(),
-        host: "web-01 (10.0.0.4)".into(),
+        host: "web-01 (192.0.2.4)".into(),
         agent_version: "9.9.9".into(),
         cpu_pct: 42.5,
         // One core with a temperature and one without: the absent case is

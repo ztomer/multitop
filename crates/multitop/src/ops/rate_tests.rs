@@ -282,7 +282,7 @@ fn the_frame_warns_when_the_client_cannot_keep_up() {
     let mut s = snapshot_with(h);
     s.sampled_every_s = 450;
     let frame = super::tests::plain(&super::render::render(
-        "media-server",
+        "gallery-host",
         &OpsState::Ready(Box::new(s)),
         100,
         40,

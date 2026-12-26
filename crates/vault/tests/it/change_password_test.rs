@@ -20,7 +20,7 @@ use multitop_vault::format::VaultHeader;
 use multitop_vault::{Vault, VaultConfig, VaultError};
 use secrecy::{ExposeSecret, SecretString};
 
-const HOST: &str = "ztomer@192.168.0.33:22";
+const HOST: &str = "ztomer@198.51.100.5:22";
 
 /// A fresh scratch path for the vault; the helpers here report through
 /// `Result` and the `#[test]` callers unwrap (a helper is outside clippy's

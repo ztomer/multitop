@@ -200,8 +200,8 @@ fn an_unreachable_tcp_endpoint_is_an_error() {
 #[test]
 fn docker_host_selects_the_transport() {
     assert_eq!(
-        DockerEndpoint::from_docker_host(Some("tcp://10.0.0.1:2375")),
-        DockerEndpoint::Tcp("tcp://10.0.0.1:2375".into())
+        DockerEndpoint::from_docker_host(Some("tcp://192.0.2.1:2375")),
+        DockerEndpoint::Tcp("tcp://192.0.2.1:2375".into())
     );
     assert_eq!(
         DockerEndpoint::from_docker_host(Some("unix:///run/user/1000/docker.sock")),

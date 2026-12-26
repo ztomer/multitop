@@ -20,13 +20,13 @@ class OverviewJsonTest {
     fun `a host row reads every field, and an unread host has no health`() {
         val rows =
             OverviewJson.hosts(
-                """[{"breaching":false,"has_snapshot":true,"health":87,"host":"192.168.0.33","name":"beelink",""" +
+                """[{"breaching":false,"has_snapshot":true,"health":87,"host":"198.51.100.5","name":"gallery",""" +
                     """"port":22,"reachable":true,"user":""},""" +
                     """{"breaching":false,"has_snapshot":false,"health":null,"host":"nas","name":null,""" +
                     """"port":2222,"reachable":false,"user":"root"}]""",
             )
-        assertEquals(HostRow("192.168.0.33", "beelink", 22, true, 87, false, true), rows[0])
-        assertEquals("beelink", rows[0].label)
+        assertEquals(HostRow("198.51.100.5", "gallery", 22, true, 87, false, true), rows[0])
+        assertEquals("gallery", rows[0].label)
         assertNull(rows[1].health)
         assertEquals("nas", rows[1].label)
     }

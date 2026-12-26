@@ -127,7 +127,7 @@ async fn importing_ssh_hosts_leaves_the_custom_panels_as_written() {
     h.press(KeyCode::Char('e'));
     h.press(KeyCode::Char('i'));
     assert!(h.notice().contains("Imported 1 host"), "{}", h.notice());
-    h.assert_panels_untouched(&["media", "10.0.0.1"]);
+    h.assert_panels_untouched(&["media", "192.0.2.1"]);
 }
 
 /// A file with no `[[servers]]` does not load, so the last one stays, however

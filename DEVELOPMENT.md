@@ -339,8 +339,10 @@ Python live suites, `tests/test_*_live.py`, with `MULTITOP_LIVE=1`) and
 `MULTITOP_TEST_SSH_*` variables above); `make -k test-all` runs both even when
 the first fails.
 `tests/test_exec_live.py` uploads the cross-built agents to the hosts in
-`MULTITOP_LIVE_HOSTS` (`user@host:arch`, comma-separated); a missing agent or an
-unreachable host is an error, never a skip. A bare `pytest tests/` (the hook,
+`MULTITOP_LIVE_HOSTS` (`user@host:arch`, comma-separated). It has no default, as
+the repo names nobody's network: no host, a missing agent or an unreachable host
+is an error, never a skip. The Ops view's live tests take theirs from the
+`MULTITOP_LIVE_*` variables at the head of `ops_live_test.rs`. A bare `pytest tests/` (the hook,
 the push gate, CI) does not collect those files at all (`tests/conftest.py`).
 
 ```bash

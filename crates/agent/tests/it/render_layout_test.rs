@@ -50,7 +50,7 @@ fn snap() -> Snapshot {
 fn full(cores: usize, procs: usize, cols: usize) -> Snapshot {
     let _ = cols;
     Snapshot {
-        host: "host (10.0.0.1)".into(),
+        host: "host (192.0.2.1)".into(),
         cores: (0..cores).map(|i| (i, 50.0, None)).collect(),
         mem: Usage {
             total: 1 << 31,

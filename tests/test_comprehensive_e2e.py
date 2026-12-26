@@ -52,7 +52,7 @@ class ComprehensiveE2E(unittest.TestCase):
         with open(self.config_path, "w") as f:
             f.write(
                 '[[servers]]\nhost="127.0.0.1"\nport=22\nuser="ztomer"\n'
-                '[[servers]]\nhost="192.168.0.33"\nport=22\nuser="ztomer"\n'
+                '[[servers]]\nhost="198.51.100.5"\nport=22\nuser="ztomer"\n'
             )
         self.session = TmuxSession(self.binary, self.config_path, size=(140, 40), tag="comprehensive")
         try:
@@ -185,12 +185,12 @@ class ComprehensiveE2E(unittest.TestCase):
         # `is_breaching_with_vault` also counts a locked vault (app-wide, so
         # it marks every host that has a snapshot), and a host whose first
         # snapshot has not arrived never breaches. Naming 127.0.0.1 therefore
-        # failed whenever only the Beelink had reported (2026-10-10: Beelink
+        # failed whenever only the Gallery had reported (2026-10-10: Gallery
         # alone, at 0% CPU / 36% MEM / 39% DSK). Which host breaches is pinned
         # by `health.rs`'s own tests; here the claim is only that what survives
         # the filter is a configured host.
         self.assertTrue(
-            "127.0.0.1" in s or "192.168.0.33" in s,
+            "127.0.0.1" in s or "198.51.100.5" in s,
             "a breaching host must stay visible under the unhealthy filter",
         )
         self.session.send("Escape")

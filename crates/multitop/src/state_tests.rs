@@ -164,15 +164,15 @@ fn layout_state_roundtrip() {
     let config_path = temp_dir.join("config.toml");
 
     let mut views = BTreeMap::new();
-    views.insert("ztomer@192.168.0.33:22".to_string(), "docker".to_string());
-    views.insert("ztomer@192.168.0.90:22".to_string(), "fetch".to_string());
+    views.insert("ztomer@198.51.100.5:22".to_string(), "docker".to_string());
+    views.insert("ztomer@198.51.100.8:22".to_string(), "fetch".to_string());
 
     let state = AppState {
         last_update: None,
         upgrade_started_at: None,
         hosts: BTreeMap::new(),
-        selected_host: Some("ztomer@192.168.0.33:22".to_string()),
-        filter_query: Some("beelink".to_string()),
+        selected_host: Some("ztomer@198.51.100.5:22".to_string()),
+        filter_query: Some("gallery".to_string()),
         sort: Some("mem".to_string()),
         views,
         saved_filters: Vec::new(),
@@ -184,12 +184,12 @@ fn layout_state_roundtrip() {
     assert_eq!(loaded.state, state);
     assert_eq!(
         loaded.state.selected_host.as_deref(),
-        Some("ztomer@192.168.0.33:22")
+        Some("ztomer@198.51.100.5:22")
     );
-    assert_eq!(loaded.state.filter_query.as_deref(), Some("beelink"));
+    assert_eq!(loaded.state.filter_query.as_deref(), Some("gallery"));
     assert_eq!(loaded.state.sort.as_deref(), Some("mem"));
     assert_eq!(loaded.state.views.len(), 2);
-    assert_eq!(loaded.state.views["ztomer@192.168.0.33:22"], "docker");
+    assert_eq!(loaded.state.views["ztomer@198.51.100.5:22"], "docker");
 
     let _ = std::fs::remove_dir_all(&temp_dir);
 }

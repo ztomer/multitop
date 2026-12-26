@@ -22,14 +22,14 @@ show_sparklines = false
 
 # The media server. Reboots on Sundays.
 [[servers]]
-host = "192.168.0.33"
+host = "198.51.100.5"
 port = 22
 user = "ztomer"
 upgrade_cmd = "us;ud"
 
 # Spare box; upgrade_cmd deliberately omitted.
 [[servers]]
-host = "192.168.0.90"
+host = "198.51.100.8"
 port = 22
 user = "ztomer"
 "#;
@@ -65,7 +65,7 @@ fn annotated() -> Vec<Server> {
 fn a_list_with_no_servers_row_is_refused_and_the_file_kept() {
     let path = scratch("none").expect("a scratch dir");
     std::fs::write(&path, ANNOTATED).unwrap();
-    let mut given = server("192.168.0.33", None);
+    let mut given = server("198.51.100.5", None);
     given.origin = multitop::config::Origin::CommandLine;
 
     let refused = save_servers(
@@ -88,9 +88,9 @@ fn saving_servers_keeps_comments_and_other_settings() {
         &path,
         &annotated(),
         &[
-            server("192.168.0.33", Some("us;ud")),
-            server("192.168.0.90", None),
-            server("192.168.0.158", Some("./update_sys.sh")),
+            server("198.51.100.5", Some("us;ud")),
+            server("198.51.100.8", None),
+            server("198.51.100.21", Some("./update_sys.sh")),
         ],
         &multitop::state::Durability::Sync,
     )
@@ -114,7 +114,7 @@ fn saving_servers_keeps_comments_and_other_settings() {
     // And the edit itself took effect.
     let cfg = multitop::config::parse(&after).unwrap();
     assert_eq!(cfg.servers.len(), 3);
-    assert_eq!(cfg.servers[2].host, "192.168.0.158");
+    assert_eq!(cfg.servers[2].host, "198.51.100.21");
     assert_eq!(cfg.servers[1].upgrade_cmd, None);
 
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
@@ -128,7 +128,7 @@ fn removing_a_server_keeps_the_remaining_comments() {
     save_servers(
         &path,
         &annotated(),
-        &[server("192.168.0.90", None)],
+        &[server("198.51.100.8", None)],
         &multitop::state::Durability::Sync,
     )
     .unwrap();
@@ -140,7 +140,7 @@ fn removing_a_server_keeps_the_remaining_comments() {
     );
     let cfg = multitop::config::parse(&after).unwrap();
     assert_eq!(cfg.servers.len(), 1);
-    assert_eq!(cfg.servers[0].host, "192.168.0.90");
+    assert_eq!(cfg.servers[0].host, "198.51.100.8");
 
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }

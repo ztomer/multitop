@@ -107,7 +107,7 @@ fn only_loopback_binds_stay_plain() {
     for tls in [
         "0.0.0.0:8080",
         "[::]:8080",
-        "192.168.1.20:8443",
+        "203.0.113.20:8443",
         "[fd00::20]:8443",
     ] {
         assert!(needs_tls(tls.parse().unwrap()), "{tls}");

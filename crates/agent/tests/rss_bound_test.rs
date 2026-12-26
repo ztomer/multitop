@@ -3,7 +3,7 @@
 //!
 //! The agent samples every two seconds for as long as a client is connected --
 //! hours, on a server. On 2026-11-01 the shipped agent was found at 13.6 MB on
-//! .33 and growing. Nothing was leaked in Rust's sense: every
+//! host-a and growing. Nothing was leaked in Rust's sense: every
 //! tick freed what it allocated. But every tick allocated a fresh `String` per
 //! process -- for the scan, for the name list the filter searches, and again
 //! for a clone of that list to encode it -- and then a fresh packet buffer that
@@ -61,7 +61,7 @@ unsafe impl GlobalAlloc for Counting {
 static GLOBAL: Counting = Counting;
 
 /// Name stems of the lengths a server's process table holds, from the census of
-/// the .33 agent's heap -- the kernel's 15-byte cap included.
+/// the host-a agent's heap -- the kernel's 15-byte cap included.
 const NAMES: &[&str] = &[
     "containerd-shim",
     "s6-supervise",
@@ -87,7 +87,7 @@ const NAMES: &[&str] = &[
 
 /// How many distinct names the fake server runs. Distinct matters: the list the
 /// filter searches is deduplicated, so twenty names repeated would never fill
-/// a frame the way .33's hundreds of names do -- which is the frame size at
+/// a frame the way host-a's hundreds of names do -- which is the frame size at
 /// which a rebuilt packet buffer made musl grow.
 const DISTINCT_NAMES: usize = 600;
 

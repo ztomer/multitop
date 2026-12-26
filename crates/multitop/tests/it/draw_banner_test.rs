@@ -86,7 +86,7 @@ async fn the_banner_prefers_the_name_the_agent_reports() {
     // what was typed. When both are available the reported one wins.
     let _g = isolate().await;
     let mut app = App::new(vec![test_server("configured-name")]);
-    app.panels[0].last_monitor = Some(monitor_snapshot("reported-name (10.0.0.4)"));
+    app.panels[0].last_monitor = Some(monitor_snapshot("reported-name (192.0.2.4)"));
     app.panels[0].last_frame = Some(vec!["body".to_string(); 4]);
     app.panels[0].mode = Mode::Monitor;
     app.panels[0].show_frame(vec!["body".to_string(); 4]);

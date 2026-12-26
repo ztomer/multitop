@@ -15,6 +15,25 @@ When its window or tmux session was closed, multitop aborted (SIGABRT, a crash r
 library shows the cursor on the way out, and reported that failure on the terminal that was gone. multitop now
 exits as it does on any other quit.
 
+### Fixed — the repo holds no private network address, and the example config monitors nobody (MON.PUBLICADDRESSES)
+
+The example config, the README, the tests and the benches carried addresses and machine names of a real home
+network. They use the addresses reserved for documentation now, and `tools/check_no_private_address.py` refuses a
+private IPv4 address in any tracked file, in the commit gate and in CI. Older commits still hold them.
+
+- The example config had three live servers, so a copy of it opened three dead panels. It has one, commented out.
+- Its settings for all panels stood under a `[[servers]]` line, where an uncommented `alert_cpu` belonged to that
+  server and did nothing. They stand above the servers now.
+- The live tests and the ssh benchmark have no default host: they take it from the environment and say which
+  variable is missing.
+
+### Fixed — a broken pairing text on the phone gives one plain sentence, and never repeats the text (MON.PUBLICADDRESSES)
+
+A cut or doubled paste was answered with a piece of itself, which could be a piece of the token. The app now says
+"The pairing text is cut or has extra text. Copy all of it again." A text cut inside the certificate at some
+lengths crashed the app; it gets the same sentence. `multitop --serve` no longer repeats a piece of a hand-written
+token either.
+
 ## v0.73.0 — Saving servers in Settings leaves panels, hidden rows and command-line hosts alone, and a push builds less _(2026-12-23)_
 
 ### Fixed — Settings no longer writes hosts from the command line into the config file (MON.SAVECLIHOSTS)
@@ -664,7 +683,7 @@ quitting. It is now one `QuitState` (running, armed, requested) whose moves are
   optional `ca` PEM. Token and roots apply to that origin only; FCM and any
   other endpoint see neither. Without the file nothing changes.
 - Why: ntfy.sh answers 507 when the sender and the phone share one public
-  address, so the fleet runs its own ntfy - `deny-all`, under the media.home
+  address, so the fleet runs its own ntfy - `deny-all`, under the fleet's
   private CA - and the push client could reach neither before this.
 
 ## v0.68.0 — alerts reach the phone: UnifiedPush first, FCM after it _(2026-11-08)_
@@ -910,7 +929,7 @@ quitting. It is now one `QuitState` (running, armed, requested) whose moves are
 - **THE CADENCE IT FOLLOWS, AND WHERE IT READ IT FROM** — the agent's own
   log line, every cycle:
   `tick every 7.4 min (445 s) · the shortest cadence any host published:
-  every 15 min (900 s), read from health://latest on 192.168.0.33, 5 s ago`
+  every 15 min (900 s), read from health://latest on 198.51.100.5, 5 s ago`
   — the `900 s` is the estate's own published cadence (`cadence_s` in
   `health://latest`), not a number this repo carries, and the client keeps
   it at `rule_every_s: 450` — so its own warning does not fire.
@@ -1063,15 +1082,15 @@ quitting. It is now one `QuitState` (running, armed, requested) whose moves are
 - **THE ESTATE'S HALF OF THE BYTES**: the digest costs **+105 B per
   session per host** on the wire — measured on the live estate, the
   `server/discover` answer grew by exactly that on every host when the
-  fleet shipped v1.99.21: **667 → 772 B** on `.33`, **1,097 → 1,202 B** on
-  `.90`, **1,711 → 1,816 B** on `.158` — and it saves the **149,997 B a
+  fleet shipped v1.99.21: **667 → 772 B** on `host-a`, **1,097 → 1,202 B** on
+  `host-b`, **1,711 → 1,816 B** on `host-c` — and it saves the **149,997 B a
   gather** the version inference forced at every release: the three
-  `tools/list` answers, 65,557 B on `.33`, 51,716 B on `.90`, 32,724 B on
-  `.158`. A release that touched no tool table now costs **315 B** (three
+  `tools/list` answers, 65,557 B on `host-a`, 51,716 B on `host-b`, 32,724 B on
+  `host-c`. A release that touched no tool table now costs **315 B** (three
   digests) instead of **149,997 B** (three catalogues): **149,682 B a
   gather saved.**
 - **THE CLIENT'S HALF, ON DISK**: the kept list grows by **87 B per host**
-  (672 → 759 B on `.33` — the 71-byte digest and the JSON around it) and
+  (672 → 759 B on `host-a` — the 71-byte digest and the JSON around it) and
   the answer the poll keeps grows by **108 B per host per gather** (its
   catalogue field, 39 → 147 B — it now carries the proof). Neither is on
   the wire.
@@ -1086,7 +1105,7 @@ quitting. It is now one `QuitState` (running, armed, requested) whose moves are
   while this was being written, and the lists this client had kept under
   the older servers carried **no digest** — so they were put aside ONCE
   (the one path where a kept copy cannot be checked at all), and the
-  digest was remembered with the list from then on. Measured on `.158`:
+  digest was remembered with the list from then on. Measured on `host-c`:
   the answer said `Relisted/Uncheckable` and the frame said *"the kept
   list carried no digest to check against"*; the next session said
   *"tool list: kept 4s old (window 1h), the server's digest matches"*,
@@ -1104,7 +1123,7 @@ quitting. It is now one `QuitState` (running, armed, requested) whose moves are
 ### Added — the tool list is kept, keyed to what determines it (servers ROADMAP E61)
 - **THE OPS POLL PULLED THE WHOLE CATALOGUE, EVERY GATHER.** The list of
   tools a host offers is the biggest thing this client pulls off a host —
-  **65,467 B on `.33`**, 51,716 B on `.90`, 32,724 B on `.158`, measured on
+  **65,467 B on `host-a`**, 51,716 B on `host-b`, 32,724 B on `host-c`, measured on
   the live estate — and it is the SAME list every time: it changes at a
   RELEASE, not every six and a half minutes. At the scheduler's own rate
   (a pass every 390 s) that is **149,907 B a gather, 33.1 MB a day**, of
@@ -1148,8 +1167,8 @@ quitting. It is now one `QuitState` (running, armed, requested) whose moves are
   nothing else.
 
 ### Measured, on the live estate (2026-10-21)
-- **THE LIST, A GATHER:** `tools/list` costs **65,467 B** on `.33`,
-  **51,716 B** on `.90` and **32,724 B** on `.158` — **149,907 B** a gather
+- **THE LIST, A GATHER:** `tools/list` costs **65,467 B** on `host-a`,
+  **51,716 B** on `host-b` and **32,724 B** on `host-c` — **149,907 B** a gather
   across the estate.
 - **THE PASS, BEFORE AND AFTER**, measured on the shipped binary with a
   counting shim in front of `ssh` (`tools/measure_poll.py`): the whole
@@ -1243,7 +1262,7 @@ quitting. It is now one `QuitState` (running, armed, requested) whose moves are
 
 ### Measured, on the live estate (2026-10-21)
 - **THE CADENCE IS PUBLISHED, on all three hosts:** `cadence_s: 900`,
-  `cadence: "every 15 min"` (`.33`, `.90` and `.158`, read over ssh with
+  `cadence: "every 15 min"` (`host-a`, `host-b` and `host-c`, read over ssh with
   `resources/read health://latest`). The client's rate is therefore
   **450 s**, and the answers say so: `rule_every_s: 450`.
 - **THE GATHERS A DAY: 221** per host — the launchd agent's tick is 390 s
@@ -1251,13 +1270,13 @@ quitting. It is now one `QuitState` (running, armed, requested) whose moves are
   **390–391 s** between them), against the rule's own floor of 192
   (450 s).
 - **THE BYTES A DAY: 60.3 MB** across the estate, from **153,111 B**
-  (`.33`), **77,273 B** (`.90`) and **42,341 B** (`.158`) per gather —
+  (`host-a`), **77,273 B** (`host-b`) and **42,341 B** (`host-c`) per gather —
   measured with `python3 tools/measure_gather.py <label> <ssh-target>
   <mcp-command>`, which asks the host's own `mcp_host` over ssh for exactly
   the requests the gather makes and counts the bytes each reply crossed the
   wire for.
-- **THE FRAME FOR A HOST WITH NO DECLARATION** (`.158`), from
-  `multitop --ops-frame pihole`:
+- **THE FRAME FOR A HOST WITH NO DECLARATION** (`host-c`), from
+  `multitop --ops-frame dnsbox`:
   `· vpn        no tunnel on this machine: adguard_server, no declaration`
   — where it read *"no Docker on this machine: no daemon socket; the
   machine's instance declaration is missing or unreadable
@@ -1293,7 +1312,7 @@ quitting. It is now one `QuitState` (running, armed, requested) whose moves are
   through a cycle says so, rather than carrying a rate it did not keep.
 
 ### Measured, on the live estate (2026-10-21, after the fix)
-- **The gathers:** every **390–450 s** on `.33` (measured: 406 s between
+- **The gathers:** every **390–450 s** on `host-a` (measured: 406 s between
   two gathers), against the retired rate's 30 s.
 - **The answer carries 450 s**, so the aliasing warning stays silent
   because the client IS inside the rule — and it fires the moment the
@@ -1336,14 +1355,14 @@ quitting. It is now one `QuitState` (running, armed, requested) whose moves are
   is parsed by exactly the code that parses a live answer.
 
 ### Measured, on the live estate (2026-10-21)
-- **One gather, in bytes the host sends:** `.33` **128,455 B** (of which the
-  tool catalogue is 63,749 B), `.90` **75,574 B**, `.158` **40,988 B**.
-- **A day at the rule's rate** (192 gathers a host): `.33` **24.7 MB**,
-  `.90` **14.5 MB**, `.158` **7.9 MB** — **47.1 MB a day** for the estate,
+- **One gather, in bytes the host sends:** `host-a` **128,455 B** (of which the
+  tool catalogue is 63,749 B), `host-b` **75,574 B**, `host-c` **40,988 B**.
+- **A day at the rule's rate** (192 gathers a host): `host-a` **24.7 MB**,
+  `host-b` **14.5 MB**, `host-c` **7.9 MB** — **47.1 MB a day** for the estate,
   against **706 MB a day** at the retired 30 s rate: a fifteenth.
 - **The client:** one pass over all four hosts is **0.55 s** of wall time, so
   **1.8 min a day** — against **26 min a day** at the 30 s rate.
-- **The estate's own time** for one gather on `.33` is **15 ms** of the
+- **The estate's own time** for one gather on `host-a` is **15 ms** of the
   server's own measurement (the audit log's `ms` column), so 2.9 s a day at
   the rule's rate.
 
@@ -1463,8 +1482,8 @@ quitting. It is now one `QuitState` (running, armed, requested) whose moves are
   passes unchanged now; only the fixtures that BUILD the model changed,
   from strings to enum constructors. Three assertions were ADDED, for the
   cases the enums make explicit.
-- **On the live estate, before and after** — the Ops view against `.33`,
-  `.90` and `.158`, through the crate's own `ops::gather` and
+- **On the live estate, before and after** — the Ops view against `host-a`,
+  `host-b` and `host-c`, through the crate's own `ops::gather` and
   `ops::render::render`, the same tree built at `6bd8d73^` and at
   `6bd8d73`: **the three frames are BYTE-IDENTICAL**, every glyph with it.
 - **The two clients' vocabularies are the same WORDS** —
@@ -1492,12 +1511,12 @@ quitting. It is now one `QuitState` (running, armed, requested) whose moves are
   say the same number — and the machine's CPUs, its load and its memory, flat
   and unlabelled above the sections, the way the card keeps them.
 - **The containers, one row per stack.** A machine may run several roots
-  (`.90` runs the storage root and the solver root), so the containers are
+  (`host-b` runs the storage root and the solver root), so the containers are
   grouped by the stack they belong to, each row with its count, and the
   containers in trouble named under their stack. The server resolves the
   instance on every row; the compose project label is the fallback.
 - **The machine's name.** `[[servers]]` takes an optional `name`, and the
-  banner says it beside the address (`storage (192.168.0.90)`). A card
+  banner says it beside the address (`archive (198.51.100.8)`). A card
   titled by a ROLE ("storage") that now carries the solver's cron announces
   the wrong owner.
 - **One set of words with the other client.** The Ops view's sections are
@@ -1507,7 +1526,7 @@ quitting. It is now one `QuitState` (running, armed, requested) whose moves are
   which is the word that lies when a member is REMOVED.
 
 ### Fixed — a stated absence is not an alarm
-- A machine with no instance declaration is not a fault. `.33` — healthy,
+- A machine with no instance declaration is not a fault. `host-a` — healthy,
   one instance, no `config/instances.tsv` — read `⚠ stacks media_server: the
   machine's instance declaration is missing`. A machine with no declaration
   has one instance (itself) and says so; that is a stated absence, and alarm
@@ -1523,11 +1542,11 @@ quitting. It is now one `QuitState` (running, armed, requested) whose moves are
   member that is not ONLINE — from the tool's own structured answer, never
   from `zpool status`. A pool that is not whole is drawn with the fault and
   what ZFS says to do about it (`✗ zfs.health 1 of 1 not whole`), so the
-  2026-10-19 SUSPENDED pool on `.90` — the one thing every other view of
+  2026-10-19 SUSPENDED pool on `host-b` — the one thing every other view of
   that host called "fine" — is visible to the client that was meant to show
   it.
 - **A host that does not serve the tool says why**, in the server's own
-  words (`· zfs.health no ZFS on this host: no /usr/sbin/zpool` on `.158`),
+  words (`· zfs.health no ZFS on this host: no /usr/sbin/zpool` on `host-c`),
   never a guess and never a green "none".
 - **The section is named after the tool that answers it**, so the panel says
   whose answer it is showing.
@@ -1791,7 +1810,7 @@ it may have been failing with `command not found`.** The docs, the example confi
 and the doc comment all said the remote runs the command "in the host's login
 shell". It does not.
 
-Measured on `.33`, with a positive and a negative control:
+Measured on `host-a`, with a positive and a negative control:
 
 ```
 zsh -l            -> PATH carries /home/ztomer/.local/bin
@@ -1804,9 +1823,9 @@ where pipx adds its directory, is never read. Corrected in all three places the
 claim appeared (`config.example.toml`, `README.md`, and the `types.rs` doc
 comment) rather than the one the failing run happened to hit.
 
-Also: `.158` is not Pi-hole — it is AdGuard Home with unbound, no `pihole` CLI
-and no `pihole-FTL`. Its hostname is still `pihole`, which is what keeps the
-label alive. Nothing in this repo called it Pi-hole, so nothing changed here.
+Also: `host-c` is not Pi-hole — it is AdGuard Home with unbound, no `pihole` CLI
+and no `pihole-FTL`; only its old label says otherwise. Nothing in this repo
+called it Pi-hole, so nothing changed here.
 
 ## v0.50.0 — every theme was illegible on a light terminal _(2026-09-28)_
 
@@ -1993,7 +2012,7 @@ changed is that two of the things that certify the build were themselves wrong.
 ## v0.48.1 — "unchecked", never read as unhealthy _(2026-09-23)_
 
 ### Fixed
-- **The Ops view's containers line.** ".33: 44 running, 33 healthy" read as
+- **The Ops view's containers line.** "host-a: 44 running, 33 healthy" read as
   eleven unhealthy containers; none were - eleven declared no Docker health
   check. The line now reads "N running, all healthy", or warns "N running ·
   H healthy · U unchecked" (a container nothing checks is a gap). Unhealthy

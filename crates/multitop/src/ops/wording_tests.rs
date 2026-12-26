@@ -1,7 +1,7 @@
 //! A machine that DECLARES NOTHING is not a fault, and the Ops view's
 //! words must not read as one.
 //!
-//! `.33` and `.158` carry no `config/instances.tsv`,
+//! `host-a` and `host-c` carry no `config/instances.tsv`,
 //! so the server answers "the machine's instance declaration is missing
 //! or unreadable ...: its instances are unknown" - and the truth is
 //! "one instance: this machine, and it declares none". The routines card
@@ -76,7 +76,7 @@ fn snapshot() -> Snapshot {
 /// The frame for the machine, as plain lines.
 fn frame() -> Vec<String> {
     plain(&render(
-        "pihole",
+        "dnsbox",
         &OpsState::Ready(Box::new(snapshot())),
         120,
         40,
@@ -153,7 +153,7 @@ fn the_server_reason_is_kept_when_the_declaration_is_a_fault() {
         problem: Some("the declared instance `solver` is not there".into()),
     });
     let f = plain(&render(
-        "storage",
+        "archive",
         &OpsState::Ready(Box::new(s)),
         120,
         40,

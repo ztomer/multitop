@@ -287,7 +287,10 @@ fn a_hostname_is_always_produced() {
     let h = proc::hostname();
     multitop_testassert::assert_not_empty!(h);
     // With an explicit address the header carries it verbatim.
-    assert_eq!(proc::host_info(Some("10.0.0.9")), format!("{h} (10.0.0.9)"));
+    assert_eq!(
+        proc::host_info(Some("192.0.2.9")),
+        format!("{h} (192.0.2.9)")
+    );
     // An empty address is treated as absent, so the primary-IP lookup runs.
     let derived = proc::host_info(Some(""));
     assert!(derived.starts_with(&h));

@@ -220,7 +220,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(|v| v.parse().ok())
         .unwrap_or(300); // 5 minutes default (300s)
 
-    let remote_host = env::var("BENCH_REMOTE_HOST").unwrap_or_else(|_| "192.168.0.33".to_string());
+    let remote_host = env::var("BENCH_REMOTE_HOST")
+        .map_err(|_| "set BENCH_REMOTE_HOST to the host to measure")?;
     let remote_user = env::var("BENCH_REMOTE_USER").unwrap_or_else(|_| "ztomer".to_string());
 
     println!("============================================================");

@@ -66,7 +66,8 @@ fn address(addr: &str) -> Option<(String, u16)> {
 ///
 /// # Errors
 ///
-/// The client's reason for refusing it.
+/// Why the client refuses it, for the operator at `--serve`. The client itself
+/// shows one plain sentence; neither repeats any of the text.
 pub fn check(text: &str) -> Result<Fields, String> {
     let rest = text
         .trim()
@@ -76,10 +77,8 @@ pub fn check(text: &str) -> Result<Fields, String> {
     for part in rest.split('&') {
         let (key, value) = part.split_once('=').unwrap_or(("", ""));
         if !FIELDS.contains(&key) {
-            return Err(format!(
-                "unknown or malformed field: {}",
-                part.split('=').next().unwrap_or("")
-            ));
+            // Not repeated: it can be a piece of the token.
+            return Err("unknown or malformed field".into());
         }
         if fields.insert(key, value).is_some() {
             return Err(format!("field given twice: {key}"));
@@ -91,8 +90,7 @@ pub fn check(text: &str) -> Result<Fields, String> {
     let get = |k: &str| fields.get(k).copied().unwrap_or_default();
     if get("v") != VERSION {
         return Err(format!(
-            "unsupported pairing version {} (the client reads {VERSION})",
-            get("v")
+            "unsupported pairing version (the client reads {VERSION})"
         ));
     }
     if !is_lower_hex(get("token")) {

@@ -109,7 +109,7 @@ fn cache(dir: &tempfile::TempDir) -> Cache {
 async fn the_agent_waits_the_tick_the_published_cadence_implies() {
     let dir = tempfile::tempdir().unwrap();
     let first = cache(&dir);
-    let servers = vec![server("192.168.0.33")];
+    let servers = vec![server("198.51.100.5")];
 
     let mut fast = opener(Some(300), Arc::new(AtomicUsize::new(0)));
     let quick = cycle(&servers, &first, now, &mut fast).await;
@@ -139,7 +139,7 @@ async fn the_agent_waits_the_tick_the_published_cadence_implies() {
 async fn the_agent_says_where_the_cadence_came_from() {
     let dir = tempfile::tempdir().unwrap();
     let cache = cache(&dir);
-    let servers = vec![server("192.168.0.33")];
+    let servers = vec![server("198.51.100.5")];
     let mut open = opener(Some(900), Arc::new(AtomicUsize::new(0)));
     let cycle = cycle(&servers, &cache, now, &mut open).await;
     let said = Log::default().news(&cycle, now()).join("\n");
@@ -152,7 +152,7 @@ async fn the_agent_says_where_the_cadence_came_from() {
         "the agent does not say where the cadence was read: {said}"
     );
     assert!(
-        said.contains("192.168.0.33"),
+        said.contains("198.51.100.5"),
         "the agent does not name the host: {said}"
     );
     assert!(
@@ -169,7 +169,7 @@ async fn the_agent_says_where_the_cadence_came_from() {
 async fn a_cadence_the_agent_could_not_read_is_stated() {
     let dir = tempfile::tempdir().unwrap();
     let cache = cache(&dir);
-    let servers = vec![server("192.168.0.33")];
+    let servers = vec![server("198.51.100.5")];
     let mut open = opener(None, Arc::new(AtomicUsize::new(0)));
     let cycle = cycle(&servers, &cache, now, &mut open).await;
     assert_eq!(
@@ -196,7 +196,7 @@ async fn the_agent_passes_again_only_after_the_tick() {
     CLOCK.store(NOW, Ordering::SeqCst);
     let dir = tempfile::tempdir().unwrap();
     let cache = cache(&dir);
-    let servers = vec![server("192.168.0.33")];
+    let servers = vec![server("198.51.100.5")];
     let opened = Arc::new(AtomicUsize::new(0));
     let counter = Arc::clone(&opened);
     let agent = tokio::spawn(async move {
@@ -271,8 +271,8 @@ async fn a_host_that_starts_failing_is_logged_once() {
     let host = |why: Option<&str>| Cycle {
         pass: Pass {
             hosts: vec![HostPass {
-                key: "ztomer@192.168.0.33:22".into(),
-                host: "192.168.0.33".into(),
+                key: "ztomer@198.51.100.5:22".into(),
+                host: "198.51.100.5".into(),
                 gathered: why.is_none(),
                 fresh: false,
                 why: why.map(str::to_string),
@@ -283,7 +283,7 @@ async fn a_host_that_starts_failing_is_logged_once() {
         tick: Tick {
             secs: 150,
             rate_s: 150,
-            host: "192.168.0.33".into(),
+            host: "198.51.100.5".into(),
             source: crate::ops::tick::Source::Published { cadence_s: 300 },
             at: Some(NOW),
             unread: Vec::new(),
@@ -308,9 +308,9 @@ async fn a_host_that_starts_failing_is_logged_once() {
     assert_eq!(
         of_host,
         [
-            "2026-09-23T13:26:40Z 192.168.0.33 · gathered",
-            "2026-09-23T13:29:10Z 192.168.0.33 · failed: no answer in 20012 ms",
-            "2026-09-23T13:36:40Z 192.168.0.33 · gathered",
+            "2026-09-23T13:26:40Z 198.51.100.5 · gathered",
+            "2026-09-23T13:29:10Z 198.51.100.5 · failed: no answer in 20012 ms",
+            "2026-09-23T13:36:40Z 198.51.100.5 · gathered",
         ],
         "one line per change of state, each with its time"
     );

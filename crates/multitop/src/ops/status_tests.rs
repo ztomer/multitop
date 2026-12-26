@@ -90,7 +90,7 @@ fn the_frame_draws_the_same_glyphs_it_drew_before() {
         .unwrap(),
     );
     let f = plain(&render(
-        "storage",
+        "archive",
         &OpsState::Ready(Box::new(s)),
         80,
         40,

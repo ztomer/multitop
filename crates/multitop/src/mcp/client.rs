@@ -77,7 +77,7 @@ pub struct Client<R, W> {
     /// tools it cannot answer, and so does the estate's `mcp_host` (its
     /// `dev.multitop/absent` meta names `zfs.health` and the rest it
     /// withheld, with the reason each was withheld). This comment used to
-    /// say `mcp_host` does not -- measured against `.158` on 2026-10-19, it
+    /// say `mcp_host` does not -- measured against `host-c` on 2026-10-19, it
     /// does, and the Ops view reads its reasons.
     pub absent: std::collections::HashMap<String, String>,
     /// Set by the first failure that ends the session (a closed pipe - the

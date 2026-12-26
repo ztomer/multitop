@@ -76,7 +76,7 @@ async fn a_pass_gathers_what_is_due_and_keeps_it() {
     let dir = tempfile::tempdir().unwrap();
     let cache = Cache::beside(&dir.path().join("config.toml"));
     let opened = Arc::new(AtomicUsize::new(0));
-    let servers = vec![server("192.168.0.33")];
+    let servers = vec![server("198.51.100.5")];
     let pass = run(
         &servers,
         &cache,
@@ -88,7 +88,7 @@ async fn a_pass_gathers_what_is_due_and_keeps_it() {
     assert!(pass.complete(), "the pass did not finish: {pass:?}");
     assert_eq!(pass.gathered().count(), 1, "the host was not gathered");
     assert!(
-        cache.read("ztomer@192.168.0.33:22").is_some(),
+        cache.read("ztomer@198.51.100.5:22").is_some(),
         "the answer was not kept"
     );
 }
@@ -102,7 +102,7 @@ async fn a_pass_leaves_a_host_alone_when_its_answer_is_fresh() {
     let dir = tempfile::tempdir().unwrap();
     let cache = Cache::beside(&dir.path().join("config.toml"));
     let opened = Arc::new(AtomicUsize::new(0));
-    let servers = vec![server("192.168.0.33")];
+    let servers = vec![server("198.51.100.5")];
     let first = run(
         &servers,
         &cache,
@@ -139,7 +139,7 @@ async fn a_pass_leaves_a_host_alone_when_its_answer_is_fresh() {
 async fn a_host_the_pass_could_not_reach_says_so() {
     let dir = tempfile::tempdir().unwrap();
     let cache = Cache::beside(&dir.path().join("config.toml"));
-    let servers = vec![server("192.168.0.33")];
+    let servers = vec![server("198.51.100.5")];
     let pass = run(
         &servers,
         &cache,
@@ -147,7 +147,7 @@ async fn a_host_the_pass_could_not_reach_says_so() {
         Duration::from_secs(EVERY),
         |_: &Server| {
             Box::pin(async {
-                Err::<Fake, _>("ssh: connect to host 192.168.0.33 port 22: refused".to_string())
+                Err::<Fake, _>("ssh: connect to host 198.51.100.5 port 22: refused".to_string())
             }) as Opened
         },
     )

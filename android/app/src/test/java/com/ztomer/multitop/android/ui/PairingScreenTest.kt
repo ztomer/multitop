@@ -63,7 +63,7 @@ class PairingScreenTest {
     @Test
     fun pairedNamesTheHostAndTheFingerprintAndUnpairs() {
         show(PairingState.Paired(pairing))
-        compose.onNodeWithText("✓ Paired to 192.168.1.20:8443").assertIsDisplayed()
+        compose.onNodeWithText("✓ Paired to 203.0.113.20:8443").assertIsDisplayed()
         compose.onNodeWithText(Copy.fingerprint(pairing.pin.hex)).assertExists()
         compose.onNodeWithText(Copy.UNPAIR).performClick()
         assertEquals(listOf("unpair"), calls)

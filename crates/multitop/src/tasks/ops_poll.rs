@@ -54,7 +54,7 @@ use crate::ops::{gather_raw, parse_snapshot, OpsState, Snapshot};
 ///
 /// This was 30 s, and the 30 s rate is retired. It gathered 2,880 times a
 /// day - TEN times what the rule needs - and every gather moved the whole
-/// tool catalogue off the host (134,840 B on `.33` alone, 388 MB a day).
+/// tool catalogue off the host (134,840 B on `host-a` alone, 388 MB a day).
 /// A verdict published every 15 minutes cannot be fresher than its
 /// publication, so ten reads a minute bought nothing and cost the estate
 /// the most it spends on anything.

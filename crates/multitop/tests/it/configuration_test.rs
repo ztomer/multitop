@@ -109,13 +109,13 @@ fn test_parse_ssh_config_multi_alias() {
     let _keychain = isolate();
     let ssh_config = r"
 Host web db app
-    HostName 192.168.1.100
+    HostName 203.0.113.100
     User admin
     Port 2222
 ";
     let servers = multitop::config::parse_ssh_config(ssh_config);
     assert_eq!(servers.len(), 1);
-    assert_eq!(servers[0].host, "192.168.1.100");
+    assert_eq!(servers[0].host, "203.0.113.100");
     assert_eq!(servers[0].user, "admin");
     assert_eq!(servers[0].port, 2222);
 }

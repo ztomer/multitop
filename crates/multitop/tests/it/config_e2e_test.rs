@@ -117,12 +117,12 @@ fn test_config_save_servers_roundtrip() {
 fn test_ssh_config_parse_multiple_hosts() {
     let ssh_config = r"
 Host server1
-    HostName 192.168.1.10
+    HostName 203.0.113.10
     User admin
     Port 22
 
 Host server2
-    HostName 192.168.1.20
+    HostName 203.0.113.20
     User root
     Port 2222
 
@@ -133,10 +133,10 @@ Host *
     eprintln!("Parsed servers: {servers:?}");
     // Wildcard hosts are skipped, so only 2 concrete hosts
     assert_eq!(servers.len(), 2);
-    assert_eq!(servers[0].host, "192.168.1.10");
+    assert_eq!(servers[0].host, "203.0.113.10");
     assert_eq!(servers[0].user, "admin");
     assert_eq!(servers[0].port, 22);
-    assert_eq!(servers[1].host, "192.168.1.20");
+    assert_eq!(servers[1].host, "203.0.113.20");
     assert_eq!(servers[1].user, "root");
     assert_eq!(servers[1].port, 2222);
 }
@@ -167,7 +167,7 @@ Host github.com
     IdentityFile ~/.ssh/id_ed25519
 
 Host myserver
-    HostName 10.0.0.5
+    HostName 192.0.2.5
     User deploy
     Port 22
 ";
@@ -175,7 +175,7 @@ Host myserver
     assert_eq!(servers.len(), 2);
     assert_eq!(servers[0].host, "github.com");
     assert_eq!(servers[0].user, "git");
-    assert_eq!(servers[1].host, "10.0.0.5");
+    assert_eq!(servers[1].host, "192.0.2.5");
     assert_eq!(servers[1].user, "deploy");
 }
 
@@ -183,7 +183,7 @@ Host myserver
 fn test_server_deduplication() {
     let s1 = test_server("127.0.0.1", "user1", 0, None);
     let s2 = test_server("localhost", "user2", 22, None);
-    let s3 = test_server("192.168.1.1", "user3", 22, None);
+    let s3 = test_server("203.0.113.1", "user3", 22, None);
 
     let mut servers = vec![s1, s2, s3];
     let mut seen_local = false;
@@ -209,7 +209,7 @@ fn test_server_deduplication() {
 fn test_validate_host_valid() {
     use multitop::config::validate_host;
     assert!(validate_host("example.com").is_ok());
-    assert!(validate_host("192.168.1.1").is_ok());
+    assert!(validate_host("203.0.113.1").is_ok());
     assert!(validate_host("localhost").is_ok());
     assert!(validate_host("server-1").is_ok());
     assert!(validate_host("server_1").is_ok());
@@ -447,13 +447,13 @@ fn a_hosts_mcp_command_loads_and_survives_a_save() {
         &config_path,
         r#"
 [[servers]]
-host = "media-server"
+host = "gallery-host"
 port = 22
 user = ""
 mcp = "cd ~/prj/media_server && bin/mcp_host --root ."
 
 [[servers]]
-host = "pihole"
+host = "dnsbox"
 port = 22
 user = ""
 mcp = "  "

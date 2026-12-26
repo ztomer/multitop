@@ -1,4 +1,4 @@
-//! The Ops view against a LIVE machine: the estate's `.90`, over ssh.
+//! The Ops view against a LIVE machine: the estate's `host-b`, over ssh.
 //!
 //! The question the in-memory fake cannot answer: does the view draw what
 //! a REAL `mcp_host` says - the machine's tunnel and the stack that
@@ -12,17 +12,15 @@
 //! up. Run it by hand:
 //!
 //! ```text
-//! cargo test -p multitop --test it ops_live_test:: -- --ignored --nocapture
-//! ```
-//!
-//! The machine and the command are the environment's to say, so the test is
-//! not pinned to one person's network:
-//!
-//! ```text
-//! MULTITOP_LIVE_HOST=192.168.0.90 \
-//! MULTITOP_LIVE_MCP='/home/ztomer/prj/storage-server/bin/mcp_host --root /home/ztomer/prj/storage-server' \
+//! MULTITOP_LIVE_HOST=198.51.100.8 \
+//! MULTITOP_LIVE_USER=admin \
+//! MULTITOP_LIVE_MCP='/srv/one/bin/mcp_host --root /srv/one' \
+//! MULTITOP_LIVE_SOLVER_MCP='/srv/two/bin/mcp_host --root /srv/two' \
 //!   cargo test -p multitop --test it ops_live_test:: -- --ignored --nocapture
 //! ```
+//!
+//! The machine and the commands are the environment's to say: the repo is
+//! public and names nobody's network, so there is no default.
 
 use std::time::Duration;
 
@@ -30,15 +28,6 @@ use multitop::config::Server;
 use multitop::ops::render::render;
 use multitop::ops::{gather, OpsState, Source};
 
-/// The machine the estate's storage server lives on.
-const DEFAULT_HOST: &str = "192.168.0.90";
-/// The command that starts that machine's server.
-const DEFAULT_MCP: &str =
-    "/home/ztomer/prj/storage-server/bin/mcp_host --root /home/ztomer/prj/storage-server";
-/// The command that starts the SOLVER root's own server (the machine's
-/// second instance, and the one that owns the tunnel today).
-const DEFAULT_SOLVER_MCP: &str =
-    "/home/ztomer/prj/solver/bin/mcp_host --root /home/ztomer/prj/solver";
 /// How long the session may take to open.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(30);
 /// The width of a panel in the four-panel layout: the narrowest frame the
@@ -47,11 +36,16 @@ const NARROW_COLS: usize = 38;
 /// The width of the whole screen when the view has the room.
 const WIDE_COLS: usize = 100;
 
+/// What the environment says for `key`; the test cannot run without it.
+fn live(key: &str) -> String {
+    std::env::var(key).unwrap_or_else(|_| panic!("set {key}: see this file's head"))
+}
+
 fn server(host: &str, mcp: &str) -> Server {
     Server {
         host: host.to_string(),
         port: 22,
-        user: "ztomer".to_string(),
+        user: live("MULTITOP_LIVE_USER"),
         name: std::env::var("MULTITOP_LIVE_NAME").ok(),
         mcp: Some(mcp.to_string()),
         ..Server::blank(multitop::config::Origin::Servers)
@@ -101,8 +95,8 @@ async fn frame(server: &Server, cols: usize) -> Option<Vec<String>> {
 #[tokio::test]
 #[ignore = "needs the estate"]
 async fn the_machine_draws_its_tunnel_and_its_capacity() {
-    let host = std::env::var("MULTITOP_LIVE_HOST").unwrap_or_else(|_| DEFAULT_HOST.to_string());
-    let mcp = std::env::var("MULTITOP_LIVE_MCP").unwrap_or_else(|_| DEFAULT_MCP.to_string());
+    let host = live("MULTITOP_LIVE_HOST");
+    let mcp = live("MULTITOP_LIVE_MCP");
     let Some(f) = frame(&server(&host, &mcp), WIDE_COLS).await else {
         panic!("the machine's server did not answer");
     };
@@ -137,9 +131,8 @@ async fn the_machine_draws_its_tunnel_and_its_capacity() {
 #[tokio::test]
 #[ignore = "needs the estate"]
 async fn the_second_instance_draws_the_tunnel_with_its_stack() {
-    let host = std::env::var("MULTITOP_LIVE_HOST").unwrap_or_else(|_| DEFAULT_HOST.to_string());
-    let mcp = std::env::var("MULTITOP_LIVE_SOLVER_MCP")
-        .unwrap_or_else(|_| DEFAULT_SOLVER_MCP.to_string());
+    let host = live("MULTITOP_LIVE_HOST");
+    let mcp = live("MULTITOP_LIVE_SOLVER_MCP");
     let Some(f) = frame(&server(&host, &mcp), WIDE_COLS).await else {
         println!("the second instance ships no server of its own any more");
         return;

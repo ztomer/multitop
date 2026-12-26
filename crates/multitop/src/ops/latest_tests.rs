@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use super::cache::*;
 use super::cache_tests::raw;
 
-const KEY: &str = "ztomer@192.168.0.33:22";
+const KEY: &str = "ztomer@198.51.100.5:22";
 const EVERY: Duration = Duration::from_secs(450);
 
 fn cache(dir: &tempfile::TempDir) -> Cache {

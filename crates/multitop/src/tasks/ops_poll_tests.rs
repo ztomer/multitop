@@ -59,7 +59,7 @@ fn answer(at: i64) -> RawSnapshot {
 }
 
 /// The key the tests file their answers under.
-const KEY: &str = "ztomer@192.168.0.33:22";
+const KEY: &str = "ztomer@198.51.100.5:22";
 
 /// The clock the poll reads: it ADVANCES, because the poll's interval is
 /// derived from what the server published, and an answer that never ages

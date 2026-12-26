@@ -65,7 +65,7 @@ fn loaded_panel(host: &str, mode: Mode) -> Panel {
 }
 
 fn with_cpu_mem(cpu: f64, mem_pct: u64) -> Panel {
-    let mut p = loaded_panel("10.0.0.5", Mode::Monitor);
+    let mut p = loaded_panel("192.0.2.5", Mode::Monitor);
     if let Some(Payload::Monitor(snap)) = &mut p.last_monitor {
         snap.cpu_pct = cpu;
         snap.mem = Usage::new(100, mem_pct);
@@ -95,8 +95,8 @@ fn unhealthy_matches_a_host_over_a_default_alert_threshold_only() {
 #[test]
 fn ip_matches_the_configured_host_address() {
     let p = with_cpu_mem(10.0, 40);
-    assert!(p.matches_filter("ip:10.0.0"));
-    assert!(!p.matches_filter("ip:192.168"));
+    assert!(p.matches_filter("ip:192.0.2"));
+    assert!(!p.matches_filter("ip:198.51"));
     assert!(
         !p.matches_filter("ip:"),
         "an empty address is not a wildcard"

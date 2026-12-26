@@ -42,7 +42,7 @@ fn snapshot() -> Snapshot {
 /// The frame for `s`, as plain lines.
 fn frame(s: Snapshot) -> Vec<String> {
     plain(&render(
-        "beelink",
+        "gallery",
         &OpsState::Ready(Box::new(s)),
         80,
         40,

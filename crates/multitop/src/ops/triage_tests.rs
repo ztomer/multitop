@@ -9,10 +9,10 @@ use super::*;
 
 const NOW: i64 = 1_790_170_000;
 
-/// What `.90` answered on 2026-10-24 (`media_server` 1.99.25): two stacks,
+/// What `host-b` answered on 2026-10-24 (`media_server` 1.99.25): two stacks,
 /// nothing to say.
 fn storage_quiet() -> Value {
-    json!({"machine":"storage","needs_attention":false,"items":[],
+    json!({"machine":"archive","needs_attention":false,"items":[],
         "quiet":["instance storage-server: 8 suite checks ok (oldest 3 min ago); 1 other scheduled check ok (oldest 17 h ago)",
                  "instance solver: 7 suite checks ok (oldest 3 min ago); 1 other scheduled check ok (oldest 17 h ago)"]})
 }
@@ -20,7 +20,7 @@ fn storage_quiet() -> Value {
 /// The design's example: the SUSPENDED pool, with ZFS's own fix, and a
 /// failing check whose owner states no remedy.
 fn storage_in_trouble() -> Value {
-    json!({"machine":"storage","needs_attention":true,
+    json!({"machine":"archive","needs_attention":true,
         "items":[
             {"instance":"storage-server","kind":"zfs_pool",
              "what":"pool0 is SUSPENDED: member /dev/sdb is REMOVED",
@@ -35,7 +35,7 @@ fn frame(triage: Part<Triage>) -> Vec<String> {
     let mut s = snapshot();
     s.triage = triage;
     plain(&render(
-        "storage",
+        "archive",
         &OpsState::Ready(Box::new(s)),
         100,
         60,

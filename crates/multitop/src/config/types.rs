@@ -51,7 +51,7 @@ pub enum Origin {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Server {
     pub host: String,
-    /// The machine's name, as the operator knows it: `beelink` for `.33`.
+    /// The machine's name, as the operator knows it: `gallery` for `host-a`.
     ///
     /// The address alone does not say which box this is, and a card that
     /// carries a ROLE's name ("storage") announces the wrong owner once the
@@ -70,7 +70,7 @@ pub struct Server {
     /// view. `ssh` passes it as one argument, so the
     /// remote side runs `$SHELL -c <command>`: the user's shell, but neither
     /// interactive nor a login shell, so `~/.profile` and `~/.zprofile` are
-    /// never read and the PATH entries they add are absent. Measured on .33
+    /// never read and the PATH entries they add are absent. Measured on host-a
     /// (2026-09-30): `zsh -l` carries `~/.local/bin`, the form above does
     /// not. Absent: the host has none, and the view says so.
     pub mcp: Option<String>,

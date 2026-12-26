@@ -231,7 +231,7 @@ fn stack_row(f: &mut Frame<'_>, stack: &str, group: &[&Container]) {
         .count();
     // A running container that defines no Docker health check has no health
     // to report; "44 running, 33 healthy" read as 11 unhealthy when none
-    // were (.33, 2026-09-23). It is named for what it is - and it is a gap
+    // were (host-a, 2026-09-23). It is named for what it is - and it is a gap
     // (nothing would notice it hang), so the line warns.
     let unchecked = group
         .iter()

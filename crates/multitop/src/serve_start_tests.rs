@@ -1,7 +1,7 @@
 use super::*;
 use std::os::unix::fs::PermissionsExt as _;
 
-const LAN: &str = "192.168.1.20:8443";
+const LAN: &str = "203.0.113.20:8443";
 
 fn token_path(d: &tempfile::TempDir) -> std::path::PathBuf {
     d.path().join("serve-token")
@@ -51,13 +51,13 @@ fn a_lan_bind_is_tls_and_prints_a_pairing_the_client_accepts() {
         0o600
     );
     assert!(
-        ready.banner.contains("https://192.168.1.20:8443"),
+        ready.banner.contains("https://203.0.113.20:8443"),
         "{}",
         ready.banner
     );
     let f = printed_pairing(&ready.banner);
     let id = crate::serve_tls::load_or_create(&pem).unwrap().0;
-    assert_eq!((f.host.as_str(), f.port), ("192.168.1.20", 8443));
+    assert_eq!((f.host.as_str(), f.port), ("203.0.113.20", 8443));
     assert_eq!(f.token, ready.token);
     assert_eq!(f.sha256, id.fingerprint());
     assert_eq!(f.cert_der, id.cert_der());
@@ -117,8 +117,8 @@ fn a_wildcard_bind_pairs_at_the_routed_address_or_says_why_not() {
     let d = tempfile::tempdir().unwrap();
     let path = token_path(&d);
     let bind = "0.0.0.0:8443".parse().unwrap();
-    let routed = prepare(bind, &path, true, |_| Some(IpAddr::from([10, 0, 0, 7]))).unwrap();
-    assert_eq!(printed_pairing(&routed.banner).host, "10.0.0.7");
+    let routed = prepare(bind, &path, true, |_| Some(IpAddr::from([192, 0, 2, 7]))).unwrap();
+    assert_eq!(printed_pairing(&routed.banner).host, "192.0.2.7");
     let unrouted = prepare(bind, &path, true, no_route).unwrap();
     assert!(unrouted.tls.is_some());
     assert!(

@@ -31,7 +31,7 @@ fn scratch(tag: &str) -> std::io::Result<std::path::PathBuf> {
 fn populated() -> AppState {
     let mut hosts = BTreeMap::new();
     hosts.insert(
-        "ztomer@192.168.0.33:22".to_string(),
+        "ztomer@198.51.100.5:22".to_string(),
         HostUpdate {
             started_at: Some(1_722_000_000),
             finished_at: Some(1_722_000_600),

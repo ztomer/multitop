@@ -65,7 +65,7 @@ fn isolate_ssh_config() {
         let path = std::env::temp_dir().join(format!("mt_e2e_ssh_config_{}", std::process::id()));
         std::fs::write(
             &path,
-            "Host sweep-import\n    HostName 10.0.0.1\n    User admin\n",
+            "Host sweep-import\n    HostName 192.0.2.1\n    User admin\n",
         )
         .unwrap();
         std::env::set_var("MULTITOP_SSH_CONFIG", &path);

@@ -83,7 +83,7 @@ async fn discovers_lists_every_page_and_sends_the_version_on_every_request() {
 
 #[tokio::test]
 async fn the_servers_own_reason_for_an_unlisted_tool_is_read() {
-    // `.158`: the tool is not listed, and the server says why (its
+    // `host-c`: the tool is not listed, and the server says why (its
     // `dev.multitop/absent` meta). The reason is the server's, not a guess
     // the client made.
     let (r, w, _) = serve(|m, _| match m {

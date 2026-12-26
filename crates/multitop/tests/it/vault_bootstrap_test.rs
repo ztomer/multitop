@@ -61,14 +61,14 @@ const WITH_SECRETS: &str = r#"
 theme = "Kare"
 
 [[servers]]
-host = "192.168.0.33"
+host = "198.51.100.5"
 port = 22
 user = "ztomer"
 sudo_password = "hunter2"
 upgrade_cmd = "apt upgrade"
 
 [[servers]]
-host = "192.168.0.90"
+host = "198.51.100.8"
 port = 22
 user = "ztomer"
 upgrade_cmd = "apt upgrade"
@@ -84,7 +84,7 @@ fn plaintext_passwords_are_surfaced_not_silently_ignored() {
         "the one sudo_password must be reported so it can be moved and deleted"
     );
     let (server, secret) = &cfg.plaintext_passwords[0];
-    assert_eq!(server.host, "192.168.0.33");
+    assert_eq!(server.host, "198.51.100.5");
     assert_eq!(server.user, "ztomer", "must carry the user for the key");
     assert_eq!(secret, "hunter2");
 
@@ -131,7 +131,7 @@ fn stripping_removes_the_secret_and_keeps_everything_else() {
     // Everything else survives the rewrite.
     let cfg = config::parse(&text).unwrap();
     assert_eq!(cfg.servers.len(), 2);
-    assert_eq!(cfg.servers[0].host, "192.168.0.33");
+    assert_eq!(cfg.servers[0].host, "198.51.100.5");
     assert_eq!(cfg.servers[0].user, "ztomer");
     assert_eq!(cfg.servers[0].upgrade_cmd.as_deref(), Some("apt upgrade"));
     assert_eq!(cfg.theme.as_deref(), Some("Kare"));
@@ -252,14 +252,14 @@ async fn a_created_vault_can_be_unlocked_and_holds_passwords() {
     let mut unlocked = vault.unlock_with_password("master-pw").unwrap();
     unlocked
         .set_password(
-            "ztomer@192.168.0.33:22".to_string(),
+            "ztomer@198.51.100.5:22".to_string(),
             &secrecy::SecretString::from("sudo-pw".to_string()),
         )
         .unwrap();
     unlocked.lock();
 
     let reopened = vault.unlock_with_password("master-pw").unwrap();
-    let got = reopened.get_password("ztomer@192.168.0.33:22").unwrap();
+    let got = reopened.get_password("ztomer@198.51.100.5:22").unwrap();
     assert_eq!(secrecy::ExposeSecret::expose_secret(&got), "sudo-pw");
 
     let _ = std::fs::remove_dir_all(&dir);

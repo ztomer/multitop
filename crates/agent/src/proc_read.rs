@@ -7,7 +7,7 @@
 //! - **The host decides** (`/proc/stat`, `/proc/meminfo`, `/proc/net/dev`):
 //!   `for_each_line` streams the file through one fixed stack buffer, a line
 //!   at a time, to the end. A fixed buffer read once was the old shape, and it
-//!   truncated: `/proc/net/dev` was 5,991 bytes on .33 and the agent counted
+//!   truncated: `/proc/net/dev` was 5,991 bytes on host-a and the agent counted
 //!   the interfaces in its first 2 KiB.
 //! - **The kernel bounds it** (`/proc/<pid>/stat`, `/proc/<pid>/comm`):
 //!   `read_proc_bytes` fills a caller-sized array, which is sized above the

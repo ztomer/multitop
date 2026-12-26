@@ -242,6 +242,17 @@ if ! in_index python3 tools/check_no_phone_push.py >"$log" 2>&1; then
 fi
 ok "no phone push"
 
+info "checking no tracked file holds a private network address"
+if ! python3 tools/check_no_private_address.py --self-test >"$log" 2>&1; then
+    cat "$log" >&2
+    die "the private-address checker's own self-test failed"
+fi
+if ! in_index python3 tools/check_no_private_address.py >"$log" 2>&1; then
+    cat "$log" >&2
+    die "a private network address in a public repo -- see tools/check_no_private_address.py"
+fi
+ok "no private address"
+
 info "checking formatting"
 if ! cargo fmt --all -- --check >"$log" 2>&1; then
     cat "$log" >&2

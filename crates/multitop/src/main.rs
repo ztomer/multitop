@@ -386,10 +386,10 @@ mod tests {
 
     #[test]
     fn remote_flag_parses_hosts() -> Result<(), String> {
-        let Startup::Run(opts) = cli(&["--remote", "10.0.0.1,10.0.0.2"]) else {
+        let Startup::Run(opts) = cli(&["--remote", "192.0.2.1,192.0.2.2"]) else {
             return Err("expected Run for remote flag".into());
         };
-        assert_eq!(opts.remote_hosts, vec!["10.0.0.1", "10.0.0.2"]);
+        assert_eq!(opts.remote_hosts, vec!["192.0.2.1", "192.0.2.2"]);
         Ok(())
     }
 
@@ -479,10 +479,10 @@ mod tests {
     /// -- so there is one command that prints it.
     #[test]
     fn the_ops_frame_names_the_host_it_prints() -> Result<(), String> {
-        let Startup::Run(opts) = cli(&["--ops-frame", "beelink"]) else {
+        let Startup::Run(opts) = cli(&["--ops-frame", "gallery"]) else {
             return Err("expected Run for --ops-frame".into());
         };
-        assert_eq!(opts.ops_frame.as_deref(), Some("beelink"));
+        assert_eq!(opts.ops_frame.as_deref(), Some("gallery"));
         let Startup::Fail(e) = cli(&["--ops-frame"]) else {
             return Err("a frame with no host was accepted".into());
         };

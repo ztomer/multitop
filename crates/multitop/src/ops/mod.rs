@@ -10,7 +10,7 @@
 //! absence, not an error), and one section failing never hides the others.
 //! Health comes from `health://latest` - each check's last verdict, as the
 //! estate's own cron recorded it - never from `health.run_all`, which runs
-//! the whole suite (25 s on .33) and must not be a poll.
+//! the whole suite (25 s on host-a) and must not be a poll.
 //!
 //! **THREE WAYS A SECTION IS NOT READY, AND THEY ARE NOT THE SAME.** A
 //! section can be ABSENT (the host does not offer it, and says why), FAILED
@@ -41,7 +41,7 @@
 //! `net.egress`'s the same way: the view reads the verdict, and never probes
 //! an exit country itself.
 //!
-//! A MACHINE may run several roots (`.90` runs the storage root and the
+//! A MACHINE may run several roots (`host-b` runs the storage root and the
 //! solver root), so every row that came from an instance carries the
 //! instance's name. The view draws one card per machine and names the stack
 //! each row belongs to, which is the whole point of the machine model: a

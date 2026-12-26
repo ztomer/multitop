@@ -68,7 +68,7 @@ fn health_frame(h: &Health, sampled_every_s: i64) -> Vec<String> {
     s.containers = Part::Absent("no Docker on this host".into());
     s.alerts = Part::Ready(Vec::new());
     plain(&render(
-        "media-server",
+        "gallery-host",
         &OpsState::Ready(Box::new(s)),
         80,
         40,
@@ -224,7 +224,7 @@ fn a_failing_check_names_its_own_age() {
     s.containers = Part::Absent("no Docker on this host".into());
     s.alerts = Part::Ready(Vec::new());
     let f = plain(&render(
-        "media-server",
+        "gallery-host",
         &OpsState::Ready(Box::new(s)),
         80,
         40,
@@ -291,7 +291,7 @@ fn the_sampling_rule_is_twice_the_published_rate() {
 /// **THE OPS POLL RUNS AT THE RULE'S OWN RATE.** The
 /// poll was 30 s - 2,880 gathers a day, TEN times what the rule needs, and
 /// every gather moves the whole tool catalogue off the host (134,840 B on
-/// `.33` alone). The estate's verdict is published every 15 minutes, so a
+/// `host-a` alone). The estate's verdict is published every 15 minutes, so a
 /// read every 7.5 minutes is never two publications behind, and the poll
 /// costs a fifteenth of what it did.
 #[test]
