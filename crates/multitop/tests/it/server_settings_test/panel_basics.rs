@@ -47,8 +47,8 @@ fn test_apply_servers_updates_panels_dynamically() {
     let s3 = test_server("host3");
 
     let mut app = App::new(vec![s1.clone(), s2.clone()]);
-    let tmp_path =
-        std::env::temp_dir().join(format!("multitop_test_cfg_{}.toml", std::process::id()));
+    let dir = tempfile::tempdir().unwrap();
+    let tmp_path = dir.path().join("config.toml");
     app.config_path = Some(tmp_path.clone());
     app.panels[0].sudo_password = Some("secret1".to_string());
     app.panels[0].password_saved = true;
@@ -59,7 +59,11 @@ fn test_apply_servers_updates_panels_dynamically() {
     let mut tasks = multitop::run::Tasks::new(2);
 
     multitop::password_actions::apply(
-        PasswordAction::ApplyServers(new_servers),
+        PasswordAction::ApplyServerEdit {
+            servers: new_servers,
+            target_idx: 2,
+            password: None,
+        },
         &mut app,
         (80, 24),
         &tx,
@@ -70,6 +74,4 @@ fn test_apply_servers_updates_panels_dynamically() {
     assert_eq!(app.panels[0].server.host, "host1");
     assert_eq!(app.panels[0].sudo_password.as_deref(), Some("secret1"));
     assert_eq!(app.panels[2].server.host, "host3");
-
-    let _ = std::fs::remove_file(tmp_path);
 }

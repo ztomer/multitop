@@ -3,7 +3,7 @@
 use secrecy::SecretString;
 use tokio::sync::mpsc::Sender;
 
-use crate::app::{App, Msg};
+use crate::app::{App, ListEdit, Msg};
 use crate::config::Server;
 use crate::passwords::PasswordAction;
 use crate::run::Tasks;
@@ -19,31 +19,29 @@ use crate::run::Tasks;
 /// it. Returning the answer is what stops that being remembered.
 ///
 /// `Ok` carries the hosts whose upgrade the rebuild interrupted.
-fn write_servers(
-    app: &mut App,
-    new_servers: Vec<Server>,
-    tasks: &mut Tasks,
-) -> Result<Vec<String>, String> {
+fn write_servers(app: &mut App, edit: ListEdit, tasks: &mut Tasks) -> Result<Vec<String>, String> {
     let path = app
         .config_path
         .clone()
         .ok_or_else(|| "No configuration file is active.".to_string())?;
-    crate::config::save_servers(&path, &app.servers(), &new_servers, &app.durability)?;
+    let shown = app.servers();
+    crate::config::save_servers(&path, &shown, &edit.rows(&shown), &app.durability)?;
     // Read before the swap: `replace_panels` builds fresh panels, and a fresh
     // panel does not remember that a run was under way.
     let interrupted = app.running_upgrade_hosts();
-    // Rebuild through `replace_panels`, which bumps every generation. Assigning
+    // Rebuild through `edit_panels`, which bumps every generation. Assigning
     // `app.panels` directly left the running monitor tasks matching their old
     // indices, so after a deletion the task for the removed host painted
     // whichever host had moved into its slot. It also carries credentials
     // across the swap.
-    app.replace_panels(new_servers);
+    app.edit_panels(edit);
     // Every generation just moved, so no message from a running upgrade will
     // ever be accepted again: the run would continue on the remote with nothing
     // able to show it, and then be killed without a word at quit. Stopping it
     // here is the same act, done where it can be said out loud. The
     // confirmation that got here warned first.
     tasks.abort_upgrades();
+    app.persist_state();
     Ok(interrupted)
 }
 
@@ -106,8 +104,8 @@ fn prepend_notice(app: &mut App, before: Option<String>) {
 /// upgrade spawned through it would have used one host's SSH target and another
 /// host's sudo password, reported under a third host's name.
 ///
-/// Nothing reaches that today: `replace_panels` builds fresh panels in Monitor
-/// mode, and the resume guard needs `Mode::Upgrade`. It is one line's change
+/// Nothing reaches that today: `replace_panels` opens no panel in the Upgrade
+/// view, and the resume guard needs `Mode::Upgrade`. It is one line's change
 /// away from reaching it, and the fix is not a guard but removing the second
 /// copy: `app.panels[i].server` is the same fact, and cannot go stale because it
 /// *is* what `replace_panels` writes.
@@ -120,8 +118,8 @@ pub fn apply(
 ) {
     match action {
         PasswordAction::None => {}
-        PasswordAction::ApplyServers(new_servers) => {
-            let result = write_servers(app, new_servers, tasks);
+        PasswordAction::RemoveServer { panel } => {
+            let result = write_servers(app, ListEdit::Remove(panel), tasks);
             report_server_write(app, &result);
         }
         PasswordAction::ApplyServerEdit {
@@ -152,7 +150,7 @@ fn on_apply_server_edit(
     tx: &Sender<Msg>,
     tasks: &mut Tasks,
 ) {
-    let result = write_servers(app, new_servers, tasks);
+    let result = write_servers(app, ListEdit::Replace(new_servers), tasks);
     report_server_write(app, &result);
     // A write that failed left the panels describing the row the editor
     // no longer shows, so the password typed in that editor belongs to
@@ -280,7 +278,7 @@ fn on_import_ssh_hosts(app: &mut App, tasks: &mut Tasks) {
             // writes config.toml, rebuilds the panels through
             // `replace_panels` so stale tasks are retired, and carries
             // credentials across.
-            let result = write_servers(app, merged, tasks);
+            let result = write_servers(app, ListEdit::Replace(merged), tasks);
             report_server_write(app, &result);
             // Only on success, and in front of what the write said
             // rather than over it. "Imported 3 hosts" used to be

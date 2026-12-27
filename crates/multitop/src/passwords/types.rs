@@ -174,7 +174,10 @@ pub enum PasswordAction {
         current: String,
         new: String,
     },
-    ApplyServers(Vec<Server>),
+    /// Take one row off the server list.
+    RemoveServer {
+        panel: usize,
+    },
     /// The result of editing or adding one row: the new server list, and what
     /// to do with that row's password. `None` means the field was left empty,
     /// so any stored password for the host is removed.

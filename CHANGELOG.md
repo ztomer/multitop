@@ -9,6 +9,18 @@ Entries from v0.34.2 to v0.46.2 are short: they were written from git history on
 
 ## Unreleased
 
+### Fixed — saving the server list keeps each panel's view (MON.EDITKEEPSVIEW)
+
+Adding, changing or removing a server in Settings put every panel back on Monitor, and moved the selection to
+another host when a row above it was removed.
+
+- Every host that is still there keeps its view, and the command behind Docker, Fetch and Ops is started again. A
+  changed user, name or upgrade command does not matter; another address is another machine.
+- A new host opens in the view the other hosts share, or on Monitor when they differ.
+- The selected host stays selected, and a host shown alone stays the one shown.
+- The Upgrade view goes back to Monitor: the save stops a running upgrade, and says so, as before.
+- `state.toml` is written with the list, not at the next key.
+
 ### Fixed — a server and your own panel on one account each come back as you left them (MON.PANELKEY)
 
 Both were saved under the account's name, so the panel's view was written over the server's, and a selected panel

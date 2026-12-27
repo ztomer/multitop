@@ -164,12 +164,9 @@ fn a_server_edit_that_interrupts_an_upgrade_still_says_so_after_saving_the_passw
     passwords::open(&mut app, 0, false);
     app.panels[0].upgrade_state = multitop::panel::UpgradeState::STARTED;
 
-    let tmp_path = std::env::temp_dir().join(format!(
-        "multitop_test_cfg_interrupt_{}.toml",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_file(&tmp_path);
-    app.config_path = Some(tmp_path.clone());
+    let dir = tempfile::tempdir().unwrap();
+    let tmp_path = dir.path().join("config.toml");
+    app.config_path = Some(tmp_path);
 
     let (tx, _rx) = tokio::sync::mpsc::channel::<Msg>(10);
     let mut tasks = multitop::run::Tasks::new(1);
@@ -193,8 +190,6 @@ fn a_server_edit_that_interrupts_an_upgrade_still_says_so_after_saving_the_passw
         .notice
         .clone()
         .unwrap_or_default();
-
-    let _ = std::fs::remove_file(&tmp_path);
 
     assert!(
         notice.contains("was interrupted"),
@@ -227,11 +222,8 @@ async fn a_resumed_upgrade_records_that_it_started() {
     let mut app = App::new(vec![server.clone()]);
     app.panels[0].mode = Mode::Upgrade;
 
-    let tmp_path = std::env::temp_dir().join(format!(
-        "multitop_test_cfg_resume_{}.toml",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_file(&tmp_path);
+    let dir = tempfile::tempdir().unwrap();
+    let tmp_path = dir.path().join("config.toml");
     app.config_path = Some(tmp_path.clone());
 
     // A previous run that succeeded. If the new run is not recorded, this is
@@ -288,7 +280,5 @@ async fn a_resumed_upgrade_records_that_it_started() {
         Some(multitop::state::Outcome::Interrupted),
         "persisted, or a power loss has nothing to find"
     );
-
-    let _ = std::fs::remove_file(&tmp_path);
     let _ = std::fs::remove_file(multitop::state::state_file_path(&tmp_path));
 }

@@ -229,10 +229,15 @@ fn password_action_apply_servers_replaces_panels() {
     let _g = isolate_keychain();
 
     let mut a = App::new(vec![test_server("h1")]);
-    a.config_path = Some(std::env::temp_dir().join("cov_apply.toml"));
+    let dir = tempfile::tempdir().unwrap();
+    a.config_path = Some(dir.path().join("config.toml"));
 
     let new_servers = vec![test_server("h2"), test_server("h3")];
-    let action = PasswordAction::ApplyServers(new_servers);
+    let action = PasswordAction::ApplyServerEdit {
+        servers: new_servers,
+        target_idx: 1,
+        password: None,
+    };
 
     let (tx, _rx) = tokio::sync::mpsc::channel(8);
     let mut tasks = Tasks::new(1);

@@ -159,10 +159,7 @@ mod passwords_tests {
             .upgrade_cmd = "cmd".to_string();
 
         let action = crate::passwords::handle_key(&mut app, KeyCode::Enter);
-        assert!(matches!(
-            action,
-            PasswordAction::ApplyServers(_) | PasswordAction::ApplyServerEdit { .. }
-        ));
+        assert!(matches!(action, PasswordAction::ApplyServerEdit { .. }));
     }
 
     #[test]
@@ -224,11 +221,7 @@ mod passwords_tests {
 
         crate::passwords::handle_key(&mut app, KeyCode::Char('d'));
         let action = crate::passwords::handle_key(&mut app, KeyCode::Char('y'));
-        let PasswordAction::ApplyServers(remaining) = action else {
-            panic!("expected the server list to change");
-        };
-        assert_eq!(remaining.len(), 1);
-        assert_eq!(remaining[0].host, "host2");
+        assert_eq!(action, PasswordAction::RemoveServer { panel: 0 });
     }
 
     /// Removing a server rewrites config.toml and cannot be undone, so it takes
@@ -257,11 +250,7 @@ mod passwords_tests {
         crate::passwords::handle_key(&mut app, KeyCode::Char('d'));
 
         let action = crate::passwords::handle_key(&mut app, KeyCode::Char('y'));
-        let PasswordAction::ApplyServers(remaining) = action else {
-            panic!("expected the removal to be applied");
-        };
-        assert_eq!(remaining.len(), 1);
-        assert_eq!(remaining[0].host, "host2");
+        assert_eq!(action, PasswordAction::RemoveServer { panel: 0 });
         assert_eq!(app.password_manager.as_ref().unwrap().pending_delete, None);
     }
 

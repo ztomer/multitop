@@ -47,19 +47,15 @@ fn test_add_and_delete_server_from_passwords_section() {
     let armed = passwords::handle_key(&mut app, KeyCode::Char('d'));
     assert_eq!(armed, PasswordAction::None, "the first press only asks");
     let action_del = passwords::handle_key(&mut app, KeyCode::Char('y'));
-    let PasswordAction::ApplyServers(remaining) = action_del else {
-        panic!("expected ApplyServers action");
-    };
-    assert_eq!(remaining.len(), 1);
-    assert_eq!(remaining[0].host, "host2");
+    assert_eq!(action_del, PasswordAction::RemoveServer { panel: 0 });
 }
 
 #[test]
 fn test_save_server_with_password() {
     let _store_guard = setup_mock_store();
     let mut app = App::new(vec![test_server("host1")]);
-    let tmp_path =
-        std::env::temp_dir().join(format!("multitop_test_cfg_{}.toml", std::process::id()));
+    let dir = tempfile::tempdir().unwrap();
+    let tmp_path = dir.path().join("config.toml");
     app.config_path = Some(tmp_path.clone());
 
     let (tx, _rx) = tokio::sync::mpsc::channel::<Msg>(10);
@@ -80,16 +76,14 @@ fn test_save_server_with_password() {
     assert_eq!(app.panels.len(), 2);
     assert_eq!(app.panels[1].server.host, "host2");
     assert_eq!(app.panels[1].sudo_password.as_deref(), Some("new_password"));
-
-    let _ = std::fs::remove_file(tmp_path);
 }
 
 #[test]
 fn test_delete_password_removes_from_keychain() {
     let _store_guard = setup_mock_store();
     let mut app = App::new(vec![test_server("host1")]);
-    let tmp_path =
-        std::env::temp_dir().join(format!("multitop_test_cfg_{}.toml", std::process::id()));
+    let dir = tempfile::tempdir().unwrap();
+    let tmp_path = dir.path().join("config.toml");
     app.config_path = Some(tmp_path.clone());
 
     let (tx, _rx) = tokio::sync::mpsc::channel::<Msg>(10);
@@ -112,16 +106,14 @@ fn test_delete_password_removes_from_keychain() {
 
     let loaded = password_store::load(&server).unwrap();
     assert_eq!(loaded, None);
-
-    let _ = std::fs::remove_file(tmp_path);
 }
 
 #[test]
 fn test_save_resume_upgrade_false() {
     let _store_guard = setup_mock_store();
     let mut app = App::new(vec![test_server("host1")]);
-    let tmp_path =
-        std::env::temp_dir().join(format!("multitop_test_cfg_{}.toml", std::process::id()));
+    let dir = tempfile::tempdir().unwrap();
+    let tmp_path = dir.path().join("config.toml");
     app.config_path = Some(tmp_path.clone());
 
     let (tx, _rx) = tokio::sync::mpsc::channel::<Msg>(10);
@@ -142,8 +134,6 @@ fn test_save_resume_upgrade_false() {
 
     // Should not trigger upgrade (panel stays in Monitor mode)
     assert_eq!(app.panels[0].mode, Mode::Monitor);
-
-    let _ = std::fs::remove_file(tmp_path);
 }
 
 #[test]
@@ -159,8 +149,8 @@ fn test_apply_servers_preserves_existing_passwords() {
     let s3 = test_server("host3");
 
     let mut app = App::new(vec![s1.clone(), s2.clone()]);
-    let tmp_path =
-        std::env::temp_dir().join(format!("multitop_test_cfg_{}.toml", std::process::id()));
+    let dir = tempfile::tempdir().unwrap();
+    let tmp_path = dir.path().join("config.toml");
     app.config_path = Some(tmp_path.clone());
     app.panels[0].sudo_password = Some("secret1".to_string());
     app.panels[0].password_saved = true;
@@ -171,7 +161,11 @@ fn test_apply_servers_preserves_existing_passwords() {
     let mut tasks = multitop::run::Tasks::new(2);
 
     multitop::password_actions::apply(
-        PasswordAction::ApplyServers(vec![s1, s2, s3]),
+        PasswordAction::ApplyServerEdit {
+            servers: vec![s1, s2, s3],
+            target_idx: 2,
+            password: None,
+        },
         &mut app,
         (80, 24),
         &tx,
@@ -182,6 +176,4 @@ fn test_apply_servers_preserves_existing_passwords() {
     assert_eq!(app.panels[0].sudo_password.as_deref(), Some("secret1"));
     assert_eq!(app.panels[1].sudo_password.as_deref(), Some("secret2"));
     assert_eq!(app.panels[2].sudo_password, None); // new server has no password
-
-    let _ = std::fs::remove_file(tmp_path);
 }

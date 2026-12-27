@@ -156,10 +156,11 @@ impl Tasks {
         }
     }
 
-    /// End the monitor and the view task of `idx`: its slot goes to another
-    /// panel.
+    /// End the monitor, the view task and the Ops poll of `idx`: its slot goes
+    /// to another panel.
     pub(super) fn stop_slot(&mut self, idx: usize) {
-        for old in [self.monitors[idx].take(), self.aux[idx].take()] {
+        let slots = [&mut self.monitors, &mut self.aux, &mut self.ops];
+        for old in slots.map(|slot| slot[idx].take()) {
             old.inspect(JoinHandle::abort);
         }
     }

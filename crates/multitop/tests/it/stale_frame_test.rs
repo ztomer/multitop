@@ -63,7 +63,7 @@ fn a_frame_from_a_replaced_panel_is_rejected() {
         "a live task's frame must still be applied"
     );
 
-    // The user deletes host-a. This is what ApplyServers does: build fresh
+    // The user deletes host-a. This is what removing a server does: build fresh
     // panels for the new list. host-b now occupies index 0.
     app.replace_panels(vec![server("host-b"), server("host-c")]);
     assert_eq!(app.panels[0].server.host, "host-b");

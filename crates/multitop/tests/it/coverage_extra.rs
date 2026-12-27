@@ -270,7 +270,11 @@ fn apply_apply_servers() {
 
     let (tx, _rx) = mpsc::channel(16);
     apply(
-        PasswordAction::ApplyServers(new_servers),
+        PasswordAction::ApplyServerEdit {
+            servers: new_servers,
+            target_idx: 1,
+            password: None,
+        },
         &mut app,
         (80, 24),
         &tx,

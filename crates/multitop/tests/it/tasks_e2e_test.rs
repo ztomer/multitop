@@ -351,7 +351,7 @@ async fn a_server_edit_stops_running_upgrades_and_says_so() {
     let _store_guard = enable_mock_store().await;
     let dir = tempfile::tempdir().unwrap();
     let servers = vec![test_server("127.0.0.1"), test_server("127.0.0.2")];
-    let mut app = App::new(servers.clone());
+    let mut app = App::new(servers);
     app.config_path = Some(dir.path().join("config.toml"));
     multitop::passwords::open(&mut app, 0, false);
 
@@ -388,7 +388,7 @@ async fn a_server_edit_stops_running_upgrades_and_says_so() {
     );
 
     multitop::password_actions::apply(
-        multitop::passwords::PasswordAction::ApplyServers(vec![servers[1].clone()]),
+        multitop::passwords::PasswordAction::RemoveServer { panel: 0 },
         &mut app,
         (80, 24),
         &tx,

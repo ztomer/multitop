@@ -34,6 +34,10 @@ pub(super) fn start_panels(
     for i in 0..app.panels.len() {
         start_panel(i, app, tasks, dims_rx, tx);
     }
+    // A view that an edited list kept needs its task again as well.
+    let dims = *dims_rx.borrow();
+    let cmds = app.reopen_views(dims);
+    super::commands::execute_cmds(cmds, app, dims, tx, tasks);
     app.panels.iter_mut().for_each(crate::tasks::open_custom);
 }
 

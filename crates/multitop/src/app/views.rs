@@ -1,3 +1,4 @@
+use super::rebuild::loading;
 use crate::app::App;
 use crate::app::Overlay;
 use crate::app::{AppMode, Confirm, QuitState, VaultState};
@@ -53,54 +54,6 @@ impl App {
     #[must_use]
     pub fn servers(&self) -> Vec<Server> {
         self.panels.iter().map(|p| p.server.clone()).collect()
-    }
-
-    pub fn replace_panels(&mut self, servers: Vec<Server>) {
-        self.panels_epoch += 1;
-        // Generations continue upward instead of restarting at zero. `Frame` is
-        // guarded by the epoch, but docker, fetch and upgrade tasks are gated on
-        // `gen` -- and a task that outlives the swap still holds the value it was
-        // spawned with. Counting a fresh panel back up from zero walks straight
-        // through those values, so the first mode switch on the replacement
-        // reached generation 1 and made a task spawned for the *old* host
-        // acceptable again, on a panel that is now a different machine.
-        let next_gen = self.panels.iter().map(|p| p.gen).max().unwrap_or(0) + 1;
-        let mut panels: Vec<Panel> = servers.into_iter().map(Panel::new).collect();
-        for panel in &mut panels {
-            panel.gen = next_gen;
-            // `Panel::new` builds the ring at the compiled-in default. The
-            // configured `upgrade_history_lines` is applied once at startup, so
-            // without this an edit to the server list silently reset every
-            // panel's scrollback to the default whatever the config said.
-            panel.last_upgrade.set_cap(self.upgrade_history_lines);
-            // Carry the credential across when the same account survives the
-            // edit, matched on the full identity rather than the host: two
-            // entries on one machine with different users or ports are
-            // different credentials, and handing the first one's password to
-            // the rest would send one account's sudo password to another's
-            // session. A custom panel on a server's account is a third thing:
-            // its command is not handed the password typed for the server.
-            if let Some(old) = self
-                .panels
-                .iter()
-                .find(|p| crate::password_store::same_credential(&p.server, &panel.server))
-            {
-                panel.sudo_password.clone_from(&old.sudo_password);
-                panel.password_saved = old.password_saved;
-                panel.external_password = old.external_password;
-                panel.lookup = old.lookup;
-            }
-            // The graph is the machine's, not the account's: a changed user keeps
-            // it. A custom panel on the same machine samples nothing.
-            let machine = |s: &Server| (s.host.clone(), s.port, s.custom_command.is_some());
-            let new = machine(&panel.server);
-            if let Some(old) = self.panels.iter().find(|p| machine(&p.server) == new) {
-                panel.history.clone_from(&old.history);
-            }
-        }
-        let count = panels.len();
-        self.panels = panels;
-        self.selected_panel = self.selected_panel.min(count.saturating_sub(1));
     }
 
     #[must_use]
@@ -327,11 +280,7 @@ impl App {
                     crate::fetch_render::render_fetch(snap, dims.0 as usize, dims.1 as usize, pal);
                 p.show_frame(lines);
             } else {
-                p.show_body(std::iter::once(format!(
-                    "{}\u{2192} Fetching system info...{}",
-                    pal.meter_mid(),
-                    pal.reset
-                )));
+                p.show_body(loading(p.mode, pal));
             }
             cmds.push(Command::RunFetch { panel: i, gen });
         }
@@ -355,11 +304,7 @@ impl App {
                 let lines = crate::render_payload::render_payload(payload, dims, self.sort, pal);
                 p.show_frame(lines);
             } else {
-                p.show_body(std::iter::once(format!(
-                    "{}\u{2192} Docker loading...{}",
-                    pal.meter_mid(),
-                    pal.reset
-                )));
+                p.show_body(loading(p.mode, pal));
             }
             cmds.push(Command::RunDocker { panel: i, gen });
         }

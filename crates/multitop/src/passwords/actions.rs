@@ -71,17 +71,10 @@ fn answer_pending_delete(app: &mut App, key: KeyCode) -> PasswordAction {
     }
 
     let host = app.panels[idx].server.host.clone();
-    let servers: Vec<Server> = app
-        .panels
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| *i != idx)
-        .map(|(_, panel)| panel.server.clone())
-        .collect();
     if let Some(m) = app.password_manager.as_mut() {
         m.notice = Some(format!("Removed {host}."));
     }
-    PasswordAction::ApplyServers(servers)
+    PasswordAction::RemoveServer { panel: idx }
 }
 
 /// Keys while a text prompt is open. The prompt owns every printable key.

@@ -3,6 +3,7 @@
 mod apply;
 mod apply_vault;
 mod ops_view;
+mod rebuild;
 mod render;
 mod types;
 mod upgrade;
@@ -11,6 +12,7 @@ mod views;
 
 pub use crate::panel::{Mode, Panel};
 pub use crate::types::{Command, Msg};
+pub use rebuild::ListEdit;
 pub use types::{AppMode, Confirm, ExecConfirm, ExecKind, Overlay, QuitState, VaultState};
 
 pub struct App {
