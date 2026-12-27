@@ -27,11 +27,11 @@ fn snapshot() -> Snapshot {
         proc_names: Vec::new(),
         host: "web-01 (192.0.2.4)".into(),
         agent_version: "9.9.9".into(),
-        cpu_pct: 42.5,
+        cpu_pct: Some(42.5),
         // One core with a temperature and one without: the absent case is
         // carried as a negative sentinel on the wire and has to come back as
         // `None`, not as -1 degrees.
-        cores: vec![(0, 10.5, Some(48.0)), (1, 90.0, None)],
+        cores: vec![(0, Some(10.5), Some(48.0)), (1, Some(90.0), None)],
         temp_unit: TempUnit::C,
         mem: Usage::new(16 << 30, 4 << 30),
         disk: Usage::new(512 << 30, 100 << 30),
@@ -78,7 +78,7 @@ fn a_monitor_snapshot_survives_the_wire_intact() {
 
     assert_eq!(got.host, snap.host);
     assert_eq!(got.agent_version, snap.agent_version);
-    assert!((got.cpu_pct - snap.cpu_pct).abs() < 0.01);
+    assert_eq!(got.cpu_pct, Some(42.5));
     assert_eq!(got.cores.len(), 2);
     assert_eq!(got.cores[0].0, 0);
     assert!((got.cores[0].2.unwrap() - 48.0).abs() < 0.01);
@@ -266,9 +266,9 @@ fn a_docker_row_survives_the_wire_field_for_field() {
         status: "Up 3 days".into(),
         image: "nginx:latest".into(),
         cpu: "12.5%".into(),
-        cpu_pct: 12.5,
+        cpu_pct: Some(12.5),
         mem: "128.0M/512.0M".into(),
-        mem_bytes: 134_217_728,
+        mem_bytes: Some(134_217_728),
     };
     let decoded = decode_packet(&encode_packet(&Payload::Docker {
         host: "h".into(),
@@ -284,7 +284,7 @@ fn a_docker_row_survives_the_wire_field_for_field() {
     assert_eq!(rows[0].cpu, row.cpu);
     assert_eq!(rows[0].mem, row.mem);
     assert_eq!(rows[0].mem_bytes, row.mem_bytes);
-    assert!((rows[0].cpu_pct - row.cpu_pct).abs() < 0.01);
+    assert_eq!(rows[0].cpu_pct, row.cpu_pct);
 }
 
 #[test]
@@ -314,9 +314,9 @@ fn one_row() -> Vec<multitop_agent::docker::Row> {
         status: "Up 3 hours".into(),
         image: "registry.example.com/team/billing:2.1".into(),
         cpu: "1.0%".into(),
-        cpu_pct: 1.0,
+        cpu_pct: Some(1.0),
         mem: "-".into(),
-        mem_bytes: 0,
+        mem_bytes: Some(0),
     }]
 }
 

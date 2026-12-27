@@ -48,10 +48,10 @@ fn monitor_payload(host: &str) -> Payload {
     Payload::Monitor(Snapshot {
         host: host.into(),
         agent_version: "9.9.9".into(),
-        cpu_pct: 30.0,
+        cpu_pct: Some(30.0),
         cpu_mhz: Some(3600.0),
         proc_names: Vec::new(),
-        cores: vec![(0, 10.0, None)],
+        cores: vec![(0, Some(10.0), None)],
         mem: Usage::new(8 << 30, 2 << 30),
         disk: Usage::new(256 << 30, 64 << 30),
         rx_rate: 1.0,
@@ -74,9 +74,9 @@ fn docker_payload() -> Payload {
             status: "Up".into(),
             image: "nginx:latest".into(),
             cpu: "1.0%".into(),
-            cpu_pct: 1.0,
+            cpu_pct: Some(1.0),
             mem: "-".into(),
-            mem_bytes: 0,
+            mem_bytes: Some(0),
         }],
     }
 }
@@ -127,6 +127,26 @@ async fn a_monitor_packet_always_changes_the_screen() {
         app.panels[0].last_frame.is_some(),
         "no frame was cached to re-render from"
     );
+}
+
+/// The target delivers nowhere, so what is seen here is that a packet with an
+/// alert, and one whose processor was not read, both still draw the panel.
+/// Which of them alerts is `notify::reached`'s test.
+#[tokio::test]
+async fn a_packet_is_drawn_whether_its_cpu_alerts_or_was_not_read() {
+    let _g = isolate().await;
+    let mut app = test_app(&["alpha"]);
+    app.alert_cpu = Some(20);
+    app.alert_targets = vec![multitop::config::AlertTarget::default()];
+    for (cpu_pct, drawn) in [(Some(30.0), "30%"), (None, "CPU --")] {
+        let Payload::Monitor(mut snap) = monitor_payload("alpha") else {
+            unreachable!("monitor_payload builds a Monitor payload")
+        };
+        snap.cpu_pct = cpu_pct;
+        assert!(app.apply(packet(0, 0, Payload::Monitor(snap))));
+        let text = multitop_agent::color::strip_ansi(&app.panels[0].view.join("\n"));
+        assert!(text.contains(drawn), "{drawn}: {text}");
+    }
 }
 
 #[tokio::test]

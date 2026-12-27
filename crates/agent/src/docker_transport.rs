@@ -9,6 +9,9 @@ use std::net::TcpStream;
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
+/// The reason for an answer that is not the daemon's.
+pub const UNREADABLE: &str = "unclear answer";
+
 const IO_TIMEOUT: Duration = Duration::from_secs(5);
 
 // ---------------------------------------------------------------- transport
@@ -175,6 +178,23 @@ pub fn decode_chunked(body: &[u8]) -> Vec<u8> {
     out
 }
 
+/// Why the daemon gave no container list, in at most 16 columns: the sentence
+/// it ends stands in a terminal 40 columns wide, whose panes hold 38.
+#[must_use]
+pub fn unread_reason(e: &io::Error) -> String {
+    use io::ErrorKind as Kind;
+    match e.kind() {
+        Kind::NotFound => "no docker socket".into(),
+        Kind::ConnectionRefused => "docker is down".into(),
+        Kind::PermissionDenied => "access denied".into(),
+        Kind::TimedOut | Kind::WouldBlock => "docker timed out".into(),
+        Kind::InvalidData => UNREADABLE.into(),
+        // The status `http_get_on` was answered with.
+        Kind::Other => e.to_string(),
+        _ => "no docker answer".into(),
+    }
+}
+
 /// Minimal HTTP/1.1 GET over a unix domain socket or TCP socket.
 ///
 /// `Connection: close` lets us read to EOF instead of tracking content
@@ -225,17 +245,14 @@ pub fn http_get_on(endpoint: &DockerEndpoint, path: &str) -> io::Result<Vec<u8>>
     let head = String::from_utf8_lossy(&raw[..split]).to_ascii_lowercase();
     let body = &raw[split + 4..];
 
-    let ok = head
+    let code = head
         .lines()
         .next()
         .and_then(|l| l.split_whitespace().nth(1))
         .and_then(|c| c.parse::<u16>().ok())
-        .is_some_and(|c| (200..300).contains(&c));
-    if !ok {
-        return Err(io::Error::other(format!(
-            "docker api returned {}",
-            head.lines().next().unwrap_or("?")
-        )));
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "no status code"))?;
+    if !(200..300).contains(&code) {
+        return Err(io::Error::other(format!("docker said {code}")));
     }
 
     if head.contains("transfer-encoding: chunked") {

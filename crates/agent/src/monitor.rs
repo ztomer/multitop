@@ -67,13 +67,12 @@ impl Monitor {
         let prev_cpu = &self.prev_cpu;
         let snap = &mut self.snap;
         snap.cores.clear();
-        snap.cores
-            .extend(cpu.cores.iter().filter_map(|(idx, curr)| {
-                let prev = prev_cpu.core(*idx)?;
-                let cp = curr.pct_since(&prev);
-                let t = temps.get(idx).copied().or_else(|| temps.get(&0).copied());
-                Some((*idx, cp, t))
-            }));
+        snap.cores.extend(cpu.cores.iter().map(|(idx, curr)| {
+            // A core with no earlier sample keeps its place, not measured.
+            let cp = prev_cpu.core(*idx).and_then(|prev| curr.pct_since(&prev));
+            let t = temps.get(idx).copied().or_else(|| temps.get(&0).copied());
+            (*idx, cp, t)
+        }));
 
         let rate = |curr: u64, prev: u64| {
             if interval > 0.0 {
@@ -120,16 +119,16 @@ mod tests {
     fn snapshot(cores: usize, procs: usize) -> Snapshot {
         Snapshot {
             host: "h".into(),
-            cores: (0..cores).map(|i| (i, 10.0, None)).collect(),
+            cores: (0..cores).map(|i| (i, Some(10.0), None)).collect(),
             mem: Usage {
                 total: 1 << 31,
                 used: 1 << 30,
-                pct: 50.0,
+                pct: Some(50.0),
             },
             disk: Usage {
                 total: 1 << 40,
                 used: 1 << 38,
-                pct: 80.0,
+                pct: Some(80.0),
             },
             rx_rate: 100_000.0,
             tx_rate: 100_000.0,

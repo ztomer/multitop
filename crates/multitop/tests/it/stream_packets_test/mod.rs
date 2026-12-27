@@ -33,7 +33,7 @@ fn snapshot(host: &str) -> Snapshot {
     Snapshot {
         host: host.into(),
         agent_version: "9.9.9".into(),
-        cpu_pct: 25.0,
+        cpu_pct: Some(25.0),
         mem: Usage::new(8 << 30, 2 << 30),
         disk: Usage::new(256 << 30, 64 << 30),
         ..Default::default()

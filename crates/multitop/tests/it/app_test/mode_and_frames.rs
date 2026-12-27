@@ -191,7 +191,7 @@ fn current_results_are_shown() {
 fn with_cpu(a: &mut App, panel: usize, cpu: f64) {
     a.panels[panel].last_monitor = Some(multitop_agent::proto::Payload::Monitor(
         multitop_agent::render::Snapshot {
-            cpu_pct: cpu,
+            cpu_pct: Some(cpu),
             ..Default::default()
         },
     ));

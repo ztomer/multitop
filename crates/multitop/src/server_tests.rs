@@ -116,7 +116,7 @@ async fn mtop_raw_uses_decoder() {
             Snapshot {
                 host: "test-host".into(),
                 agent_version: "0.44.2".into(),
-                cpu_pct: 42.0,
+                cpu_pct: Some(42.0),
                 cpu_mhz: None,
                 proc_names: vec![],
                 cores: vec![],
@@ -388,4 +388,50 @@ async fn an_older_agent_is_a_mismatch_with_or_without_a_hello() {
         c.finish(&[], &live, "web").await,
         crate::run::SessionOutcome::Delivered
     );
+}
+
+/// A figure the agent did not measure is null for whoever reads the API, and a
+/// host with none of them is counted as not read.
+#[tokio::test]
+async fn a_figure_not_measured_is_null_and_its_host_not_healthy() {
+    async fn get(state: &AppState, uri: &str) -> serde_json::Value {
+        let req = Request::builder()
+            .uri(uri)
+            .header("authorization", format!("Bearer {TOKEN}"))
+            .body(Body::empty())
+            .unwrap();
+        let resp = router(state.clone()).oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK, "{uri}");
+        let body = axum::body::to_bytes(resp.into_body(), 1024 * 1024)
+            .await
+            .unwrap();
+        serde_json::from_slice(&body).unwrap()
+    }
+    let state = test_state(TOKEN);
+    let unread = Snapshot {
+        host: "test-host".into(),
+        cores: vec![(0, None, None)],
+        ..Default::default()
+    };
+    state
+        .live
+        .write()
+        .await
+        .snapshots
+        .insert("test-host".into(), unread);
+
+    let null = serde_json::Value::Null;
+    let v = get(&state, "/api/snapshot/test-host").await;
+    for at in ["/cpu_pct", "/cores/0/cpu", "/mem/pct", "/disk/pct"] {
+        assert_eq!(v.pointer(at), Some(&null), "{at}: {v}");
+    }
+    let v = get(&state, "/api/mtop").await;
+    for at in ["/0/cpu_pct", "/0/mem_pct"] {
+        assert_eq!(v.pointer(at), Some(&null), "{at}: {v}");
+    }
+    let v = get(&state, "/api/hosts").await;
+    assert_eq!(v.pointer("/0/health"), Some(&null), "{v}");
+    assert_eq!(v[0]["breaching"], false);
+    let v = get(&state, "/api/health").await;
+    assert_eq!((&v["healthy"], &v["unread"]), (&0.into(), &1.into()), "{v}");
 }

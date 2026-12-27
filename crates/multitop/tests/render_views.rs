@@ -83,7 +83,7 @@ fn snapshot(host: &str, cpu: f64) -> multitop_agent::render::Snapshot {
     multitop_agent::render::Snapshot {
         host: host.to_string(),
         agent_version: "0.24.0".to_string(),
-        cpu_pct: cpu,
+        cpu_pct: Some(cpu),
         cpu_mhz: Some(3600.0),
         proc_names: Vec::new(),
         // `u8` throughout so every widening is `f64::from`, which is lossless
@@ -92,7 +92,7 @@ fn snapshot(host: &str, cpu: f64) -> multitop_agent::render::Snapshot {
             .map(|i| {
                 (
                     usize::from(i),
-                    f64::from(i).mul_add(7.0, cpu) % 100.0,
+                    Some(f64::from(i).mul_add(7.0, cpu) % 100.0),
                     Some(f64::from(i).mul_add(1.5, 41.0)),
                 )
             })
@@ -172,6 +172,8 @@ fn hosts(n: usize) -> Vec<Server> {
 mod ops_screen;
 #[path = "render_views/panels_row.rs"]
 mod panels_row;
+#[path = "render_views/unread.rs"]
+mod unread;
 
 #[path = "render_views/cells.rs"]
 mod cells;
@@ -341,19 +343,9 @@ const SCREENS: &[Screen] = &[
         app.set_show_upgrade_modal(true);
         app
     }},
-    Screen { name: "docker", build: |t| {
-        let mut app = base(2, t);
-        for p in &mut app.panels {
-            p.mode = Mode::Docker;
-            p.view = vec![
-                "CONTAINER      CPU%   MEM        STATUS".to_string(),
-                "postgres-16    41.2%  2.3 GiB    Up 6 days".to_string(),
-                "redis          1.1%   88 MiB     Up 6 days".to_string(),
-                "nginx-proxy    0.4%   32 MiB     Up 2 hours (healthy)".to_string(),
-            ];
-        }
-        app
-    }},
+    Screen { name: "docker", build: unread::docker },
+    Screen { name: "docker-list-unread", build: unread::docker_list },
+    Screen { name: "stats-not-measured", build: unread::stats },
     Screen { name: "settings-list", build: |t| settings(2, t) },
     Screen { name: "settings-panels-row", build: panels_row::refused },
     Screen { name: "settings-remote-row", build: panels_row::remote_password },

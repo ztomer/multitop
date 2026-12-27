@@ -121,7 +121,7 @@ fn test_header_formatting() {
     // Push telemetry sample
     let snap = multitop_agent::render::Snapshot {
         host: "prod-node-1".to_string(),
-        cpu_pct: 75.0,
+        cpu_pct: Some(75.0),
         mem: multitop_agent::proc::Usage::new(10, 8),
         ..Default::default()
     };
@@ -196,7 +196,7 @@ fn a_packet_from_the_old_panel_list_cannot_paint_the_new_one() {
     // slot 0 and stamped with the panel list it was started for.
     let snap = multitop_agent::render::Snapshot {
         host: "alpha".to_string(),
-        cpu_pct: 99.0,
+        cpu_pct: Some(99.0),
         cpu_mhz: Some(3600.0),
         proc_names: Vec::new(),
         ..Default::default()

@@ -43,13 +43,13 @@ fn sample_snapshot() -> Snapshot {
     Snapshot {
         host: "test-host.example.com (192.0.2.1)".into(),
         agent_version: "0.0.0".into(),
-        cpu_pct: 42.0,
+        cpu_pct: Some(42.0),
         cpu_mhz: Some(3600.0),
         proc_names: Vec::new(),
         cores: (0..8u32)
             .map(|c| {
                 let load = f64::from(c).mul_add(8.0, 10.0);
-                (c as usize, load, Some(50.0 + f64::from(c)))
+                (c as usize, Some(load), Some(50.0 + f64::from(c)))
             })
             .collect(),
         temp_unit: TempUnit::default(),
@@ -97,9 +97,9 @@ fn sample_docker() -> Payload {
                     },
                     image: format!("registry.example.com/team/image-{i}:latest"),
                     cpu: format!("{cpu_pct:.1}%"),
-                    cpu_pct,
+                    cpu_pct: Some(cpu_pct),
                     mem: format!("{}MiB / {}MiB", 64 + i * 8, 256 + i * 16),
-                    mem_bytes: u64::from(64 + i * 8) << 20,
+                    mem_bytes: Some(u64::from(64 + i * 8) << 20),
                 }
             })
             .collect(),

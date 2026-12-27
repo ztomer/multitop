@@ -160,7 +160,8 @@ fn meminfo_is_read_and_used_excludes_what_the_kernel_can_reclaim() {
     // used = total - (free + buffers + cached)
     let reclaimable = (2_048_000u64 + 512_000 + 4_096_000) * 1024;
     assert_eq!(mem.used, mem.total - reclaimable);
-    assert!(mem.pct > 0.0 && mem.pct < 100.0);
+    let pct = mem.pct.unwrap();
+    assert!(pct > 0.0 && pct < 100.0);
 }
 
 #[test]

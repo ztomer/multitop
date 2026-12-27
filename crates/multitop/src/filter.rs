@@ -95,16 +95,18 @@ impl Panel {
                         } else {
                             snap.mem.pct
                         };
-                        let cmp = if prefix.contains(">=") {
-                            value >= threshold
-                        } else if prefix.contains("<=") {
-                            value <= threshold
-                        } else if prefix.contains('>') {
-                            value > threshold
-                        } else {
-                            value < threshold
-                        };
-                        if cmp {
+                        // A figure that was not read matches neither way round.
+                        if value.is_some_and(|value| {
+                            if prefix.contains(">=") {
+                                value >= threshold
+                            } else if prefix.contains("<=") {
+                                value <= threshold
+                            } else if prefix.contains('>') {
+                                value > threshold
+                            } else {
+                                value < threshold
+                            }
+                        }) {
                             return true;
                         }
                     }

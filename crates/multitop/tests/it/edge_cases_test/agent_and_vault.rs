@@ -65,9 +65,9 @@ async fn a_memory_tie_is_broken_by_cpu_and_then_by_name() {
         status: "Up".into(),
         image: "nginx:latest".into(),
         cpu: format!("{cpu:.1}%"),
-        cpu_pct: cpu,
+        cpu_pct: Some(cpu),
         mem: "-".into(),
-        mem_bytes: mem,
+        mem_bytes: Some(mem),
     };
     // All three use the same memory, so the order is decided by CPU; the last
     // two also tie on CPU, so their names decide.

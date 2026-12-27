@@ -83,26 +83,26 @@ fn cpu_pct_from_deltas() {
         total: 2000,
         idle: 1400,
     };
-    assert!((curr.pct_since(&prev) - 40.0).abs() < 1e-9);
+    assert!((curr.pct_since(&prev).unwrap() - 40.0).abs() < 1e-9);
 }
 
 #[test]
-fn cpu_pct_zero_window() {
+fn two_equal_samples_measured_no_cpu_percent() {
     let t = CpuTimes {
         total: 100,
         idle: 50,
     };
-    assert_eq!(
-        (t.pct_since(&t)).partial_cmp(&(0.0)),
-        Some(std::cmp::Ordering::Equal),
-        "{:?} vs {:?}",
-        t.pct_since(&t),
-        0.0
-    );
+    assert_eq!(t.pct_since(&t), None);
+    // An idle window is a reading: the counters moved, all of it idle.
+    let idle = CpuTimes {
+        total: 200,
+        idle: 150,
+    };
+    assert_eq!(idle.pct_since(&t), Some(0.0));
 }
 
 #[test]
-fn cpu_pct_survives_counter_reset() {
+fn a_cpu_counter_that_went_back_measured_no_percent() {
     let prev = CpuTimes {
         total: 5000,
         idle: 4000,
@@ -111,8 +111,7 @@ fn cpu_pct_survives_counter_reset() {
         total: 100,
         idle: 50,
     };
-    let pct = curr.pct_since(&prev);
-    assert!(pct.is_finite() && (0.0..=100.0).contains(&pct));
+    assert_eq!(curr.pct_since(&prev), None);
 }
 
 #[test]
@@ -124,7 +123,7 @@ fn meminfo_basic() {
     let u = parse_meminfo(data);
     assert_eq!(u.total, 8_000_000 * 1024);
     assert_eq!(u.used, (8_000_000 - 2_000_000 - 500_000 - 3_000_000) * 1024);
-    assert!(u.pct > 0.0);
+    assert!(u.pct.unwrap() > 0.0);
 }
 
 #[test]
@@ -142,13 +141,7 @@ fn meminfo_skips_lines_without_colon() {
 fn meminfo_never_underflows() {
     let u = parse_meminfo("MemTotal: 100 kB\nMemFree: 500 kB\n");
     assert_eq!(u.used, 0);
-    assert_eq!(
-        (u.pct).partial_cmp(&(0.0)),
-        Some(std::cmp::Ordering::Equal),
-        "{:?} vs {:?}",
-        u.pct,
-        0.0
-    );
+    assert_eq!(u.pct, Some(0.0));
 }
 
 #[test]

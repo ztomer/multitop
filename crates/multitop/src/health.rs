@@ -9,6 +9,9 @@ use multitop_agent::render::Snapshot;
 /// from `crates/agent/src/consts.rs` `CPU_HIGH_PCT` etc. A host with no
 /// thresholds configured is a host the operator has not asked to watch, so it
 /// scores 100 and never appears in `/ unhealthy`.
+///
+/// Only what was measured counts. A figure that was not taken neither costs
+/// points nor breaches, and a host with none of the three has no score.
 pub const MAX_HEALTH: u8 = 100;
 pub const HEALTH_RED_BELOW: u8 = 50;
 pub const HEALTH_YELLOW_BELOW: u8 = 80;
@@ -25,18 +28,21 @@ const NET_PENALTY: i16 = 10;
 const NET_HIGH_BYTES_PER_SEC: f64 = 50.0 * 1024.0 * 1024.0;
 
 #[must_use]
-pub fn health(snap: &Snapshot, cfg: &Config) -> u8 {
+pub fn health(snap: &Snapshot, cfg: &Config) -> Option<u8> {
     health_with_vault(snap, cfg, false)
 }
 
-/// Same as `health` but penalises a locked vault and a saturated link.
+/// Same as `health` but penalises a locked vault and a saturated link. `None`
+/// when neither processor, memory nor disk was read.
 ///
 /// `vault_locked` is the client-side signal "passwords exist but `vault` is
 /// `Locked`": the host is operable but upgrades will prompt. `NET` is `rx+tx`.
 /// Failed systemd units and pending upgrades are not yet in `Snapshot`; they
 /// will subtract here once the agent ships them, same shape as `VAULT_PENALTY`.
 #[must_use]
-pub fn health_with_vault(snap: &Snapshot, cfg: &Config, vault_locked: bool) -> u8 {
+pub fn health_with_vault(snap: &Snapshot, cfg: &Config, vault_locked: bool) -> Option<u8> {
+    let (cpu, mem, disk) = (snap.cpu_pct, snap.mem.pct, snap.disk.pct);
+    cpu.or(mem).or(disk)?;
     let cpu_alert = cfg.alert_cpu.unwrap_or(80);
     let mem_alert = cfg.alert_mem.unwrap_or(85);
     let disk_alert = cfg.alert_disk.unwrap_or(90);
@@ -44,31 +50,29 @@ pub fn health_with_vault(snap: &Snapshot, cfg: &Config, vault_locked: bool) -> u
     let mut score: i16 = i16::from(MAX_HEALTH);
 
     // CPU busy percent across all cores.
-    if snap.cpu_pct >= f64::from(cpu_alert) {
+    if at_least(cpu, f64::from(cpu_alert)) {
         score -= CPU_ALERT_PENALTY;
-        if snap.cpu_pct >= CRITICAL_PCT {
+        if at_least(cpu, CRITICAL_PCT) {
             score -= CRITICAL_EXTRA_PENALTY;
         }
-    } else if snap.cpu_pct >= f64::from(cpu_alert).mul_add(WARNING_FACTOR, 0.0) {
+    } else if at_least(cpu, f64::from(cpu_alert).mul_add(WARNING_FACTOR, 0.0)) {
         score -= NEAR_ALERT_PENALTY;
     }
 
     // Memory percent.
-    let mem_pct = snap.mem.pct;
-    if mem_pct >= f64::from(mem_alert) {
+    if at_least(mem, f64::from(mem_alert)) {
         score -= MEM_ALERT_PENALTY;
-        if mem_pct >= CRITICAL_PCT {
+        if at_least(mem, CRITICAL_PCT) {
             score -= CRITICAL_EXTRA_PENALTY;
         }
-    } else if mem_pct >= f64::from(mem_alert).mul_add(WARNING_FACTOR, 0.0) {
+    } else if at_least(mem, f64::from(mem_alert).mul_add(WARNING_FACTOR, 0.0)) {
         score -= NEAR_ALERT_PENALTY;
     }
 
     // Disk percent.
-    let disk_pct = snap.disk.pct;
-    if disk_pct >= f64::from(disk_alert) {
+    if at_least(disk, f64::from(disk_alert)) {
         score -= DISK_ALERT_PENALTY;
-        if disk_pct >= CRITICAL_PCT {
+        if at_least(disk, CRITICAL_PCT) {
             score -= CRITICAL_EXTRA_PENALTY;
         }
     }
@@ -80,7 +84,12 @@ pub fn health_with_vault(snap: &Snapshot, cfg: &Config, vault_locked: bool) -> u
         score -= NET_PENALTY;
     }
 
-    u8::try_from(score.clamp(0, i16::from(MAX_HEALTH))).unwrap_or(0)
+    Some(u8::try_from(score.clamp(0, i16::from(MAX_HEALTH))).unwrap_or(0))
+}
+
+/// Whether a figure was measured and reaches `line`.
+fn at_least(pct: Option<f64>, line: f64) -> bool {
+    pct.is_some_and(|pct| pct >= line)
 }
 
 /// Whether a snapshot breaches any configured threshold.
@@ -94,9 +103,9 @@ pub fn is_breaching_with_vault(snap: &Snapshot, cfg: &Config, vault_locked: bool
     let cpu_alert = cfg.alert_cpu.unwrap_or(80);
     let mem_alert = cfg.alert_mem.unwrap_or(85);
     let disk_alert = cfg.alert_disk.unwrap_or(90);
-    snap.cpu_pct >= f64::from(cpu_alert)
-        || snap.mem.pct >= f64::from(mem_alert)
-        || snap.disk.pct >= f64::from(disk_alert)
+    at_least(snap.cpu_pct, f64::from(cpu_alert))
+        || at_least(snap.mem.pct, f64::from(mem_alert))
+        || at_least(snap.disk.pct, f64::from(disk_alert))
         || vault_locked
 }
 
@@ -109,7 +118,7 @@ mod tests {
         Snapshot {
             host: "test".into(),
             agent_version: "0.44.2".into(),
-            cpu_pct: cpu,
+            cpu_pct: Some(cpu),
             cpu_mhz: None,
             proc_names: vec![],
             cores: vec![],
@@ -139,7 +148,7 @@ mod tests {
 
     #[test]
     fn healthy_when_below_thresholds() {
-        assert_eq!(health(&snap(10.0, 10, 10), &cfg()), 100);
+        assert_eq!(health(&snap(10.0, 10, 10), &cfg()), Some(100));
     }
 
     #[test]
@@ -152,26 +161,46 @@ mod tests {
 
     #[test]
     fn health_drops_on_breach() {
-        assert!(health(&snap(85.0, 10, 10), &cfg()) < MAX_HEALTH);
-        assert!(health(&snap(95.0, 95, 95), &cfg()) < HEALTH_RED_BELOW);
+        assert!(health(&snap(85.0, 10, 10), &cfg()).unwrap() < MAX_HEALTH);
+        assert!(health(&snap(95.0, 95, 95), &cfg()).unwrap() < HEALTH_RED_BELOW);
+    }
+
+    #[test]
+    fn a_host_with_nothing_measured_has_no_score_and_is_not_breaching() {
+        let mut s = Snapshot::default();
+        assert_eq!(health(&s, &cfg()), None);
+        assert_eq!(health_with_vault(&s, &cfg(), true), None);
+        assert!(!is_breaching(&s, &cfg()));
+        // A line at 0 is over for every reading, and this is none.
+        let zero = Config {
+            alert_cpu: Some(0),
+            alert_mem: Some(0),
+            alert_disk: Some(0),
+            ..cfg()
+        };
+        assert!(!is_breaching(&s, &zero));
+        // One figure is enough for a score, which counts only that one.
+        s.disk = Usage::new(100, 95);
+        assert_eq!(health(&s, &cfg()), Some(70));
+        assert!(is_breaching(&s, &cfg()));
     }
 
     #[test]
     fn near_the_alert_line_costs_ten_for_cpu_and_for_memory() {
         // 75% of the alert line is the warning band: cpu 80 -> from 60, mem 85
         // -> from 63.75. Driven here with fixed numbers, never a live host's.
-        assert_eq!(health(&snap(60.0, 10, 10), &cfg()), 90);
-        assert_eq!(health(&snap(59.9, 10, 10), &cfg()), 100);
-        assert_eq!(health(&snap(10.0, 64, 10), &cfg()), 90);
-        assert_eq!(health(&snap(10.0, 63, 10), &cfg()), 100);
+        assert_eq!(health(&snap(60.0, 10, 10), &cfg()), Some(90));
+        assert_eq!(health(&snap(59.9, 10, 10), &cfg()), Some(100));
+        assert_eq!(health(&snap(10.0, 64, 10), &cfg()), Some(90));
+        assert_eq!(health(&snap(10.0, 63, 10), &cfg()), Some(100));
         assert!(!is_breaching(&snap(60.0, 64, 10), &cfg()));
     }
 
     #[test]
     fn vault_locked_costs_health_and_counts_as_unhealthy() {
         let s = snap(10.0, 10, 10);
-        assert_eq!(health(&s, &cfg()), 100);
-        assert_eq!(health_with_vault(&s, &cfg(), true), 85);
+        assert_eq!(health(&s, &cfg()), Some(100));
+        assert_eq!(health_with_vault(&s, &cfg(), true), Some(85));
         assert!(!is_breaching(&s, &cfg()));
         assert!(is_breaching_with_vault(&s, &cfg(), true));
     }
@@ -181,7 +210,7 @@ mod tests {
         let mut s = snap(10.0, 10, 10);
         s.rx_rate = 30.0 * 1024.0 * 1024.0;
         s.tx_rate = 30.0 * 1024.0 * 1024.0;
-        assert!(health_with_vault(&s, &cfg(), false) < 100);
+        assert!(health_with_vault(&s, &cfg(), false).unwrap() < 100);
         assert!(!is_breaching_with_vault(&s, &cfg(), false));
     }
 }

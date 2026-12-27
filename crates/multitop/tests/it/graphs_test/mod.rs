@@ -51,10 +51,10 @@ fn snapshot(cpu: f64, mem_used: u64, rx: f64, tx: f64) -> Snapshot {
     Snapshot {
         host: "web-01".into(),
         agent_version: "9.9.9".into(),
-        cpu_pct: cpu,
+        cpu_pct: Some(cpu),
         cpu_mhz: Some(3600.0),
         proc_names: Vec::new(),
-        cores: vec![(0, cpu, None)],
+        cores: vec![(0, Some(cpu), None)],
         mem: Usage::new(100, mem_used),
         disk: Usage::new(100, 10),
         rx_rate: rx,

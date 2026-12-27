@@ -12,7 +12,9 @@ use crate::palette_view::PaletteView;
 use std::fmt::Write as _;
 
 use crate::color::strip_ansi;
-use crate::fmt::{center_header, core_bar, fmt_rate, fmt_size, make_bar, SIZE_PAIR_W, SIZE_W};
+use crate::fmt::{
+    center_header, core_bar, fmt_rate, fmt_size, make_bar, NOT_MEASURED, SIZE_PAIR_W, SIZE_W,
+};
 use crate::proc::{Proc, Usage};
 
 /// Width of the `used/total` field on the MEM and DSK rows.
@@ -56,13 +58,16 @@ pub enum TempUnit {
 pub struct Snapshot {
     pub host: String,
     pub agent_version: String,
-    pub cpu_pct: f64,
+    /// Busy percent across all cores, or `None` when it was not measured.
+    pub cpu_pct: Option<f64>,
     /// What the cores are clocked at right now, in MHz, or `None` on a machine
     /// that publishes no current-frequency reading.
     pub cpu_mhz: Option<f64>,
-    /// (core index, busy percent, temp deg C), ascending by index
-    pub cores: Vec<(usize, f64, Option<f64>)>,
+    /// (core index, busy percent, temp deg C), ascending by index. Either
+    /// figure is `None` when it was not measured.
+    pub cores: Vec<(usize, Option<f64>, Option<f64>)>,
     pub temp_unit: TempUnit,
+    /// Memory and the root disk; a total of 0 is one that was not read.
     pub mem: Usage,
     pub disk: Usage,
     pub rx_rate: f64,
@@ -242,7 +247,7 @@ fn proc_header(name_w: usize, pal: &PaletteView) -> String {
 
 fn push_core_rows(
     out: &mut Vec<String>,
-    cores: &[(usize, f64, Option<f64>)],
+    cores: &[(usize, Option<f64>, Option<f64>)],
     unit: TempUnit,
     cols: usize,
     bar_len: usize,
@@ -269,18 +274,17 @@ fn push_core_rows(
                     TempUnit::C => format!(" {}{:.0}°C{}", tc, c, pal.reset),
                 }
             });
-            if grid.show_bars {
-                format!(
-                    "{:>w$}:{}{:3.0}%{}",
-                    idx,
-                    core_bar(cp, grid.bar_len, pal),
-                    cp,
-                    temp_str,
-                    w = grid.idx_w
-                )
-            } else {
-                format!("{:>w$}:{:3.0}%{}", idx, cp, temp_str, w = grid.idx_w)
-            }
+            // No bar for a core that was not measured: an empty one is a reading.
+            let bar = match cp {
+                _ if !grid.show_bars => String::new(),
+                Some(cp) => core_bar(cp, grid.bar_len, pal),
+                None => " ".repeat(grid.bar_len),
+            };
+            let pct = cp.map_or_else(
+                || format!("{}{NOT_MEASURED:>4}{}", pal.muted(), pal.reset),
+                |cp| format!("{cp:3.0}%"),
+            );
+            format!("{idx:>w$}:{bar}{pct}{temp_str}", w = grid.idx_w)
         })
         .collect();
 
@@ -336,6 +340,21 @@ fn push_proc_table(out: &mut Vec<String>, procs: &[Proc], cols: usize, pal: &Pal
     }
 }
 
+/// The colour a palette gives a bar at a percent.
+type BarColor = fn(&PaletteView, f64) -> &str;
+
+/// The row of an aggregate figure that was not taken: its label and `--`, with
+/// no bar, because an empty bar is a reading too.
+fn not_measured_row(label: &str, label_color: &str, pal: &PaletteView) -> String {
+    format!(
+        " {label_color}{}{label}{} {}{NOT_MEASURED}{}",
+        pal.bold,
+        pal.reset,
+        pal.muted(),
+        pal.reset,
+    )
+}
+
 /// Render one frame.
 #[must_use]
 pub fn render(
@@ -358,14 +377,17 @@ pub fn render(
             }
         }
         Tier::Micro => {
-            let mut summary = Vec::new();
-            summary.push(format!("CPU {:.0}%", snap.cpu_pct));
-            if snap.mem.total > 0 {
-                summary.push(format!("MEM {:.0}%", snap.mem.pct));
-            }
-            if snap.disk.total > 0 {
-                summary.push(format!("DSK {:.0}%", snap.disk.pct));
-            }
+            let summary = [
+                ("CPU", snap.cpu_pct),
+                ("MEM", snap.mem.pct),
+                ("DSK", snap.disk.pct),
+            ]
+            .map(|(label, pct)| {
+                pct.map_or_else(
+                    || format!("{label} {NOT_MEASURED}"),
+                    |pct| format!("{label} {pct:.0}%"),
+                )
+            });
             out.push(format!(
                 " {}{}{}",
                 pal.muted(),
@@ -376,32 +398,32 @@ pub fn render(
         Tier::Minimal | Tier::Compact | Tier::Full => {
             if tier == Tier::Full && snap.cores.len() >= 2 {
                 push_core_rows(&mut out, &snap.cores, snap.temp_unit, cols, bar_len, pal);
-            } else {
-                let bc = pal.cpu_bar(snap.cpu_pct);
+            } else if let Some(pct) = snap.cpu_pct {
+                let bc = pal.cpu_bar(pct);
                 out.push(format!(
                     " {}{}CPU{} {} {}{:.0}%{}",
                     pal.primary(),
                     pal.bold,
                     pal.reset,
-                    make_bar(snap.cpu_pct, bar_len, bc, pal.reset),
+                    make_bar(pct, bar_len, bc, pal.reset),
                     bc,
-                    snap.cpu_pct,
+                    pct,
                     pal.reset,
                 ));
+            } else {
+                out.push(not_measured_row("CPU", pal.primary(), pal));
             }
 
-            for (label, usage, color, label_color) in [
-                ("MEM", snap.mem, pal.mem_bar(snap.mem.pct), pal.primary()),
-                (
-                    "DSK",
-                    snap.disk,
-                    pal.disk_bar(snap.disk.pct),
-                    pal.secondary(),
-                ),
-            ] {
-                if usage.total == 0 {
+            let rows: [(&str, Usage, BarColor, &str); 2] = [
+                ("MEM", snap.mem, PaletteView::mem_bar, pal.primary()),
+                ("DSK", snap.disk, PaletteView::disk_bar, pal.secondary()),
+            ];
+            for (label, usage, bar_color, label_color) in rows {
+                let Some(pct) = usage.pct else {
+                    out.push(not_measured_row(label, label_color, pal));
                     continue;
-                }
+                };
+                let color = bar_color(pal, pct);
                 let size = format!("{}/{}", fmt_size(usage.used), fmt_size(usage.total));
                 out.push(format!(
                     " {}{}{}{} {} {}{:3.0}%{} {}{:<w$}{}",
@@ -409,9 +431,9 @@ pub fn render(
                     pal.bold,
                     label,
                     pal.reset,
-                    make_bar(usage.pct, bar_len, color, pal.reset),
+                    make_bar(pct, bar_len, color, pal.reset),
                     color,
-                    usage.pct,
+                    pct,
                     pal.reset,
                     pal.muted(),
                     size,
@@ -420,7 +442,7 @@ pub fn render(
                 ));
             }
 
-            if tier == Tier::Full && shows_net(snap.rx_rate, snap.tx_rate) {
+            if chrome.net {
                 out.push(format!(
                     " {}{}NET{} {}\u{2191} {}{}  {}\u{2193} {}{}",
                     pal.secondary(),

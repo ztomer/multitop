@@ -1,6 +1,15 @@
 use crate::docker::{truncate, Row, CPU_W, MEM_W, NAME_W, STATUS_W};
-use crate::fmt::center_header;
+use crate::fmt::{center_header, NOT_MEASURED};
 use crate::palette_view::PaletteView;
+
+/// The view of a host whose container list could not be read, and `why`.
+#[must_use]
+pub fn render_unread(host: &str, cols: usize, why: &str, pal: &PaletteView) -> Vec<String> {
+    vec![
+        center_header(host, cols, pal),
+        format!(" {}Containers not read: {why}{}", pal.muted(), pal.reset),
+    ]
+}
 
 #[must_use]
 pub fn render(
@@ -23,6 +32,7 @@ pub fn render(
         return out;
     }
 
+    // Descending, so a figure that was not measured (`None`) comes last.
     let mut sorted_rows = rows.to_vec();
     match sort_by {
         crate::SortBy::Cpu => sorted_rows.sort_unstable_by(|a, b| {
@@ -72,12 +82,17 @@ pub fn render(
     };
 
     for r in visible {
-        let cpu_c = if r.cpu_pct >= crate::consts::DOCKER_CPU_HIGH_PCT {
-            pal.meter_high()
-        } else if r.cpu_pct >= crate::consts::DOCKER_CPU_MID_PCT {
-            pal.meter_mid()
+        let cpu_c = match r.cpu_pct {
+            None => pal.muted(),
+            Some(pct) if pct >= crate::consts::DOCKER_CPU_HIGH_PCT => pal.meter_high(),
+            Some(pct) if pct >= crate::consts::DOCKER_CPU_MID_PCT => pal.meter_mid(),
+            Some(_) => pal.meter_low(),
+        };
+        // By its text: the command line's rows have text and no byte count.
+        let mem_c = if r.mem == NOT_MEASURED {
+            pal.muted()
         } else {
-            pal.meter_low()
+            pal.primary()
         };
         out.push(format!(
             " {}{}{:<NAME_W$}{}  {}{:<STATUS_W$}{}  {}{:<CPU_W$}{}  {}{:<MEM_W$}{}",
@@ -91,7 +106,7 @@ pub fn render(
             cpu_c,
             r.cpu,
             pal.reset,
-            pal.primary(),
+            mem_c,
             r.mem,
             pal.reset,
         ));

@@ -21,6 +21,10 @@ fuzz_target!(|data: &[u8]| {
                     let _ = docker::render(&host, cols, lines, &rows, &pal, SortBy::Mem);
                 }
             }
+            proto::Payload::DockerUnread { host, why } => {
+                let pal = palette_view::PaletteView::for_theme(&color::ANSI);
+                let _ = docker::render_unread(&host, 40, &why, &pal);
+            }
             proto::Payload::Fetch(snap) => {
                 let _ = &snap.user_host;
                 let _ = &snap.agent_version;

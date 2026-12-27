@@ -18,7 +18,7 @@ use crate::render::{Snapshot, TempUnit};
 pub fn encode_packet(payload: &Payload) -> Vec<u8> {
     let mode = match payload {
         Payload::Monitor(_) => ProtoMode::Monitor,
-        Payload::Docker { .. } => ProtoMode::Docker,
+        Payload::Docker { .. } | Payload::DockerUnread { .. } => ProtoMode::Docker,
         Payload::Fetch(_) => ProtoMode::Fetch,
         Payload::Exec(_) => ProtoMode::Exec,
         Payload::Hello(_) => ProtoMode::Hello,
@@ -27,6 +27,13 @@ pub fn encode_packet(payload: &Payload) -> Vec<u8> {
     frame(&mut buf, mode, |buf| match payload {
         Payload::Monitor(snap) => encode_snapshot(snap, buf),
         Payload::Docker { host, rows } => encode_docker(host, rows, buf),
+        // An empty list with the reason behind it. The reason is left out of a
+        // list that was read, whose rows may fill the packet to its last byte.
+        // A field added later goes behind it, after an empty reason.
+        Payload::DockerUnread { host, why } => {
+            encode_docker(host, &[], buf);
+            encode_str(why, buf);
+        }
         Payload::Fetch(snap) => encode_fetch(snap, buf),
         Payload::Exec(frame) => super::exec_codec::encode_exec(frame, buf),
         Payload::Hello(h) => encode_hello(h, buf),
@@ -93,11 +100,16 @@ fn encode_str(s: &str, buf: &mut Vec<u8>) {
     buf.extend_from_slice(&bytes[..len as usize]);
 }
 
+/// A percent as it travels: a negative is "not measured".
+fn encode_pct(pct: Option<f64>, buf: &mut Vec<u8>) {
+    buf.extend_from_slice(&single(pct.unwrap_or(-1.0)).to_le_bytes());
+}
+
 fn encode_snapshot(snap: &Snapshot, buf: &mut Vec<u8>) {
     encode_str(&snap.host, buf);
     encode_str(&snap.agent_version, buf);
-    buf.extend_from_slice(&single(snap.cpu_pct).to_le_bytes());
-    // Same sentinel the per-core temperature uses a few lines down: a negative
+    encode_pct(snap.cpu_pct, buf);
+    // Same sentinel the percents and the per-core temperature use: a negative
     // is "not measured", because there is no such thing as a negative clock.
     buf.extend_from_slice(&single(snap.cpu_mhz.unwrap_or(-1.0)).to_le_bytes());
 
@@ -106,7 +118,7 @@ fn encode_snapshot(snap: &Snapshot, buf: &mut Vec<u8>) {
     // `.take` so the declared count and the emitted items cannot disagree.
     for &(idx, cpu, temp) in snap.cores.iter().take(num_cores as usize) {
         buf.extend_from_slice(&u16::try_from(idx).unwrap_or(u16::MAX).to_le_bytes());
-        buf.extend_from_slice(&single(cpu).to_le_bytes());
+        encode_pct(cpu, buf);
         let t = single(temp.unwrap_or(-1.0));
         buf.extend_from_slice(&t.to_le_bytes());
     }
@@ -159,10 +171,10 @@ fn encode_docker(host: &str, rows: &[DockerRow], buf: &mut Vec<u8>) {
         encode_str(&r.name, buf);
         encode_str(&r.status, buf);
         encode_str(&r.image, buf);
-        buf.extend_from_slice(&single(r.cpu_pct).to_le_bytes());
+        encode_pct(r.cpu_pct, buf);
         encode_str(&r.cpu, buf);
         encode_str(&r.mem, buf);
-        buf.extend_from_slice(&r.mem_bytes.to_le_bytes());
+        buf.extend_from_slice(&r.mem_bytes.unwrap_or(u64::MAX).to_le_bytes());
         if buf.len() - HEADER_LEN > MAX_PAYLOAD {
             // This row does not fit; drop it whole rather than half.
             buf.truncate(before);

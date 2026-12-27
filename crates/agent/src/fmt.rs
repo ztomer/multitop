@@ -20,6 +20,10 @@ pub const SIZE_W: usize = 9;
 /// Widest `used/total` pair.
 pub const SIZE_PAIR_W: usize = SIZE_W * 2 + 1;
 
+/// What stands where a figure would, when it was not taken. Never a zero: a
+/// zero is a reading.
+pub const NOT_MEASURED: &str = "--";
+
 /// At and above this, `fmt_size` needs more than [`SIZE_W`] columns.
 ///
 /// The TiB branch is the only one that can overflow, and it does so once the

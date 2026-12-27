@@ -58,7 +58,7 @@ fn a_piped_docker_view_is_a_packet_carrying_every_row() {
     let mut out = Vec::new();
     emit_docker(
         "web-01",
-        docker_rows(),
+        Ok(docker_rows()),
         &Args::default(),
         false,
         &pal(),
@@ -87,7 +87,7 @@ fn a_docker_view_on_a_terminal_is_a_drawn_table() {
     let mut out = Vec::new();
     emit_docker(
         "web-01",
-        docker_rows(),
+        Ok(docker_rows()),
         &args,
         true,
         &multitop_agent::palette_view::PaletteView::for_theme(&PLAIN),
@@ -107,7 +107,7 @@ fn an_empty_docker_view_says_so_rather_than_drawing_a_bare_frame() {
     let mut out = Vec::new();
     emit_docker(
         "web-01",
-        vec![],
+        Ok(vec![]),
         &Args::default(),
         true,
         &multitop_agent::palette_view::PaletteView::for_theme(&PLAIN),
@@ -120,11 +120,43 @@ fn an_empty_docker_view_says_so_rather_than_drawing_a_bare_frame() {
 }
 
 #[test]
+fn a_docker_view_not_read_says_why_on_a_terminal_and_on_a_pipe() {
+    let mut drawn = Vec::new();
+    let mut piped = Vec::new();
+    for (is_tty, out) in [(true, &mut drawn), (false, &mut piped)] {
+        emit_docker(
+            "web-01",
+            Err("docker is down".into()),
+            &Args::default(),
+            is_tty,
+            &multitop_agent::palette_view::PaletteView::for_theme(&PLAIN),
+            out,
+        )
+        .unwrap();
+    }
+    let text = String::from_utf8(drawn).unwrap();
+    assert!(
+        text.contains("Containers not read: docker is down"),
+        "{text}"
+    );
+    assert!(!text.contains("No running containers"), "{text}");
+
+    let hello = 8 + u16::from_le_bytes([piped[6], piped[7]]) as usize;
+    assert_eq!(
+        decode_packet(&piped[hello..]),
+        Some(Payload::DockerUnread {
+            host: "web-01".into(),
+            why: "docker is down".into(),
+        })
+    );
+}
+
+#[test]
 fn a_docker_view_that_cannot_be_written_reports_the_failure() {
     let mut sink = FailsAfter { writes_left: 0 };
     assert!(emit_docker(
         "h",
-        docker_rows(),
+        Ok(docker_rows()),
         &Args::default(),
         false,
         &pal(),
@@ -133,7 +165,7 @@ fn a_docker_view_that_cannot_be_written_reports_the_failure() {
     .is_err());
     assert!(emit_docker(
         "h",
-        docker_rows(),
+        Ok(docker_rows()),
         &Args::default(),
         true,
         &pal(),

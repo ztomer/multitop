@@ -62,6 +62,19 @@ fn an_empty_series_has_nothing_to_offer_and_says_so() {
 }
 
 #[test]
+fn a_figure_not_measured_leaves_no_sample() {
+    let mut h = History::default();
+    h.record(&Snapshot {
+        cpu_pct: None,
+        mem: Usage::default(),
+        ..snapshot(42.0, 25, 1000.0, 2000.0)
+    });
+    assert_eq!((h.cpu.latest(), h.mem.latest()), (None, None));
+    assert_eq!(h.disk.latest(), Some(10.0));
+    assert_eq!(h.rx.latest(), Some(1000.0));
+}
+
+#[test]
 fn a_snapshot_lands_in_all_four_series() {
     let mut h = History::default();
     multitop_testassert::assert_empty!(h);

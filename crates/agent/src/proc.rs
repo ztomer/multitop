@@ -22,15 +22,13 @@ pub struct CpuTimes {
 }
 
 impl CpuTimes {
-    /// Busy percentage over the window between two samples.
+    /// Busy percentage over the window between two samples, or `None` when the
+    /// counters did not move: two equal readings measured nothing.
     #[must_use]
-    pub fn pct_since(&self, prev: &Self) -> f64 {
+    pub fn pct_since(&self, prev: &Self) -> Option<f64> {
         let total = self.total.saturating_sub(prev.total);
         let idle = self.idle.saturating_sub(prev.idle);
-        if total == 0 {
-            return 0.0;
-        }
-        unsigned(total.saturating_sub(idle)) / unsigned(total) * 100.0
+        (total > 0).then(|| unsigned(total.saturating_sub(idle)) / unsigned(total) * 100.0)
     }
 }
 
@@ -148,17 +146,14 @@ pub fn get_cpu_stat_into(out: &mut CpuStat) {
 pub struct Usage {
     pub total: u64,
     pub used: u64,
-    pub pct: f64,
+    /// `None` when the total is 0, which is how a usage that was not read looks.
+    pub pct: Option<f64>,
 }
 
 impl Usage {
     #[must_use]
     pub fn new(total: u64, used: u64) -> Self {
-        let pct = if total > 0 {
-            unsigned(used) / unsigned(total) * 100.0
-        } else {
-            0.0
-        };
+        let pct = (total > 0).then(|| unsigned(used) / unsigned(total) * 100.0);
         Self { total, used, pct }
     }
 }

@@ -159,9 +159,9 @@ fn toggle_docker_then_stats_then_docker_uses_cache() {
             status: "Up".into(),
             image: "nginx:latest".into(),
             cpu: "1%".into(),
-            cpu_pct: 1.0,
+            cpu_pct: Some(1.0),
             mem: "32M".into(),
-            mem_bytes: 33_554_432,
+            mem_bytes: Some(33_554_432),
         }],
     });
 

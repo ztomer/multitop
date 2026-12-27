@@ -66,21 +66,17 @@ impl Tier {
     }
 }
 
-/// Which optional sections a frame has room for: three independent
-/// yes-or-no answers about one layout, varying freely with the tier.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Sections {
-    pub mem: bool,
-    pub disk: bool,
-    pub net: bool,
-}
+/// The MEM and DSK rows. Always drawn: one that was not read says so in its
+/// own row instead of leaving.
+const USAGE_ROWS: usize = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Chrome {
     pub num_cores: usize,
     pub has_temps: bool,
     pub cols: usize,
-    pub sections: Sections,
+    /// Whether the NET row is drawn: it needs traffic and the full tier.
+    pub net: bool,
     pub tier: Tier,
     /// Rows the frame was asked to fit into. Only the smallest tier varies
     /// with it — see `height`.
@@ -97,30 +93,11 @@ impl Chrome {
             snap.cores.len()
         };
         let has_temps = snap.cores.iter().any(|(_, _, t)| t.is_some());
-        let has_net = if tier < Tier::Full {
-            false
-        } else {
-            shows_net(snap.rx_rate, snap.tx_rate)
-        };
-        let has_disk = if tier <= Tier::Micro {
-            false
-        } else {
-            snap.disk.total > 0
-        };
-        let has_mem = if tier <= Tier::Micro {
-            false
-        } else {
-            snap.mem.total > 0
-        };
         Self {
             num_cores,
             has_temps,
             cols,
-            sections: Sections {
-                mem: has_mem,
-                disk: has_disk,
-                net: has_net,
-            },
+            net: tier == Tier::Full && shows_net(snap.rx_rate, snap.tx_rate),
             tier,
             lines,
         }
@@ -155,10 +132,7 @@ impl Chrome {
             Tier::TooSmall => 1 + usize::from(self.lines > 1),
             Tier::Micro => 2,
             Tier::Minimal | Tier::Compact | Tier::Full => {
-                1 + self.cpu_rows()
-                    + usize::from(self.sections.mem)
-                    + usize::from(self.sections.disk)
-                    + usize::from(self.sections.net)
+                1 + self.cpu_rows() + USAGE_ROWS + usize::from(self.net)
             }
         }
     }

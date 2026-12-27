@@ -90,18 +90,23 @@ impl History {
     /// the user is not looking at still fills its history, so switching to the
     /// graphs does not start from nothing.
     pub fn record(&mut self, snap: &multitop_agent::render::Snapshot) {
-        self.cpu.push(snap.cpu_pct);
+        // Only a figure that was measured. Pushing a zero for the others would
+        // put a flat line on the graph that reads as an idle machine.
+        //
         // `Usage` computes its own percent; recomputing it here would be a
         // second definition of "how full is memory" to keep in step by hand.
-        self.mem.push(snap.mem.pct);
-        self.disk.push(snap.disk.pct);
+        for (series, figure) in [
+            (&mut self.cpu, snap.cpu_pct),
+            (&mut self.mem, snap.mem.pct),
+            (&mut self.disk, snap.disk.pct),
+            (&mut self.mhz, snap.cpu_mhz),
+        ] {
+            if let Some(value) = figure {
+                series.push(value);
+            }
+        }
         self.rx.push(snap.rx_rate);
         self.tx.push(snap.tx_rate);
-        // Only when there is one. Pushing a zero for "not measured" would put a
-        // flat line on the graph that reads as a stalled CPU.
-        if let Some(mhz) = snap.cpu_mhz {
-            self.mhz.push(mhz);
-        }
     }
 
     #[must_use]

@@ -157,7 +157,7 @@ fn hosts_of(state: &AppState, live: &LiveState) -> Vec<HostInfo> {
                 port: s.port,
                 user: s.user.clone(),
                 has_snapshot: snap.is_some(),
-                health: snap.map(|sn| health::health(sn, &state.config)),
+                health: snap.and_then(|sn| health::health(sn, &state.config)),
                 breaching: snap.is_some_and(|sn| health::is_breaching(sn, &state.config)),
                 reachable: snap.is_some() || !live.errors.contains_key(&s.host),
             }
@@ -174,9 +174,10 @@ fn health_of(state: &AppState, live: &LiveState) -> serde_json::Value {
         total += 1;
         match snapshot_for(live, &s.host) {
             Some(sn) if health::is_breaching(sn, &state.config) => breaching += 1,
-            Some(_) => {}
-            // Not read yet: neither healthy nor breaching, and said so.
-            None => unread += 1,
+            Some(sn) if health::health(sn, &state.config).is_some() => {}
+            // Not read yet, or read with no figure in it: neither healthy nor
+            // breaching, and said so.
+            _ => unread += 1,
         }
     }
     serde_json::json!({

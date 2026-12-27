@@ -89,6 +89,14 @@ pub fn pct_u8(pct: f64) -> u8 {
     u8::try_from(whole).unwrap_or(100)
 }
 
+/// The figure and the alert line it reaches, when there is an alert for it:
+/// never for a figure that was not measured, whatever the line.
+#[must_use]
+pub fn reached(line: Option<u8>, pct: Option<f64>) -> Option<(u8, u8)> {
+    let (line, value) = (line?, pct_u8(pct?));
+    (value >= line).then_some((value, line))
+}
+
 /// Asynchronously dispatch metric breach notifications to all configured
 /// targets, fire and forget: the TUI never waits on a notification.
 pub fn dispatch_breach_notification(
@@ -206,6 +214,16 @@ mod tests {
         let (title, body) = format_upgrade_notification(&server, false, None);
         assert_eq!(title, "multitop: upgrade failed on web-01");
         assert_eq!(body, "Host web-01 upgrade failed.");
+    }
+
+    #[test]
+    fn a_figure_not_measured_reaches_no_alert_line() {
+        assert_eq!(reached(Some(80), Some(92.4)), Some((92, 80)));
+        assert_eq!(reached(Some(80), Some(80.0)), Some((80, 80)));
+        assert_eq!(reached(Some(80), Some(79.0)), None);
+        assert_eq!(reached(None, Some(100.0)), None);
+        // A line at 0 is reached by every reading, and this is none.
+        assert_eq!(reached(Some(0), None), None);
     }
 
     #[test]

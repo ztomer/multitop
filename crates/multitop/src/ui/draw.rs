@@ -296,7 +296,7 @@ fn alert_tint(app: &App, snap: &multitop_agent::render::Snapshot) -> Option<Aler
     };
     let vault_locked =
         app.vault.is_some() && matches!(app.vault_state, crate::app::VaultState::Locked);
-    let h = crate::health::health_with_vault(snap, &cfg, vault_locked);
+    let h = crate::health::health_with_vault(snap, &cfg, vault_locked)?;
     if h < crate::health::HEALTH_RED_BELOW {
         Some(AlertTint::Breach)
     } else if h < crate::health::HEALTH_YELLOW_BELOW {

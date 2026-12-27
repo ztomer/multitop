@@ -7,7 +7,7 @@
 
 use super::{
     EXEC_MIN_VERSION, HEADER_LEN, MAGIC, MODE_DOCKER, MODE_EXEC, MODE_FETCH, MODE_HELLO,
-    MODE_MONITOR,
+    MODE_MONITOR, UNREAD_MIN_VERSION,
 };
 use crate::docker::Row as DockerRow;
 use crate::fetch::FetchSnapshot;
@@ -30,7 +30,9 @@ pub fn decode_packet(data: &[u8]) -> Option<Payload> {
         return None;
     }
 
-    let mut cur = Cursor::new(&data[8..]);
+    // Cut at the declared length: whether a Docker packet ends in a reason is
+    // read from what is left of it.
+    let mut cur = Cursor::new(&data[HEADER_LEN..HEADER_LEN + payload_len]);
     match mode {
         MODE_HELLO => decode_hello(&mut cur).map(Payload::Hello),
         MODE_MONITOR => decode_snapshot(&mut cur, version).map(Payload::Monitor),
@@ -46,7 +48,7 @@ pub fn decode_packet(data: &[u8]) -> Option<Payload> {
         // would leave a stale agent undetectable and therefore unreplaceable --
         // a wedge with no way out but editing the remote host by hand.
         MODE_DOCKER if version < 2 => None,
-        MODE_DOCKER => decode_docker(&mut cur),
+        MODE_DOCKER => decode_docker(&mut cur, version),
         MODE_FETCH => decode_fetch(&mut cur).map(Payload::Fetch),
         // Refused below the version that introduced it, for the reason Docker
         // is: an Exec frame read with an older layout does not fail, it comes
@@ -57,6 +59,12 @@ pub fn decode_packet(data: &[u8]) -> Option<Payload> {
         MODE_EXEC => super::exec_codec::decode_exec(&mut cur).map(Payload::Exec),
         _ => None,
     }
+}
+
+/// A percent as it travels, or `None` for one the sender did not measure: that
+/// is a negative, and an infinity or a NaN is no reading either.
+fn measured(raw: f32) -> Option<f64> {
+    (raw.is_finite() && raw >= 0.0).then_some(f64::from(raw))
 }
 
 fn decode_fetch(cur: &mut Cursor) -> Option<FetchSnapshot> {
@@ -84,7 +92,7 @@ fn decode_fetch(cur: &mut Cursor) -> Option<FetchSnapshot> {
 fn decode_snapshot(cur: &mut Cursor, version: u8) -> Option<Snapshot> {
     let host = cur.read_str()?;
     let agent_version = cur.read_str()?;
-    let cpu_pct = f64::from(cur.read_f32()?);
+    let cpu_pct = measured(cur.read_f32()?);
     let cpu_mhz = if version >= 3 {
         let raw = cur.read_f32()?;
         (raw > 0.0).then_some(f64::from(raw))
@@ -97,7 +105,7 @@ fn decode_snapshot(cur: &mut Cursor, version: u8) -> Option<Snapshot> {
     let mut cores = Vec::with_capacity(num_cores.min(rem_cores));
     for _ in 0..num_cores {
         let idx = cur.read_u16()? as usize;
-        let cpu = f64::from(cur.read_f32()?);
+        let cpu = measured(cur.read_f32()?);
         let temp_raw = cur.read_f32()?;
         let temp = if temp_raw < 0.0 {
             None
@@ -177,7 +185,7 @@ fn decode_hello(cur: &mut Cursor) -> Option<crate::proto::Hello> {
     })
 }
 
-fn decode_docker(cur: &mut Cursor) -> Option<Payload> {
+fn decode_docker(cur: &mut Cursor, version: u8) -> Option<Payload> {
     let host = cur.read_str()?;
     let num_rows = cur.read_u16()? as usize;
     let rem_rows = cur.remaining() / 22;
@@ -186,10 +194,10 @@ fn decode_docker(cur: &mut Cursor) -> Option<Payload> {
         let name = cur.read_str()?;
         let status = cur.read_str()?;
         let image = cur.read_str()?;
-        let cpu_pct = f64::from(cur.read_f32()?);
+        let cpu_pct = measured(cur.read_f32()?);
         let cpu = cur.read_str()?;
         let mem = cur.read_str()?;
-        let mem_bytes = cur.read_u64()?;
+        let mem_bytes = Some(cur.read_u64()?).filter(|bytes| *bytes != u64::MAX);
         rows.push(DockerRow {
             name,
             status,
@@ -199,6 +207,12 @@ fn decode_docker(cur: &mut Cursor) -> Option<Payload> {
             mem,
             mem_bytes,
         });
+    }
+    if version >= UNREAD_MIN_VERSION && num_rows == 0 && cur.remaining() > 0 {
+        let why = cur.read_str()?;
+        if !why.is_empty() {
+            return Some(Payload::DockerUnread { host, why });
+        }
     }
     Some(Payload::Docker { host, rows })
 }

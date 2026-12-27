@@ -7,7 +7,7 @@ use std::path::Path;
 
 use crate::consts::AGENT_VERSION;
 use crate::conv::whole_u64;
-use crate::fmt::fmt_size;
+use crate::fmt::{fmt_size, NOT_MEASURED};
 use crate::proc;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -293,34 +293,25 @@ pub fn sample_cpu_model() -> String {
     "Generic CPU".to_string()
 }
 
+/// `used/total (n%)`, or `--` for a usage that was not read.
+#[must_use]
+pub fn usage_text(usage: proc::Usage) -> String {
+    usage.pct.map_or_else(
+        || NOT_MEASURED.to_string(),
+        |pct| {
+            format!(
+                "{}/{} ({pct:.0}%)",
+                fmt_size(usage.used),
+                fmt_size(usage.total)
+            )
+        },
+    )
+}
+
 #[must_use]
 pub fn sample_fetch(host: &str) -> FetchSnapshot {
     let user = std::env::var("USER").unwrap_or_else(|_| "user".to_string());
     let user_host = format!("{user}@{host}");
-
-    let mem = proc::get_memory();
-    let mem_str = if mem.total > 0 {
-        format!(
-            "{}/{} ({:.0}%)",
-            fmt_size(mem.used),
-            fmt_size(mem.total),
-            mem.pct
-        )
-    } else {
-        "-".into()
-    };
-
-    let disk = proc::get_disk();
-    let disk_str = if disk.total > 0 {
-        format!(
-            "{}/{} ({:.0}%)",
-            fmt_size(disk.used),
-            fmt_size(disk.total),
-            disk.pct
-        )
-    } else {
-        "-".into()
-    };
 
     FetchSnapshot {
         user_host,
@@ -330,7 +321,7 @@ pub fn sample_fetch(host: &str) -> FetchSnapshot {
         uptime: sample_uptime(),
         host_model: sample_host_model(),
         cpu_model: sample_cpu_model(),
-        memory_str: mem_str,
-        disk_str,
+        memory_str: usage_text(proc::get_memory()),
+        disk_str: usage_text(proc::get_disk()),
     }
 }

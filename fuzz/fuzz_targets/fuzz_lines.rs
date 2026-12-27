@@ -61,7 +61,7 @@ fuzz_target!(|data: &[u8]| {
         .split(|&b| b == b'\n')
         .filter(|l| l.len() < multitop_agent::consts::STDIN_WATCH_BUF)
         .filter_map(parse_size_line)
-        .last();
+        .next_back();
     assert_eq!(
         panel.get(),
         last.map(|(c, l)| (usize::from(c), usize::from(l)))

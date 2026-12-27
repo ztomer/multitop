@@ -157,17 +157,24 @@ pub fn get_memory_macos() -> Usage {
         mach_port_deallocate(mach_task_self(), host_port);
     }
 
-    if ret == libc::KERN_SUCCESS {
+    // Refused statistics leave the usage not read. A total beside a use of 0
+    // drew a full machine as an empty one.
+    let used = (ret == libc::KERN_SUCCESS).then(|| {
         let ps = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
         let page_size = u64::try_from(ps).ok().filter(|&p| p > 0).unwrap_or(4096);
         let active = u64::from(vm_info.active_count) * page_size;
         let wire = u64::from(vm_info.wire_count) * page_size;
         let compressed = u64::from(vm_info.compressor_page_count) * page_size;
-        let used = active + wire + compressed;
-        Usage::new(total, used.min(total))
-    } else {
-        Usage::new(total, 0)
-    }
+        active + wire + compressed
+    });
+    usage_of(total, used)
+}
+
+/// The memory use of a machine with `total` bytes: not read at all when the
+/// system did not say how much is `used`.
+#[cfg(target_os = "macos")]
+fn usage_of(total: u64, used: Option<u64>) -> Usage {
+    used.map_or_else(Usage::default, |used| Usage::new(total, used.min(total)))
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -337,3 +344,16 @@ pub fn scan_macos(out: &mut Vec<RawProcStat>, pids: &mut Vec<i32>) {
 
 #[cfg(not(target_os = "macos"))]
 pub const fn scan_macos(_out: &mut Vec<RawProcStat>, _pids: &mut Vec<i32>) {}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mac_that_refuses_its_memory_statistics_was_not_read() {
+        assert_eq!(usage_of(100, None), Usage::default());
+        assert_eq!(usage_of(100, None).pct, None);
+        assert_eq!(usage_of(100, Some(40)), Usage::new(100, 40));
+        assert_eq!(usage_of(100, Some(400)), Usage::new(100, 100));
+    }
+}

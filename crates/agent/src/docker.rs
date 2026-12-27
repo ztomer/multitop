@@ -16,7 +16,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::conv::unsigned;
-use crate::fmt::{fmt_size, SIZE_MAX, SIZE_PAIR_W};
+use crate::fmt::{fmt_size, NOT_MEASURED, SIZE_MAX, SIZE_PAIR_W};
 
 /// Window between the two CPU samples. Long enough for the counters to move,
 /// short enough that pressing `d` feels instant.
@@ -33,17 +33,24 @@ pub struct Container {
     pub image: String,
 }
 
+/// What was measured of one container; `None` is a figure that was not taken.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Stats {
-    pub cpu_pct: f64,
-    pub mem_used: u64,
-    pub mem_limit: u64,
+    pub cpu_pct: Option<f64>,
+    pub mem_used: Option<u64>,
+    /// `None` also for a container that has no limit.
+    pub mem_limit: Option<u64>,
 }
 
 impl Stats {
+    /// `used/limit`, the use alone without a limit, `--` without a use.
     #[must_use]
     pub fn mem_string(&self) -> String {
-        format!("{}/{}", fmt_size(self.mem_used), fmt_size(self.mem_limit))
+        match (self.mem_used, self.mem_limit) {
+            (Some(used), Some(limit)) => format!("{}/{}", fmt_size(used), fmt_size(limit)),
+            (Some(used), None) => fmt_size(used),
+            (None, _) => NOT_MEASURED.to_string(),
+        }
     }
 }
 
@@ -51,13 +58,14 @@ pub use crate::docker_transport::*;
 
 // ------------------------------------------------------------------ parsing
 
-/// Extract the container list from `GET /containers/json`.
+/// Extract the container list from `GET /containers/json`, or `None` when the
+/// answer is not a list: that is a list not read, not a host with no containers.
 #[must_use]
-pub fn parse_container_list(json: &str) -> Vec<Container> {
+pub fn parse_container_list(json: &str) -> Option<Vec<Container>> {
     let Ok(Value::Array(items)) = serde_json::from_str::<Value>(json) else {
-        return Vec::new();
+        return None;
     };
-    items
+    let containers = items
         .iter()
         .map(|c| Container {
             id: c["Id"].as_str().unwrap_or("").to_string(),
@@ -71,17 +79,19 @@ pub fn parse_container_list(json: &str) -> Vec<Container> {
             image: c["Image"].as_str().unwrap_or("").to_string(),
         })
         .filter(|c| !c.id.is_empty())
-        .collect()
+        .collect();
+    Some(containers)
 }
 
-/// CPU/memory counters from one `/stats?one-shot=true` response.
+/// CPU/memory counters from one `/stats?one-shot=true` response, each `None`
+/// when the response does not carry it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StatSample {
-    pub cpu_total: u64,
-    pub system_total: u64,
+    pub cpu_total: Option<u64>,
+    pub system_total: Option<u64>,
     pub online_cpus: u64,
-    pub mem_used: u64,
-    pub mem_limit: u64,
+    pub mem_used: Option<u64>,
+    pub mem_limit: Option<u64>,
 }
 
 #[must_use]
@@ -103,36 +113,36 @@ pub fn parse_stat_sample(json: &str) -> Option<StatSample> {
         .max(1);
 
     // Docker subtracts page cache to match what `docker stats` reports.
-    let usage = mem["usage"].as_u64().unwrap_or(0);
     let inactive = mem["stats"]["inactive_file"]
         .as_u64()
         .or_else(|| mem["stats"]["total_inactive_file"].as_u64())
         .unwrap_or(0);
 
-    // An unconstrained container reports a near-`u64::MAX` limit. That is not
-    // a number worth printing, and it would overflow the memory column, so
-    // treat it as "no limit" like the CLI does.
-    let limit = mem["limit"].as_u64().unwrap_or(0);
-    let mem_limit = if limit >= SIZE_MAX { 0 } else { limit };
-
     Some(StatSample {
-        cpu_total: cpu["cpu_usage"]["total_usage"].as_u64().unwrap_or(0),
-        system_total: cpu["system_cpu_usage"].as_u64().unwrap_or(0),
+        cpu_total: cpu["cpu_usage"]["total_usage"].as_u64(),
+        system_total: cpu["system_cpu_usage"].as_u64(),
         online_cpus,
-        mem_used: usage.saturating_sub(inactive),
-        mem_limit,
+        mem_used: mem["usage"].as_u64().map(|u| u.saturating_sub(inactive)),
+        // An unconstrained container reports a near-`u64::MAX` limit. That is
+        // not a number worth printing, and it would overflow the memory column,
+        // so treat it as "no limit" like the CLI does.
+        mem_limit: mem["limit"]
+            .as_u64()
+            .filter(|limit| (1..SIZE_MAX).contains(limit)),
     })
 }
 
 /// CPU percentage between two samples, using Docker's own formula.
+///
+/// `None` when the window measured nothing: a counter is missing, one went back
+/// (the container restarted), or the system's own did not move. A container
+/// that used nothing while the system's moved is a real 0.
 #[must_use]
-pub fn cpu_pct_between(prev: &StatSample, curr: &StatSample) -> f64 {
-    let cpu_delta = unsigned(curr.cpu_total.saturating_sub(prev.cpu_total));
-    let sys_delta = unsigned(curr.system_total.saturating_sub(prev.system_total));
-    if sys_delta <= 0.0 || cpu_delta <= 0.0 {
-        return 0.0;
-    }
-    cpu_delta / sys_delta * unsigned(curr.online_cpus) * 100.0
+pub fn cpu_pct_between(prev: &StatSample, curr: &StatSample) -> Option<f64> {
+    let cpu_delta = curr.cpu_total?.checked_sub(prev.cpu_total?)?;
+    let sys_delta = curr.system_total?.checked_sub(prev.system_total?)?;
+    (sys_delta > 0)
+        .then(|| unsigned(cpu_delta) / unsigned(sys_delta) * unsigned(curr.online_cpus) * 100.0)
 }
 
 // ---------------------------------------------------------------- collection
@@ -186,11 +196,12 @@ fn collect_stats_via_socket(
         .zip(first)
         .zip(second)
         .filter_map(|((id, a), b)| {
-            let (a, b) = (a?, b?);
+            // The later sample alone still says what memory is in use.
+            let b = b?;
             Some((
                 id.to_string(),
                 Stats {
-                    cpu_pct: cpu_pct_between(&a, &b),
+                    cpu_pct: a.and_then(|a| cpu_pct_between(&a, &b)),
                     mem_used: b.mem_used,
                     mem_limit: b.mem_limit,
                 },
@@ -229,15 +240,16 @@ pub struct Row {
     /// the first version and dropped here, so it never reached the client --
     /// which is why `/` could not find a host by the image it is running.
     pub image: String,
+    /// The CPU column as drawn: `--` when it was not measured.
     pub cpu: String,
-    pub cpu_pct: f64,
+    pub cpu_pct: Option<f64>,
+    /// The memory column as drawn: `--` when it was not measured.
     pub mem: String,
-    pub mem_bytes: u64,
+    pub mem_bytes: Option<u64>,
 }
 
 /// Rows from the socket's container list and the stats sampled for it. A
-/// container the stats pass could not read shows zeroes rather than being
-/// dropped from the table.
+/// container the stats pass could not read keeps its row, with `--` for both.
 #[must_use]
 pub fn rows_from_stats<S: std::hash::BuildHasher>(
     containers: Vec<Container>,
@@ -251,13 +263,11 @@ pub fn rows_from_stats<S: std::hash::BuildHasher>(
                 name: c.name,
                 status: c.status,
                 image: c.image,
-                cpu: format!("{:.1}%", s.cpu_pct),
+                cpu: s
+                    .cpu_pct
+                    .map_or_else(|| NOT_MEASURED.into(), |pct| format!("{pct:.1}%")),
                 cpu_pct: s.cpu_pct,
-                mem: if s.mem_limit > 0 {
-                    s.mem_string()
-                } else {
-                    "-".into()
-                },
+                mem: s.mem_string(),
                 mem_bytes: s.mem_used,
             }
         })
@@ -267,7 +277,7 @@ pub fn rows_from_stats<S: std::hash::BuildHasher>(
 /// Rows from the CLI fallback's two tables, joined on the container name.
 ///
 /// The CLI reports memory as text it has already formatted, so `mem_bytes` is
-/// unknown here — sorting by memory falls back to the printed string's order.
+/// not known here, and sorting by memory falls back to the CPU order.
 #[must_use]
 pub fn rows_from_cli<S: std::hash::BuildHasher>(
     ps: &str,
@@ -279,44 +289,64 @@ pub fn rows_from_cli<S: std::hash::BuildHasher>(
             let (cpu, mem) = stats
                 .get(&c.name)
                 .cloned()
-                .unwrap_or_else(|| ("0.0%".into(), "0B / 0B".into()));
+                .unwrap_or_else(|| (NOT_MEASURED.into(), NOT_MEASURED.into()));
             Row {
-                cpu_pct: cpu.trim_end_matches('%').parse().unwrap_or(0.0),
+                cpu_pct: cpu
+                    .trim_end_matches('%')
+                    .parse()
+                    .ok()
+                    .filter(|pct: &f64| pct.is_finite()),
                 name: c.name,
                 status: c.status,
                 image: c.image,
                 cpu,
                 mem,
-                mem_bytes: 0,
+                mem_bytes: None,
             }
         })
         .collect()
 }
 
 /// Gather rows, preferring the socket and falling back to the CLI.
-#[must_use]
-pub fn collect() -> Vec<Row> {
+///
+/// # Errors
+///
+/// Why the list could not be read, short enough for a terminal 40 columns wide.
+pub fn collect() -> Result<Vec<Row>, String> {
     collect_from(
         &DockerEndpoint::discover().unwrap_or_else(|| DockerEndpoint::Unix(DEFAULT_SOCKET.into())),
+        docker_cli,
     )
 }
 
-#[must_use]
-pub fn collect_from(endpoint: &DockerEndpoint) -> Vec<Row> {
-    if let Ok(body) = http_get_on(endpoint, &format!("{API}/containers/json")) {
-        let containers = parse_container_list(&String::from_utf8_lossy(&body));
-        let stats = collect_stats_via_socket(endpoint, &containers);
-        return rows_from_stats(containers, &stats);
-    }
+/// [`collect`] over a given daemon and `cli`, the `docker` command: its output
+/// for the arguments, or `None` when it is not there or fails.
+///
+/// # Errors
+///
+/// The daemon's reason, when neither the daemon nor the command gave a list.
+pub fn collect_from(
+    endpoint: &DockerEndpoint,
+    cli: impl Fn(&[&str]) -> Option<String>,
+) -> Result<Vec<Row>, String> {
+    let why = match http_get_on(endpoint, &format!("{API}/containers/json")) {
+        Ok(body) => {
+            if let Some(containers) = parse_container_list(&String::from_utf8_lossy(&body)) {
+                let stats = collect_stats_via_socket(endpoint, &containers);
+                return Ok(rows_from_stats(containers, &stats));
+            }
+            UNREADABLE.to_string()
+        }
+        Err(e) => unread_reason(&e),
+    };
 
-    let Some(ps) = docker_cli(&[
+    let ps = cli(&[
         "ps",
         "--format",
         "{{.Names}}\t{{.Status}}\t{{.Image}}\t{{.ID}}",
-    ]) else {
-        return Vec::new();
-    };
-    let stats = docker_cli(&[
+    ])
+    .ok_or(why)?;
+    let stats = cli(&[
         "stats",
         "--no-stream",
         "--format",
@@ -324,7 +354,7 @@ pub fn collect_from(endpoint: &DockerEndpoint) -> Vec<Row> {
     ])
     .map_or_default(|s| parse_cli_stats(&s));
 
-    rows_from_cli(&ps, &stats)
+    Ok(rows_from_cli(&ps, &stats))
 }
 
 // ----------------------------------------------------------------- rendering
@@ -346,4 +376,4 @@ pub fn truncate(s: &str, width: usize) -> String {
     t
 }
 
-pub use crate::docker_render::render;
+pub use crate::docker_render::{render, render_unread};

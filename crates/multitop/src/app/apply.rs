@@ -131,22 +131,21 @@ impl App {
                     _ => {}
                 }
                 if !self.alert_targets.is_empty() {
-                    if let Some(t) = self.alert_cpu {
-                        let val = crate::notify::pct_u8(snap.cpu_pct);
-                        if val >= t {
-                            crate::notify::dispatch_breach_notification(
-                                &p.server,
-                                "CPU",
-                                val,
-                                t,
-                                &self.alert_targets,
-                            );
-                        }
+                    if let Some((val, line)) = crate::notify::reached(self.alert_cpu, snap.cpu_pct)
+                    {
+                        crate::notify::dispatch_breach_notification(
+                            &p.server,
+                            "CPU",
+                            val,
+                            line,
+                            &self.alert_targets,
+                        );
                     }
                 }
                 true
             }
-            multitop_agent::proto::Payload::Docker { .. } => {
+            multitop_agent::proto::Payload::Docker { .. }
+            | multitop_agent::proto::Payload::DockerUnread { .. } => {
                 p.last_docker = Some(payload.clone());
                 let shown = p.mode == Mode::Docker && accepts;
                 if shown {

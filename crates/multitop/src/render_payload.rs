@@ -22,6 +22,9 @@ pub fn render_payload(
         Payload::Docker { host, rows } => {
             multitop_agent::docker::render(host, cols as usize, height as usize, rows, pal, sort)
         }
+        Payload::DockerUnread { host, why } => {
+            multitop_agent::docker::render_unread(host, cols as usize, why, pal)
+        }
         Payload::Fetch(snap) => {
             crate::fetch_render::render_fetch(snap, cols as usize, height as usize, pal)
         }

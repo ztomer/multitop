@@ -67,10 +67,10 @@ fn monitor(reported_host: &str, procs: &[&str]) -> Payload {
     Payload::Monitor(Snapshot {
         host: reported_host.into(),
         agent_version: "9.9.9".into(),
-        cpu_pct: 10.0,
+        cpu_pct: Some(10.0),
         cpu_mhz: Some(3600.0),
         proc_names: Vec::new(),
-        cores: vec![(0, 10.0, None)],
+        cores: vec![(0, Some(10.0), None)],
         mem: Usage::new(100, 40),
         disk: Usage::new(100, 10),
         rx_rate: 0.0,
@@ -99,9 +99,9 @@ fn docker(containers: &[(&str, &str)]) -> Payload {
                 status: "Up 3 hours".to_string(),
                 image: (*image).to_string(),
                 cpu: "1.0%".to_string(),
-                cpu_pct: 1.0,
+                cpu_pct: Some(1.0),
                 mem: "-".to_string(),
-                mem_bytes: 0,
+                mem_bytes: Some(0),
             })
             .collect(),
     }

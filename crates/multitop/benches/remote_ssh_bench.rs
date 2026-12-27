@@ -91,6 +91,7 @@ fn packet_size(payload: &Payload) -> usize {
                 .sum::<usize>();
             8 + host.len() + 2 + rows_bytes
         }
+        Payload::DockerUnread { host, why } => 8 + host.len() + 2 + why.len(),
         Payload::Fetch(snap) => {
             8 + snap.user_host.len()
                 + snap.os.len()

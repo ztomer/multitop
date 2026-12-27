@@ -22,9 +22,9 @@ fn mock_snapshot(host: &str) -> Snapshot {
     Snapshot {
         host: host.to_string(),
         agent_version: "0.45.0".to_string(),
-        cpu_pct: 15.0,
+        cpu_pct: Some(15.0),
         cpu_mhz: Some(2400.0),
-        cores: vec![(0, 15.0, Some(45.0))],
+        cores: vec![(0, Some(15.0), Some(45.0))],
         proc_names: vec!["init".into()],
         temp_unit: TempUnit::C,
         mem: Usage::new(1000, 200),

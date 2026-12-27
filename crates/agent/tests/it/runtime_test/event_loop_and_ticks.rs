@@ -123,7 +123,8 @@ fn a_tick_samples_this_host_and_names_it() {
     let snap = monitor.tick(2.0, 120, 50, SortBy::Cpu);
     assert_eq!(snap.host, "my-host");
     multitop_testassert::assert_not_empty!(snap.agent_version);
-    assert!(snap.cpu_pct >= 0.0);
+    // `None` when the counters had no time to move since the baseline.
+    assert!(snap.cpu_pct.is_none_or(|pct| (0.0..=100.0).contains(&pct)));
     assert!(snap.mem.total > 0, "a tick must report real memory");
     assert!(snap.disk.total > 0, "a tick must report real disk");
 

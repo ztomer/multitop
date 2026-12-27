@@ -23,8 +23,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use multitop_agent::docker::{
-    collect_from, http_get_on, parse_cli_stats, rows_from_cli, rows_from_stats, Container,
-    DockerEndpoint, Stats, DEFAULT_SOCKET,
+    collect_from, http_get_on, parse_cli_stats, rows_from_cli, rows_from_stats, unread_reason,
+    Container, DockerEndpoint, Row, Stats, DEFAULT_SOCKET,
 };
 
 /// A unix socket in the temp dir that is removed when the test ends.
@@ -253,7 +253,7 @@ fn a_full_collection_pass_reports_a_row_per_container() {
         }
     });
 
-    let mut rows = collect_from(&sock.endpoint());
+    let mut rows = collect_from(&sock.endpoint(), no_cli).unwrap();
     handle.join().unwrap();
 
     rows.sort_by(|a, b| a.name.cmp(&b.name));
@@ -267,7 +267,7 @@ fn a_full_collection_pass_reports_a_row_per_container() {
             "cpu column must be a percentage: {}",
             r.cpu
         );
-        assert_eq!(r.mem_bytes, 128 << 20);
+        assert_eq!(r.mem_bytes, Some(128 << 20));
     }
 }
 
@@ -279,16 +279,114 @@ fn a_daemon_that_lists_nothing_yields_no_rows_and_asks_for_no_stats() {
     // the join below would never return.
     let handle = serve_unix(listener, 1, |_| plain_response("[]"));
 
-    multitop_testassert::assert_empty!(collect_from(&sock.endpoint()));
+    assert_eq!(collect_from(&sock.endpoint(), no_cli), Ok(Vec::new()));
     handle.join().unwrap();
+}
+
+/// A host without the `docker` command.
+fn no_cli(_: &[&str]) -> Option<String> {
+    None
+}
+
+/// The `docker` command of a host with one container and no stats for it.
+fn one_container_cli(args: &[&str]) -> Option<String> {
+    (args[0] == "ps").then(|| "web\tUp\tnginx\taaa111\n".to_string())
+}
+
+fn missing_socket() -> DockerEndpoint {
+    DockerEndpoint::Unix("/tmp/multitop-no-such-docker-collect.sock".into())
 }
 
 #[test]
 fn an_unreachable_daemon_falls_through_to_the_cli() {
-    // With no daemon and (on this host) no `docker` binary either, the answer
-    // is an empty table rather than a panic or a hang.
-    let endpoint = DockerEndpoint::Unix("/tmp/multitop-no-such-docker-collect.sock".into());
-    let _ = collect_from(&endpoint);
+    let rows = collect_from(&missing_socket(), one_container_cli).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].name, "web");
+}
+
+#[test]
+fn a_host_with_neither_daemon_nor_command_says_why() {
+    assert_eq!(
+        collect_from(&missing_socket(), no_cli),
+        Err("no docker socket".to_string())
+    );
+}
+
+/// `collect_from` over a daemon that answers its one request with `reply`.
+fn collect_answered(
+    tag: &str,
+    reply: &'static [u8],
+    cli: impl Fn(&[&str]) -> Option<String>,
+) -> Result<Vec<Row>, String> {
+    let sock = TempSocket::new(tag);
+    let listener = UnixListener::bind(&sock.0).unwrap();
+    let handle = serve_unix(listener, 1, move |_| reply.to_vec());
+    let got = collect_from(&sock.endpoint(), cli);
+    handle.join().unwrap();
+    got
+}
+
+#[test]
+fn a_daemon_that_gives_no_list_is_a_reason_not_an_empty_list() {
+    let failed = b"HTTP/1.1 500 Internal Server Error\r\n\r\n{\"message\":\"no\"}";
+    assert_eq!(
+        collect_answered("500", failed, no_cli),
+        Err("docker said 500".to_string())
+    );
+    let not_a_list = b"HTTP/1.1 200 OK\r\n\r\n{\"message\":\"starting\"}";
+    assert_eq!(
+        collect_answered("object", not_a_list, no_cli),
+        Err("unclear answer".to_string())
+    );
+    // Something that is not a daemon at all behind the address.
+    assert_eq!(
+        collect_answered("no-http", b"220\r\n\r\n", no_cli),
+        Err("unclear answer".to_string())
+    );
+    // The command line is asked then too, as when the daemon did not answer.
+    let rows = collect_answered("object-cli", not_a_list, one_container_cli).unwrap();
+    assert_eq!(rows.len(), 1);
+}
+
+#[test]
+fn every_reason_fits_the_sentence_in_a_40_column_terminal() {
+    use std::io::{Error, ErrorKind};
+    for (kind, why) in [
+        (ErrorKind::NotFound, "no docker socket"),
+        (ErrorKind::ConnectionRefused, "docker is down"),
+        (ErrorKind::PermissionDenied, "access denied"),
+        (ErrorKind::TimedOut, "docker timed out"),
+        (ErrorKind::WouldBlock, "docker timed out"),
+        (ErrorKind::InvalidData, "unclear answer"),
+        (ErrorKind::ConnectionReset, "no docker answer"),
+    ] {
+        assert_eq!(unread_reason(&Error::from(kind)), why, "{kind:?}");
+        assert!(why.len() <= 16, "{why}");
+    }
+}
+
+#[test]
+fn a_container_keeps_the_figure_that_was_read_when_the_other_was_not() {
+    // One list request, then two stats requests for the one container. The
+    // first is refused, so there is no window for a CPU percent; the second
+    // still says what memory is in use.
+    let sock = TempSocket::new("half");
+    let listener = UnixListener::bind(&sock.0).unwrap();
+    let asked = AtomicUsize::new(0);
+    let handle = serve_unix(listener, 3, move |path| {
+        if !path.contains("/stats") {
+            plain_response(r#"[{"Id":"aaa","Names":["/web"],"Status":"Up","Image":"n"}]"#)
+        } else if asked.fetch_add(1, Ordering::Relaxed) == 0 {
+            b"HTTP/1.1 500 Internal Server Error\r\n\r\n".to_vec()
+        } else {
+            plain_response(&stats_json(1_000_000, 10_000_000, 128 << 20, 512 << 20))
+        }
+    });
+    let rows = collect_from(&sock.endpoint(), no_cli).unwrap();
+    handle.join().unwrap();
+    assert_eq!((rows[0].cpu.as_str(), rows[0].cpu_pct), ("--", None));
+    assert_eq!(rows[0].mem_bytes, Some(128 << 20));
+    assert_eq!(rows[0].mem, "128.0MiB/512.0MiB");
 }
 
 // ------------------------------------------------------------ row assembly
@@ -313,9 +411,9 @@ fn a_container_the_stats_pass_missed_still_gets_a_row() {
     stats.insert(
         "aaa".to_string(),
         Stats {
-            cpu_pct: 12.34,
-            mem_used: 100,
-            mem_limit: 200,
+            cpu_pct: Some(12.34),
+            mem_used: Some(100),
+            mem_limit: Some(200),
         },
     );
 
@@ -323,14 +421,13 @@ fn a_container_the_stats_pass_missed_still_gets_a_row() {
     assert_eq!(rows.len(), 2, "a container with no stats must not vanish");
     assert_eq!(rows[0].cpu, "12.3%");
     assert_eq!(rows[0].mem, "100B/200B");
-    // No stats: zeroes, and an unset limit prints as "-" rather than "0B/0B".
-    assert_eq!(rows[1].cpu, "0.0%");
-    assert_eq!(rows[1].mem, "-");
-    assert_eq!(rows[1].mem_bytes, 0);
+    // No stats: neither figure was taken, and neither is a zero.
+    assert_eq!((rows[1].cpu.as_str(), rows[1].cpu_pct), ("--", None));
+    assert_eq!((rows[1].mem.as_str(), rows[1].mem_bytes), ("--", None));
 }
 
 #[test]
-fn an_unconstrained_container_shows_no_memory_limit() {
+fn an_unconstrained_container_shows_its_use_alone() {
     let containers = vec![Container {
         id: "aaa".into(),
         name: "web".into(),
@@ -341,12 +438,14 @@ fn an_unconstrained_container_shows_no_memory_limit() {
     stats.insert(
         "aaa".to_string(),
         Stats {
-            cpu_pct: 0.0,
-            mem_used: 4096,
-            mem_limit: 0,
+            cpu_pct: Some(0.0),
+            mem_used: Some(4096),
+            mem_limit: None,
         },
     );
-    assert_eq!(rows_from_stats(containers, &stats)[0].mem, "-");
+    let rows = rows_from_stats(containers, &stats);
+    assert_eq!(rows[0].mem, "4.0KiB");
+    assert_eq!(rows[0].cpu, "0.0%", "a measured zero stays a zero");
 }
 
 #[test]
@@ -358,34 +457,23 @@ fn the_cli_fallback_joins_its_two_tables_on_the_container_name() {
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].name, "web");
     assert_eq!(rows[0].cpu, "12.5%");
-    assert!((rows[0].cpu_pct - 12.5).abs() < 0.001);
+    assert!((rows[0].cpu_pct.unwrap() - 12.5).abs() < 0.001);
     assert_eq!(rows[0].mem, "128MiB / 512MiB");
-    // A container the stats table did not mention reads as idle, not missing.
+    // The command prints memory as text only.
+    assert_eq!(rows[0].mem_bytes, None);
+    // A container the stats table did not mention keeps its row, not measured.
     assert_eq!(rows[1].name, "db");
-    assert_eq!(rows[1].cpu, "0.0%");
-    assert_eq!(
-        (rows[1].cpu_pct).partial_cmp(&(0.0)),
-        Some(std::cmp::Ordering::Equal),
-        "{:?} vs {:?}",
-        rows[1].cpu_pct,
-        0.0
-    );
-    assert_eq!(rows[1].mem, "0B / 0B");
+    assert_eq!((rows[1].cpu.as_str(), rows[1].cpu_pct), ("--", None));
+    assert_eq!((rows[1].mem.as_str(), rows[1].mem_bytes), ("--", None));
 }
 
 #[test]
-fn a_cli_percentage_that_will_not_parse_reads_as_zero() {
-    let stats = parse_cli_stats("web\t--\t128MiB / 512MiB\n");
-    let rows = rows_from_cli("web\tUp\tnginx\taaa\n", &stats);
-    assert_eq!(
-        (rows[0].cpu_pct).partial_cmp(&(0.0)),
-        Some(std::cmp::Ordering::Equal),
-        "{:?} vs {:?}",
-        rows[0].cpu_pct,
-        0.0
-    );
-    // The text is still shown verbatim rather than being replaced by 0.0%.
-    assert_eq!(rows[0].cpu, "--");
+fn a_cli_percentage_that_is_no_number_is_not_measured_and_keeps_its_text() {
+    for text in ["--", "n/a", "NaN%"] {
+        let stats = parse_cli_stats(&format!("web\t{text}\t128MiB / 512MiB\n"));
+        let rows = rows_from_cli("web\tUp\tnginx\taaa\n", &stats);
+        assert_eq!((rows[0].cpu.as_str(), rows[0].cpu_pct), (text, None));
+    }
 }
 
 #[test]

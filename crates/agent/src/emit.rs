@@ -60,7 +60,7 @@ pub fn emit_fetch<W: std::io::Write>(
     out.flush()
 }
 
-/// One docker frame.
+/// One docker frame: the rows, or why the list could not be read.
 ///
 /// # Errors
 ///
@@ -68,20 +68,24 @@ pub fn emit_fetch<W: std::io::Write>(
 /// case (`monitor | head`), and callers decide whether that is fatal.
 pub fn emit_docker<W: std::io::Write>(
     host: &str,
-    rows: Vec<docker::Row>,
+    rows: Result<Vec<docker::Row>, String>,
     args: &Args,
     is_tty: bool,
     pal: &crate::palette_view::PaletteView,
     out: &mut W,
 ) -> std::io::Result<()> {
     if is_tty {
-        let frame = docker::render(host, args.cols, args.lines, &rows, pal, args.sort);
+        let frame = match &rows {
+            Ok(rows) => docker::render(host, args.cols, args.lines, rows, pal, args.sort),
+            Err(why) => docker::render_unread(host, args.cols, why, pal),
+        };
         writeln!(out, "{}", frame.join("\n"))?;
     } else {
         emit_hello(out)?;
-        let payload = proto::Payload::Docker {
-            host: host.to_string(),
-            rows,
+        let host = host.to_string();
+        let payload = match rows {
+            Ok(rows) => proto::Payload::Docker { host, rows },
+            Err(why) => proto::Payload::DockerUnread { host, why },
         };
         out.write_all(&proto::encode_packet(&payload))?;
     }

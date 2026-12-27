@@ -212,9 +212,9 @@ fn toggle_docker_shows_cached_payload_immediately() {
             status: "Up 2 hours".into(),
             image: "nginx:latest".into(),
             cpu: "0.5%".into(),
-            cpu_pct: 0.5,
+            cpu_pct: Some(0.5),
             mem: "64M".into(),
-            mem_bytes: 67_108_864,
+            mem_bytes: Some(67_108_864),
         }],
     };
     a.panels[0].last_docker = Some(payload);

@@ -59,8 +59,8 @@ fn the_docker_table_can_be_ordered_by_memory_instead_of_cpu() {
 
     // Now make the leaders differ, so the two orders cannot coincide.
     let mut rows = docker_rows();
-    rows[0].cpu_pct = 99.0; // web: most cpu
-    rows[0].mem_bytes = 1; //        least memory
+    rows[0].cpu_pct = Some(99.0); // web: most cpu
+    rows[0].mem_bytes = Some(1); //        least memory
     let by_cpu = render(
         "h",
         100,
@@ -91,9 +91,9 @@ fn a_docker_table_taller_than_the_frame_says_how_much_it_hid() {
             status: "Up".into(),
             image: "nginx:latest".into(),
             cpu: "0.0%".into(),
-            cpu_pct: f64::from(i),
+            cpu_pct: Some(f64::from(i)),
             mem: "-".into(),
-            mem_bytes: u64::from(i),
+            mem_bytes: Some(u64::from(i)),
         })
         .collect();
 

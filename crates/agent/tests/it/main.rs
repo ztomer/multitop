@@ -35,3 +35,4 @@ mod sampling_test;
 mod scan_macos_test;
 mod sieve_test;
 mod tty_reply_test;
+mod unread_test;

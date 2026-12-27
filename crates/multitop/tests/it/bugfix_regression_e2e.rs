@@ -211,9 +211,9 @@ fn reentering_docker_shows_cached_data() {
             status: "Up".into(),
             image: "nginx:latest".into(),
             cpu: "1%".into(),
-            cpu_pct: 1.0,
+            cpu_pct: Some(1.0),
             mem: "64M".into(),
-            mem_bytes: 67_108_864,
+            mem_bytes: Some(67_108_864),
         }],
     });
 

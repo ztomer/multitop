@@ -9,6 +9,24 @@ Entries from v0.34.2 to v0.46.2 are short: they were written from git history on
 
 ## Unreleased
 
+### Fixed — a figure that was not taken shows `--`, never 0 (MON.READINGS)
+
+A container whose stats call failed read `0.0%` and `0B`, a Mac that refused its memory statistics read 0% used, and
+a memory or disk that could not be read lost its row without a word. A reading that was not taken is drawn as `--`
+now, muted and without a bar, and sorts below a measured zero.
+
+- A container list that could not be read says why (`Containers not read: access denied`) instead of
+  `No running containers`. An answer from the daemon that is not a list is asked again of the `docker` command, as
+  when the daemon does not answer. A host without docker says `no docker socket`.
+- A container without a memory limit shows what it uses, where it showed `-`.
+- A container that restarted between the two samples has no CPU percent for that moment, not 0.
+- `cpu<50` and `mem<50` no longer find a host whose figure was not read, such a figure costs no health points and
+  raises no alert, and it is no sample in the graphs.
+- `/api/snapshot` and `/api/mtop` send `null` for it. `/api/health` counts a host with neither processor, memory nor
+  disk read as `unread`, not as healthy, and its `health` in `/api/hosts` is `null`.
+
+The agent and multitop speak protocol 6 for this; an older agent is replaced at the first connection, as always.
+
 ### Fixed — saving the server list keeps each panel's view (MON.EDITKEEPSVIEW)
 
 Adding, changing or removing a server in Settings put every panel back on Monitor, and moved the selection to

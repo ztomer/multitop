@@ -259,7 +259,7 @@ fn cpu_memory_disk_and_net_all_answer_on_this_host() {
 
     let mem = proc::get_memory();
     assert!(mem.total > 0, "no memory total from either source");
-    assert!(mem.pct >= 0.0 && mem.pct <= 100.0);
+    assert!(mem.pct.is_some_and(|pct| (0.0..=100.0).contains(&pct)));
 
     let disk = proc::get_disk();
     assert!(disk.total > 0, "no disk total from statvfs");
@@ -372,46 +372,36 @@ fn busy_percentage_is_the_non_idle_share_of_the_window() {
         total: 1100,
         idle: 850,
     };
-    assert!((curr.pct_since(&prev) - 50.0).abs() < 1e-9);
+    assert!((curr.pct_since(&prev).unwrap() - 50.0).abs() < 1e-9);
 }
 
 #[test]
-fn a_window_in_which_nothing_moved_is_zero_percent_busy() {
+fn a_window_in_which_nothing_moved_measured_nothing() {
     let t = CpuTimes {
         total: 1000,
         idle: 800,
     };
-    assert_eq!(
-        (t.pct_since(&t)).partial_cmp(&(0.0)),
-        Some(std::cmp::Ordering::Equal),
-        "{:?} vs {:?}",
-        t.pct_since(&t),
-        0.0
-    );
-    // Counters that went backwards (a reboot between samples) saturate to
-    // zero rather than wrapping to a huge busy figure.
+    assert_eq!(t.pct_since(&t), None);
+    // Counters that went backwards (a reboot between samples) are no window
+    // either: not a zero, and not a wrap to a huge busy figure.
     let older = CpuTimes {
         total: 9999,
         idle: 9999,
     };
-    assert_eq!(
-        (t.pct_since(&older)).partial_cmp(&(0.0)),
-        Some(std::cmp::Ordering::Equal),
-        "{:?} vs {:?}",
-        t.pct_since(&older),
-        0.0
-    );
+    assert_eq!(t.pct_since(&older), None);
 }
 
 #[test]
-fn usage_of_a_zero_sized_thing_is_zero_percent_not_a_nan() {
-    let u = Usage::new(0, 0);
+fn usage_with_no_total_was_not_read_and_has_no_percent() {
+    assert_eq!(Usage::new(0, 0).pct, None);
     assert_eq!(
-        (u.pct).partial_cmp(&(0.0)),
-        Some(std::cmp::Ordering::Equal),
-        "{:?} vs {:?}",
-        u.pct,
-        0.0
+        Usage::new(100, 0).pct,
+        Some(0.0),
+        "an empty disk is a reading"
     );
-    assert!(!u.pct.is_nan());
+    assert_eq!(fetch::usage_text(Usage::default()), "--");
+    assert_eq!(
+        fetch::usage_text(Usage::new(8 << 30, 2 << 30)),
+        "2.0GiB/8.0GiB (25%)"
+    );
 }

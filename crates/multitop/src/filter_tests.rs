@@ -21,7 +21,7 @@ fn loaded_panel(host: &str, mode: Mode) -> Panel {
     p.mode = mode;
     p.last_monitor = Some(Payload::Monitor(Snapshot {
         host: "reported-name".into(),
-        cpu_pct: 10.0,
+        cpu_pct: Some(10.0),
         mem: Usage::new(100, 40),
         disk: Usage::new(100, 10),
         procs: ["postgres", "nginx", "sshd"]
@@ -48,9 +48,9 @@ fn loaded_panel(host: &str, mode: Mode) -> Panel {
             status: "Up 3 hours".to_string(),
             image: (*image).to_string(),
             cpu: "1.0%".to_string(),
-            cpu_pct: 1.0,
+            cpu_pct: Some(1.0),
             mem: "-".to_string(),
-            mem_bytes: 0,
+            mem_bytes: Some(0),
         })
         .collect(),
     });
@@ -67,7 +67,7 @@ fn loaded_panel(host: &str, mode: Mode) -> Panel {
 fn with_cpu_mem(cpu: f64, mem_pct: u64) -> Panel {
     let mut p = loaded_panel("192.0.2.5", Mode::Monitor);
     if let Some(Payload::Monitor(snap)) = &mut p.last_monitor {
-        snap.cpu_pct = cpu;
+        snap.cpu_pct = Some(cpu);
         snap.mem = Usage::new(100, mem_pct);
     }
     p
@@ -112,6 +112,18 @@ fn image_matches_a_container_image() {
     let mut bare = loaded_panel("web-01", Mode::Monitor);
     bare.last_docker = None;
     assert!(!bare.matches_filter("image:redis"));
+}
+
+#[test]
+fn a_figure_not_read_matches_no_comparison() {
+    let mut p = with_cpu_mem(10.0, 40);
+    if let Some(Payload::Monitor(snap)) = &mut p.last_monitor {
+        snap.cpu_pct = None;
+        snap.mem = Usage::default();
+    }
+    for q in ["cpu<50", "cpu<=0", "cpu>=0", "mem<50", "mem<=0", "mem>=0"] {
+        assert!(!p.matches_filter(q), "{q}");
+    }
 }
 
 #[test]

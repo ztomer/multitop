@@ -51,16 +51,16 @@ fn full(cores: usize, procs: usize, cols: usize) -> Snapshot {
     let _ = cols;
     Snapshot {
         host: "host (192.0.2.1)".into(),
-        cores: (0..cores).map(|i| (i, 50.0, None)).collect(),
+        cores: (0..cores).map(|i| (i, Some(50.0), None)).collect(),
         mem: Usage {
             total: 1 << 31,
             used: 1 << 30,
-            pct: 50.0,
+            pct: Some(50.0),
         },
         disk: Usage {
             total: 1 << 40,
             used: 1 << 38,
-            pct: 80.0,
+            pct: Some(80.0),
         },
         rx_rate: 100_000.0,
         tx_rate: 100_000.0,
@@ -114,7 +114,9 @@ fn two_column_rows_align() {
 #[test]
 fn core_grid_cells_are_fixed_width() {
     let s = Snapshot {
-        cores: (0..16).map(|i| (i, count(i * 7 % 100), None)).collect(),
+        cores: (0..16)
+            .map(|i| (i, Some(count(i * 7 % 100)), None))
+            .collect(),
         ..snap()
     };
     let out = render(&s, 100, 0, 48, &pal());
@@ -134,7 +136,7 @@ fn core_grid_cells_are_fixed_width() {
 #[test]
 fn core_grid_indices_are_right_aligned() {
     let s = Snapshot {
-        cores: (0..12).map(|i| (i, 5.0, None)).collect(),
+        cores: (0..12).map(|i| (i, Some(5.0), None)).collect(),
         ..snap()
     };
     let joined = strip_ansi(&render(&s, 100, 0, 48, &pal()).join("\n"));
@@ -241,7 +243,7 @@ fn predicted_core_rows_match_rendered_rows() {
         for cols in [40usize, 60, 80, 120, 200] {
             let bar_len = bar_len_for(cols);
             let s = Snapshot {
-                cores: (0..cores).map(|i| (i, 10.0, None)).collect(),
+                cores: (0..cores).map(|i| (i, Some(10.0), None)).collect(),
                 ..snap()
             };
             let drawn = render(&s, cols, 0, bar_len, &pal())
@@ -269,6 +271,30 @@ fn predicted_frame_height_matches_render() {
                     "cols={cols} cores={cores} procs={procs}"
                 );
             }
+        }
+    }
+}
+
+/// The row that says a figure was not taken is counted when the table is sized,
+/// or the last process falls off the pane.
+#[test]
+fn a_pane_with_figures_not_measured_still_fits_its_last_process() {
+    for cols in [40usize, 100] {
+        for lines in 5usize..30 {
+            let unread = |procs| Snapshot {
+                mem: Usage::default(),
+                disk: Usage::default(),
+                ..full(4, procs, cols)
+            };
+            let budget = Chrome::of(&unread(0), cols, lines).proc_budget(lines);
+            let s = unread(budget);
+            let drawn = render(&s, cols, lines, bar_len_for(cols), &pal());
+            assert_eq!(frame_height(&s, cols, lines), drawn.len());
+            assert!(
+                budget == 0 || drawn.len() <= lines,
+                "cols={cols} lines={lines}: {} rows",
+                drawn.len()
+            );
         }
     }
 }

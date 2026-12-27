@@ -18,7 +18,15 @@ pub const MAGIC: &[u8; 4] = b"MTOP";
 ///
 /// 5 added the Exec mode, which moved the upgrade off raw text over `ssh -tt`
 /// and onto this framing. It is the only mode that travels in both directions.
-pub const PROTO_VERSION: u8 = 5;
+///
+/// 6 sends a figure that was not measured as such (-1 for a percent, `u64::MAX`
+/// for bytes) instead of as 0, and a container list that could not be read as
+/// the reason.
+pub const PROTO_VERSION: u8 = 6;
+
+/// The version from which a Docker packet with no rows may end in the reason
+/// its list was not read.
+const UNREAD_MIN_VERSION: u8 = 6;
 
 /// The version that introduced [`ProtoMode::Exec`].
 ///
@@ -37,7 +45,7 @@ pub const PROTO_MIN_VERSION: u8 = 2;
 /// the receiver allocate.
 pub const MAX_AGENT_VERSION_LEN: usize = 64;
 
-/// Highest proto version Hello will accept. Current wire is 5; 20 leaves headroom
+/// Highest proto version Hello will accept. Current wire is 6; 20 leaves headroom
 /// without letting a garbage 255 negotiate.
 pub const MAX_PROTO_VERSION: u8 = 20;
 
@@ -210,7 +218,15 @@ impl Hello {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Payload {
     Monitor(Snapshot),
-    Docker { host: String, rows: Vec<DockerRow> },
+    Docker {
+        host: String,
+        rows: Vec<DockerRow>,
+    },
+    /// A container list that could not be read, and why.
+    DockerUnread {
+        host: String,
+        why: String,
+    },
     Fetch(FetchSnapshot),
     Exec(ExecFrame),
     Hello(Hello),
@@ -244,9 +260,9 @@ mod framing_tests {
                 status: "Up 3 days (healthy) registry.example.com/team/svc".to_string(),
                 image: "nginx:latest".into(),
                 cpu: "12.5%".to_string(),
-                cpu_pct: 12.5,
+                cpu_pct: Some(12.5),
                 mem: "128.0M/512.0M".to_string(),
-                mem_bytes: 134_217_728,
+                mem_bytes: Some(134_217_728),
             })
             .collect()
     }

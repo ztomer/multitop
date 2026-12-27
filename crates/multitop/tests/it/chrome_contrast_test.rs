@@ -168,14 +168,14 @@ mod views {
         let snapshot = Snapshot {
             host: "srv-alpha (192.0.2.1)".into(),
             agent_version: "0.0.0".into(),
-            cpu_pct: 42.0,
+            cpu_pct: Some(42.0),
             cpu_mhz: Some(3600.0),
             proc_names: Vec::new(),
             cores: (0..8u32)
                 .map(|c| {
                     (
                         c as usize,
-                        f64::from(c).mul_add(12.0, 5.0),
+                        Some(f64::from(c).mul_add(12.0, 5.0)),
                         Some(50.0 + f64::from(c)),
                     )
                 })
@@ -208,9 +208,9 @@ mod views {
                 },
                 image: format!("registry.example.com/team/image-{i}:latest"),
                 cpu: format!("{:.1}%", f64::from(i) * 9.0),
-                cpu_pct: f64::from(i) * 9.0,
+                cpu_pct: Some(f64::from(i) * 9.0),
                 mem: format!("{}MiB / 512MiB", 64 + i * 32),
-                mem_bytes: u64::from(64 + i * 32) << 20,
+                mem_bytes: Some(u64::from(64 + i * 32) << 20),
             })
             .collect();
         (

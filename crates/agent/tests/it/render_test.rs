@@ -22,7 +22,11 @@ fn pal() -> multitop_agent::palette_view::PaletteView {
 }
 
 const fn usage(total: u64, used: u64, pct: f64) -> Usage {
-    Usage { total, used, pct }
+    Usage {
+        total,
+        used,
+        pct: Some(pct),
+    }
 }
 
 fn proc(pid: u32, name: &str, cpu: f64, mem: u64) -> Proc {
@@ -67,7 +71,7 @@ fn host_line_never_overflows_narrow_panel() {
 #[test]
 fn single_core_uses_aggregate_bar() {
     let s = Snapshot {
-        cpu_pct: 42.0,
+        cpu_pct: Some(42.0),
         cpu_mhz: Some(3600.0),
         proc_names: Vec::new(),
         ..snap()
@@ -79,7 +83,7 @@ fn single_core_uses_aggregate_bar() {
 #[test]
 fn dual_core_shows_per_core_cells() {
     let s = Snapshot {
-        cores: vec![(0, 75.0, None), (1, 25.0, None)],
+        cores: vec![(0, Some(75.0), None), (1, Some(25.0), None)],
         ..snap()
     };
     let out = render(&s, 80, 0, 50, &pal());
@@ -91,7 +95,7 @@ fn dual_core_shows_per_core_cells() {
 #[test]
 fn many_cores_wrap_to_multiple_rows() {
     let s = Snapshot {
-        cores: (0..8).map(|i| (i, count(i) * 10.0, None)).collect(),
+        cores: (0..8).map(|i| (i, Some(count(i) * 10.0), None)).collect(),
         ..snap()
     };
     let out = render(&s, 40, 0, 20, &pal());
@@ -115,12 +119,77 @@ fn mem_shown_when_total_present() {
 }
 
 #[test]
-fn mem_omitted_when_zero() {
-    let s = Snapshot {
+fn a_figure_not_measured_keeps_its_row_without_a_bar() {
+    let read = Snapshot {
+        cpu_pct: Some(42.0),
+        mem: usage(1 << 31, 1 << 30, 50.0),
         disk: usage(1 << 40, 1 << 38, 80.0),
         ..snap()
     };
-    multitop_testassert::assert_empty!(labeled(&render(&s, 80, 0, 50, &pal()), "MEM"));
+    let height = render(&read, 80, 0, 50, &pal()).len();
+    for (label, s) in [
+        (
+            "CPU",
+            Snapshot {
+                cpu_pct: None,
+                ..read.clone()
+            },
+        ),
+        (
+            "MEM",
+            Snapshot {
+                mem: Usage::default(),
+                ..read.clone()
+            },
+        ),
+        (
+            "DSK",
+            Snapshot {
+                disk: Usage::default(),
+                ..read.clone()
+            },
+        ),
+    ] {
+        let out = render(&s, 80, 0, 50, &pal());
+        let rows = labeled(&out, label);
+        assert_eq!(rows.len(), 1, "{label}: {out:?}");
+        assert_eq!(strip_ansi(&rows[0]), format!(" {label} --"));
+        assert_eq!(out.len(), height, "{label}: the other rows keep theirs");
+    }
+}
+
+#[test]
+fn the_smallest_size_says_which_figure_was_not_measured() {
+    let s = Snapshot {
+        cpu_pct: Some(42.0),
+        disk: usage(1 << 40, 1 << 38, 80.0),
+        ..snap()
+    };
+    assert_eq!(
+        strip_ansi(&render(&s, 80, 3, 50, &pal())[1]),
+        " CPU 42%  MEM --  DSK 80%"
+    );
+}
+
+#[test]
+fn a_core_not_measured_keeps_its_cell_and_the_width_of_it() {
+    for cols in [80usize, 40] {
+        let cells = |second: Option<f64>| {
+            let s = Snapshot {
+                cores: vec![
+                    (0, Some(75.0), None),
+                    (1, second, None),
+                    (2, Some(5.0), None),
+                ],
+                ..snap()
+            };
+            strip_ansi(&render(&s, cols, 0, bar_len_for(cols), &pal())[1])
+        };
+        let (read, unread) = (cells(Some(25.0)), cells(None));
+        assert!(unread.contains(" --"), "{unread:?}");
+        assert!(!unread.contains("0%"), "{unread:?}");
+        assert_eq!(read.find("2:"), unread.find("2:"), "{read:?} {unread:?}");
+    }
 }
 
 #[test]
@@ -132,15 +201,6 @@ fn disk_shown_when_total_present() {
     let rows = labeled(&render(&s, 80, 0, 50, &pal()), "DSK");
     assert_eq!(rows.len(), 1);
     assert!(rows[0].contains("80%") && rows[0].contains("TiB"));
-}
-
-#[test]
-fn disk_omitted_when_zero() {
-    let s = Snapshot {
-        mem: usage(1 << 31, 1 << 30, 50.0),
-        ..snap()
-    };
-    multitop_testassert::assert_empty!(labeled(&render(&s, 80, 0, 50, &pal()), "DSK"));
 }
 
 #[test]
