@@ -6,8 +6,8 @@
 //! unreachable.
 
 use super::{
-    EXEC_MIN_VERSION, HEADER_LEN, MAGIC, MODE_DOCKER, MODE_EXEC, MODE_FETCH, MODE_HELLO,
-    MODE_MONITOR, UNREAD_MIN_VERSION,
+    CPU_TEMP_MIN_VERSION, EXEC_MIN_VERSION, HEADER_LEN, MAGIC, MODE_DOCKER, MODE_EXEC, MODE_FETCH,
+    MODE_HELLO, MODE_MONITOR, UNREAD_MIN_VERSION,
 };
 use crate::docker::Row as DockerRow;
 use crate::fetch::FetchSnapshot;
@@ -61,8 +61,9 @@ pub fn decode_packet(data: &[u8]) -> Option<Payload> {
     }
 }
 
-/// A percent as it travels, or `None` for one the sender did not measure: that
-/// is a negative, and an infinity or a NaN is no reading either.
+/// A percent or a temperature as it travels, or `None` for one the sender did
+/// not measure: that is a negative, and an infinity or a NaN is no reading
+/// either.
 fn measured(raw: f32) -> Option<f64> {
     (raw.is_finite() && raw >= 0.0).then_some(f64::from(raw))
 }
@@ -106,13 +107,7 @@ fn decode_snapshot(cur: &mut Cursor, version: u8) -> Option<Snapshot> {
     for _ in 0..num_cores {
         let idx = cur.read_u16()? as usize;
         let cpu = measured(cur.read_f32()?);
-        let temp_raw = cur.read_f32()?;
-        let temp = if temp_raw < 0.0 {
-            None
-        } else {
-            Some(f64::from(temp_raw))
-        };
-        cores.push((idx, cpu, temp));
+        cores.push((idx, cpu, measured(cur.read_f32()?)));
     }
 
     let tu_u8 = cur.read_u8()?;
@@ -145,8 +140,9 @@ fn decode_snapshot(cur: &mut Cursor, version: u8) -> Option<Snapshot> {
     }
 
     // Version-gated for the same reason `cpu_mhz` is, and safe for the same
-    // reason: it is the last thing in the payload, so everything before it has
-    // already been read into the right fields whatever the sender's version.
+    // reason: these are the last things in the payload, in the order they came,
+    // so everything before them has already been read into the right fields
+    // whatever the sender's version.
     let proc_names = if version >= 4 {
         let count = cur.read_u16()? as usize;
         let mut names = Vec::with_capacity(count.min(cur.remaining() / 2));
@@ -158,11 +154,18 @@ fn decode_snapshot(cur: &mut Cursor, version: u8) -> Option<Snapshot> {
         Vec::new()
     };
 
+    let cpu_temp = if version >= CPU_TEMP_MIN_VERSION {
+        measured(cur.read_f32()?)
+    } else {
+        None
+    };
+
     Some(Snapshot {
         host,
         agent_version,
         cpu_pct,
         cpu_mhz,
+        cpu_temp,
         proc_names,
         cores,
         temp_unit,

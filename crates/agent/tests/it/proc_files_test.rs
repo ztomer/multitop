@@ -169,16 +169,27 @@ fn meminfo_ignores_the_fields_it_does_not_use() {
     // SwapTotal and MemAvailable must not be mistaken for any of the four
     // fields that make up the figure.
     let f = Fixture::new(
-        "meminfo-only-total",
-        "MemTotal: 1024 kB\nSwapTotal: 999999 kB\n",
+        "meminfo-other-fields",
+        "MemTotal: 1024 kB\nMemFree: 24 kB\nMemAvailable: 900 kB\nBuffers: 0 kB\nCached: 0 kB\n\
+         SwapCached: 500 kB\nSwapTotal: 999999 kB\n",
     )
     .expect("fixture written");
     let mem = proc::memory_from(f.path().expect("utf-8 path")).unwrap();
-    assert_eq!(mem.total, 1024 * 1024);
-    assert_eq!(
-        mem.used, mem.total,
-        "nothing reclaimable means all of it is used"
-    );
+    assert_eq!((mem.total, mem.used), (1024 * 1024, 1000 * 1024));
+}
+
+/// Cut anywhere before its last figure it is not read. Without the rest, all
+/// of the memory reads as used -- and a number cut in two is another number.
+#[test]
+fn a_meminfo_cut_short_is_not_read() {
+    let whole = "MemTotal: 1024 kB\nMemFree: 24 kB\nBuffers: 10 kB\nCached: 90 kB\n";
+    assert_eq!(proc::parse_meminfo(whole).map(|m| m.used), Some(900 * 1024));
+    // The last cut that loses anything stands inside the unit.
+    for cut in 0..whole.len() - 1 {
+        assert_eq!(proc::parse_meminfo(&whole[..cut]), None, "{cut}");
+    }
+    let f = Fixture::new("meminfo-cut", &whole[..18]).expect("fixture written");
+    assert_eq!(proc::memory_from(f.path().expect("utf-8 path")), None);
 }
 
 #[test]
@@ -186,7 +197,11 @@ fn a_meminfo_that_reports_no_total_sends_the_caller_elsewhere() {
     assert_eq!(proc::memory_from("/no/such/meminfo"), None);
     let empty = Fixture::new("meminfo-empty", "").expect("fixture written");
     assert_eq!(proc::memory_from(empty.path().expect("utf-8 path")), None);
-    let no_total = Fixture::new("meminfo-nototal", "MemFree: 100 kB\n").expect("fixture written");
+    let no_total = Fixture::new(
+        "meminfo-nototal",
+        "MemFree: 100 kB\nBuffers: 0 kB\nCached: 0 kB\n",
+    )
+    .expect("fixture written");
     assert_eq!(
         proc::memory_from(no_total.path().expect("utf-8 path")),
         None
@@ -195,7 +210,7 @@ fn a_meminfo_that_reports_no_total_sends_the_caller_elsewhere() {
     // rather than aborting the parse.
     let junk = Fixture::new(
         "meminfo-junk",
-        "garbage\nMemTotal: lots kB\nMemFree: 1 kB\n",
+        "garbage\nMemTotal: lots kB\nMemFree: 1 kB\nBuffers: 1 kB\nCached: 1 kB\n",
     )
     .expect("fixture written");
     assert_eq!(proc::memory_from(junk.path().expect("utf-8 path")), None);
@@ -278,7 +293,7 @@ fn meminfo_is_read_to_the_end() {
     for i in 0..200 {
         writeln!(body, "Filler{i:03}:      123456 kB").expect("String write");
     }
-    body.push_str("MemTotal:  1000 kB\nMemFree:  250 kB\n");
+    body.push_str("MemTotal:  1000 kB\nMemFree:  250 kB\nBuffers: 0 kB\nCached: 0 kB\n");
     let f = Fixture::new("meminfo-big", &body).expect("fixture written");
     let mem = proc::memory_from(f.path().expect("utf-8 path")).expect("parses");
     assert_eq!((mem.total, mem.used), (1000 * 1024, 750 * 1024));

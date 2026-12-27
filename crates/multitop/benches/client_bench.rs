@@ -22,6 +22,7 @@ fn sample_snapshot(server_id: u32) -> Snapshot {
         host: format!("server-{server_id}.prod.internal (192.0.2.{server_id})"),
         cpu_pct: Some(35.4 + (f64::from(server_id) * 2.5) % 50.0),
         cpu_mhz: Some(3600.0),
+        cpu_temp: None,
         proc_names: Vec::new(),
         cores: (0..16u32)
             .map(|c| {

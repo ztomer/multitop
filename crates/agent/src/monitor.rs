@@ -2,16 +2,19 @@
 
 use crate::consts::AGENT_VERSION;
 use crate::conv::unsigned;
+use crate::hwmon::Temps;
 use crate::proc::{self, CpuStat, NetTotals, ProcSampler};
 use crate::render::{Chrome, Snapshot};
+use crate::sys_temps::CpuTemps;
 
 pub struct Monitor {
     prev_cpu: CpuStat,
     /// This tick's CPU times, swapped with `prev_cpu` at the end of the tick
     /// so both core lists keep their capacity.
     cpu: CpuStat,
-    /// Core temperatures, a map kept between ticks.
-    temps: std::collections::HashMap<usize, f64>,
+    sensors: CpuTemps,
+    /// This tick's temperatures, a map kept between ticks.
+    temps: Temps,
     prev_net: NetTotals,
     sampler: ProcSampler,
     /// The frame, kept and refilled every tick rather than built afresh.
@@ -35,7 +38,8 @@ impl Monitor {
         Self {
             prev_cpu: proc::get_cpu_stat(),
             cpu: CpuStat::default(),
-            temps: std::collections::HashMap::new(),
+            sensors: CpuTemps::find(),
+            temps: Temps::default(),
             prev_net: proc::get_net(),
             sampler,
             snap: Snapshot {
@@ -62,7 +66,7 @@ impl Monitor {
         proc::get_cpu_stat_into(&mut self.cpu);
         let net = proc::get_net();
 
-        proc::fill_core_temps(&mut self.temps);
+        self.sensors.read(&mut self.temps);
         let (cpu, temps) = (&self.cpu, &self.temps);
         let prev_cpu = &self.prev_cpu;
         let snap = &mut self.snap;
@@ -70,9 +74,9 @@ impl Monitor {
         snap.cores.extend(cpu.cores.iter().map(|(idx, curr)| {
             // A core with no earlier sample keeps its place, not measured.
             let cp = prev_cpu.core(*idx).and_then(|prev| curr.pct_since(&prev));
-            let t = temps.get(idx).copied().or_else(|| temps.get(&0).copied());
-            (*idx, cp, t)
+            (*idx, cp, temps.core(*idx))
         }));
+        snap.cpu_temp = temps.package;
 
         let rate = |curr: u64, prev: u64| {
             if interval > 0.0 {

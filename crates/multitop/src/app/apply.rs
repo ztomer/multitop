@@ -112,23 +112,13 @@ impl App {
                 // Sampled here rather than in the Graphs view, so a
                 // panel the user has not looked at yet still has a past
                 // to draw when they do.
-                p.history.record(snap);
+                p.history.record(snap, (self.clock)());
                 p.last_monitor = Some(payload.clone());
                 let lines = crate::render_payload::render_payload(payload, dims, sort, pal);
                 p.last_frame = Some(lines.clone());
                 p.last_frame_kind = crate::panel::Body::Frame;
-                match p.mode {
-                    Mode::Monitor => p.show_frame(lines),
-                    Mode::Graphs => {
-                        let g = crate::graphs::render_graphs(
-                            &p.history,
-                            dims.0 as usize,
-                            dims.1 as usize,
-                            pal,
-                        );
-                        p.show_frame(g);
-                    }
-                    _ => {}
+                if p.mode == Mode::Monitor {
+                    p.show_frame(lines);
                 }
                 if !self.alert_targets.is_empty() {
                     if let Some((val, line)) = crate::notify::reached(self.alert_cpu, snap.cpu_pct)
@@ -142,6 +132,7 @@ impl App {
                         );
                     }
                 }
+                self.draw_history(panel, dims);
                 true
             }
             multitop_agent::proto::Payload::Docker { .. }
@@ -199,7 +190,8 @@ impl App {
             p.show_last_frame(&self.palette_view);
             true
         } else {
-            false
+            // It comes instead of a packet, so a graph's gap has grown.
+            self.draw_history(panel, self.history_dims)
         }
     }
 

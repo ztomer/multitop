@@ -9,9 +9,12 @@
 //! the Monitor packets it is already receiving. Nothing here talks to the
 //! agent.
 
+use std::time::SystemTime;
+
+use multitop_agent::fmt::NOT_MEASURED;
 use multitop_agent::palette_view::PaletteView;
 
-use crate::history::History;
+use crate::history::{History, Sample};
 
 /// Dot columns per braille cell, and dot rows per braille cell.
 const DOT_COLS: usize = 2;
@@ -24,8 +27,8 @@ const BRAILLE_BASE: u32 = 0x2800;
 /// Where a clock reads better in gigahertz than in megahertz.
 const GHZ_IN_MHZ: f64 = 1000.0;
 
-/// Default 30-minute alert history window at ~2s per sample: 900 samples.
-pub const ALERT_HISTORY_WINDOW_SAMPLES: usize = 900;
+/// The 30 minutes the alert view looks back, in columns of one interval each.
+pub const ALERT_HISTORY_WINDOW_COLUMNS: usize = 900;
 
 #[derive(Clone, Copy, Default)]
 pub struct AlertConfig {
@@ -45,13 +48,17 @@ const DOT_BITS: [[u8; DOT_ROWS]; DOT_COLS] = [[0x01, 0x02, 0x04, 0x40], [0x08, 0
 
 /// How many dots tall a bar is, for `value` against a full scale of `max`.
 ///
-/// A sample that is present but tiny still gets one dot: a graph that draws
-/// nothing for a machine doing a little work is indistinguishable from one
-/// that has lost its connection, and those are very different things.
+/// A sample that was taken gets at least one dot, a zero too: a graph that
+/// draws nothing for an idle machine is indistinguishable from one that has
+/// lost its connection, and those are very different things. Only a figure
+/// that was not taken draws nothing.
 #[must_use]
-pub fn dots_for(value: f64, max: f64, dot_rows: usize) -> usize {
-    if dot_rows == 0 || max <= 0.0 || !value.is_finite() || value <= 0.0 {
+pub fn dots_for(value: Option<f64>, max: f64, dot_rows: usize) -> usize {
+    let Some(value) = value.filter(|v| v.is_finite() && dot_rows > 0) else {
         return 0;
+    };
+    if max <= 0.0 {
+        return 1;
     }
     let scaled = multitop_agent::conv::whole_usize(
         ((value / max) * multitop_agent::conv::count(dot_rows)).ceil(),
@@ -64,9 +71,10 @@ pub fn dots_for(value: f64, max: f64, dot_rows: usize) -> usize {
 /// The newest sample is at the right, which is the direction every other
 /// history display in this program runs. Fewer samples than the graph is wide
 /// leaves the left end blank rather than stretching what there is: a stretched
-/// graph claims history the panel does not have.
+/// graph claims history the panel does not have. A sample that was not taken
+/// is an empty column, never a zero.
 #[must_use]
-pub fn braille_rows(samples: &[f64], max: f64, width: usize, height: usize) -> Vec<String> {
+pub fn braille_rows(samples: &[Option<f64>], max: f64, width: usize, height: usize) -> Vec<String> {
     if width == 0 || height == 0 {
         return Vec::new();
     }
@@ -109,7 +117,7 @@ struct Plot<'a> {
     heading: &'a str,
     /// The newest value, in words.
     reading: &'a str,
-    samples: &'a [f64],
+    samples: &'a [Option<f64>],
     /// The value a full-height bar stands for.
     max: f64,
     colour: &'a str,
@@ -125,11 +133,15 @@ fn plot(spec: &Plot<'_>, cols: usize, rows: usize, pal: &PaletteView) -> Vec<Str
         colour,
     } = *spec;
     let mut out = Vec::with_capacity(rows);
+    let said = if reading == NOT_MEASURED {
+        pal.muted()
+    } else {
+        colour
+    };
     out.push(format!(
-        "{}{heading}{} {}{reading}{}",
+        "{}{heading}{} {said}{reading}{}",
         pal.muted(),
         pal.reset,
-        colour,
         pal.reset
     ));
     let plot_rows = rows.saturating_sub(1);
@@ -164,17 +176,8 @@ pub fn render_graphs(
     cols: usize,
     rows: usize,
     pal: &PaletteView,
-) -> Vec<String> {
-    render_graphs_with_zoom(history, cols, rows, pal, 1)
-}
-
-#[must_use]
-pub fn render_graphs_with_zoom(
-    history: &History,
-    cols: usize,
-    rows: usize,
-    pal: &PaletteView,
     zoom: u8,
+    now: SystemTime,
 ) -> Vec<String> {
     let mut out = vec![String::new()];
     if history.is_empty() {
@@ -191,32 +194,31 @@ pub fn render_graphs_with_zoom(
     }
 
     let window = cols * DOT_COLS * zoom.max(1) as usize;
-    let cpu = history.cpu.tail(window);
-    let mem = history.mem.tail(window);
-    let rx = history.rx.tail(window);
-    let tx = history.tx.tail(window);
+    let columns = history.columns(window, now);
+    let cpu = figures(&columns, |s| s.cpu);
+    let mem = figures(&columns, |s| s.mem);
+    let rx = figures(&columns, |s| s.rx);
+    let tx = figures(&columns, |s| s.tx);
 
     // Four plots: CPU, memory, and each direction of the link on its own. One
     // combined line could not say which way the traffic was going, which is the
     // first thing anyone wants to know about a busy host.
     let each = body / 4;
-    let mut cpu_reading = format!(
-        "{} {}",
-        pct(history.cpu.latest()),
-        clock(history.mhz.latest())
-    );
+    let mhz = columns.last().copied().flatten().and_then(|s| s.mhz);
+    let mut cpu_reading = format!("{} {}", pct(latest(&cpu)), clock(mhz));
     // A part-empty graph says how much past it has: the blank on the left is
-    // "not watched yet", not an idle machine.
-    if cpu.len() < window {
+    // "not watched yet", not a gap.
+    if columns.len() < window {
         cpu_reading.push_str(", ");
-        cpu_reading.push_str(&crate::fmt::counted(cpu.len(), "sample"));
+        let taken = columns.iter().flatten().count();
+        cpu_reading.push_str(&crate::fmt::counted(taken, "sample"));
     }
     if each < 2 {
         // No room for four. One graph drawn properly beats four headings with
         // nothing under them.
         return with_head(
             out,
-            plot(&cpu_plot(history, &cpu, &cpu_reading, pal), cols, body, pal),
+            plot(&cpu_plot(&cpu, &cpu_reading, pal), cols, body, pal),
         );
     }
     // The remainder goes to CPU, which is the one people look at.
@@ -224,22 +226,17 @@ pub fn render_graphs_with_zoom(
 
     // One scale for both directions, so a link where transmit dwarfs receive
     // reads as exactly that rather than as two equally busy graphs.
-    let net_peak = rx.iter().chain(tx.iter()).copied().fold(0.0f64, f64::max);
+    let net_peak = rx.iter().chain(&tx).flatten().copied().fold(0.0, f64::max);
 
-    let mut lines = plot(
-        &cpu_plot(history, &cpu, &cpu_reading, pal),
-        cols,
-        cpu_rows,
-        pal,
-    );
-    let mem_reading = pct(history.mem.latest());
+    let mut lines = plot(&cpu_plot(&cpu, &cpu_reading, pal), cols, cpu_rows, pal);
+    let mem_reading = pct(latest(&mem));
     lines.extend(plot(
         &Plot {
             heading: "MEM",
             reading: &mem_reading,
             samples: &mem,
             max: 100.0,
-            colour: pal.cpu_bar(history.mem.latest().unwrap_or(0.0)),
+            colour: colour_of(latest(&mem), pal),
         },
         cols,
         each,
@@ -248,8 +245,8 @@ pub fn render_graphs_with_zoom(
     // The heading names the scale, because an autoscaled graph with no number
     // on it is a shape that could mean a kilobyte or a gigabit. Both directions
     // name the same scale, which is what makes them comparable by eye.
-    let scale = format!("peak {}/s", rate(net_peak));
-    let down_reading = format!("{}/s", rate(history.rx.latest().unwrap_or(0.0)));
+    let scale = format!("peak {}", rate(Some(net_peak)));
+    let down_reading = rate(latest(&rx));
     lines.extend(plot(
         &Plot {
             heading: &format!("NET \u{2193} down, {scale}"),
@@ -262,7 +259,7 @@ pub fn render_graphs_with_zoom(
         each,
         pal,
     ));
-    let up_reading = format!("{}/s", rate(history.tx.latest().unwrap_or(0.0)));
+    let up_reading = rate(latest(&tx));
     lines.extend(plot(
         &Plot {
             heading: &format!("NET \u{2191} up, {scale}"),
@@ -283,7 +280,8 @@ pub fn render_graphs_with_zoom(
 /// Reuses `History` and per-metric thresholds, not new agent fields. Each
 /// sample becomes 100 (breaching) or 0 (healthy) against `alert_cpu/mem/disk`
 /// and `vault_locked`; the graph is the 30 m history of "is this host
-/// unhealthy". Right-aligned, 30 min = 900 samples at ~2 s.
+/// unhealthy". Right-aligned at `now`. A column with no figure in it was not
+/// judged: it is empty, and is not in the count either.
 #[must_use]
 pub fn render_alerts(
     history: &History,
@@ -291,6 +289,7 @@ pub fn render_alerts(
     rows: usize,
     pal: &PaletteView,
     cfg: AlertConfig,
+    now: SystemTime,
 ) -> Vec<String> {
     let mut out = vec![String::new()];
     if history.is_empty() {
@@ -309,42 +308,29 @@ pub fn render_alerts(
     let cpu_alert = f64::from(cfg.cpu.unwrap_or(80));
     let mem_alert = f64::from(cfg.mem.unwrap_or(85));
     let disk_alert = f64::from(cfg.disk.unwrap_or(90));
-    // 30 min at ~2 s: 900 samples. Clamp to what history has.
-    let window = ALERT_HISTORY_WINDOW_SAMPLES;
-    let cpus = history.cpu.tail(window);
-    let mems = history.mem.tail(window);
-    let disks = history.disk.tail(window);
-    let n = cpus.len().max(mems.len()).max(disks.len());
-    let mut samples = Vec::with_capacity(n);
-    let breaching_now = cpus.last().copied().unwrap_or(0.0) >= cpu_alert
-        || mems.last().copied().unwrap_or(0.0) >= mem_alert
-        || disks.last().copied().unwrap_or(0.0) >= disk_alert
-        || cfg.vault_locked;
-    let breaches = cpus
-        .iter()
-        .zip(mems.iter().chain(std::iter::repeat(&0.0)))
-        .zip(disks.iter().chain(std::iter::repeat(&0.0)))
-        .map(|((c, m), d)| {
-            if *c >= cpu_alert || *m >= mem_alert || *d >= disk_alert || cfg.vault_locked {
-                100.0
-            } else {
-                0.0
-            }
-        })
-        .collect::<Vec<_>>();
-    // Pad to n if histories unequal (mhz-style); not needed but keeps alignment.
-    samples.extend(breaches);
-    while samples.len() < n {
-        samples.push(if cfg.vault_locked { 100.0 } else { 0.0 });
-    }
-    let breaching_count = samples.iter().filter(|v| **v > 0.0).count();
+    let columns = history.columns(ALERT_HISTORY_WINDOW_COLUMNS, now);
+    let samples = figures(&columns, |s| {
+        let judged = [(s.cpu, cpu_alert), (s.mem, mem_alert), (s.disk, disk_alert)];
+        let measured = judged.iter().any(|(value, _)| value.is_some());
+        let over = |(value, alert): &(Option<f64>, f64)| value.is_some_and(|v| v >= *alert);
+        let breaching = cfg.vault_locked || judged.iter().any(over);
+        measured.then_some(if breaching { 100.0 } else { 0.0 })
+    });
+    let n = samples.iter().flatten().count();
+    let breaching_count = samples.iter().flatten().filter(|v| **v > 0.0).count();
+    let newest = latest(&samples);
+    let breaching_now = cfg.vault_locked || newest.is_some_and(|v| v > 0.0);
     let reading = if breaching_now {
         format!("breaching {breaching_count}/{n}")
+    } else if newest.is_none() {
+        format!("{NOT_MEASURED} {breaching_count}/{n} breaching")
     } else {
         format!("ok {breaching_count}/{n} breaching")
     };
     let colour = if breaching_now {
         pal.meter_high()
+    } else if newest.is_none() {
+        pal.muted()
     } else {
         pal.meter_low()
     };
@@ -368,18 +354,13 @@ pub fn render_alerts(
 /// `reading` is owned by the caller: this is on the redraw path, so building a
 /// `String` here and handing out a reference to it means either a lifetime the
 /// caller cannot satisfy or a leak on every refresh tick.
-fn cpu_plot<'a>(
-    history: &History,
-    samples: &'a [f64],
-    reading: &'a str,
-    pal: &'a PaletteView,
-) -> Plot<'a> {
+fn cpu_plot<'a>(samples: &'a [Option<f64>], reading: &'a str, pal: &'a PaletteView) -> Plot<'a> {
     Plot {
         heading: "CPU",
         reading,
         samples,
         max: 100.0,
-        colour: pal.cpu_bar(history.cpu.latest().unwrap_or(0.0)),
+        colour: colour_of(latest(samples), pal),
     }
 }
 
@@ -388,8 +369,28 @@ fn with_head(mut head: Vec<String>, body: Vec<String>) -> Vec<String> {
     head
 }
 
+/// One figure of each column. A gap, and a figure not taken, are both `None`.
+fn figures(
+    columns: &[Option<Sample>],
+    figure: impl Fn(&Sample) -> Option<f64>,
+) -> Vec<Option<f64>> {
+    let of = |column: &Option<Sample>| column.as_ref().and_then(&figure);
+    columns.iter().map(of).collect()
+}
+
+/// The figure now: the newest column's, and none while there is a gap.
+fn latest(samples: &[Option<f64>]) -> Option<f64> {
+    samples.last().copied().flatten()
+}
+
 fn pct(value: Option<f64>) -> String {
-    value.map_or_else(|| "--".to_string(), |v| format!("{v:.0}%"))
+    value.map_or_else(|| NOT_MEASURED.to_string(), |v| format!("{v:.0}%"))
+}
+
+/// The colour of a percent's graph, by its newest reading. With none the past
+/// it still draws is not graded.
+fn colour_of(value: Option<f64>, pal: &PaletteView) -> &str {
+    value.map_or_else(|| pal.muted(), |v| pal.cpu_bar(v))
 }
 
 /// The current core clock, or a dash.
@@ -408,6 +409,9 @@ fn clock(mhz: Option<f64>) -> String {
     }
 }
 
-fn rate(bytes_per_sec: f64) -> String {
-    multitop_agent::fmt::fmt_rate(bytes_per_sec)
+fn rate(bytes_per_sec: Option<f64>) -> String {
+    bytes_per_sec.map_or_else(
+        || NOT_MEASURED.to_string(),
+        |rate| format!("{}/s", multitop_agent::fmt::fmt_rate(rate)),
+    )
 }

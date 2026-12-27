@@ -7,9 +7,10 @@
 //! only (`crate::serve_tls`). Same `ssh` + `agent` +
 //! `history` as the TUI.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use axum::{
     extract::{Path as AxPath, Request, State},
@@ -29,8 +30,15 @@ use multitop_agent::proto::Payload;
 use multitop_agent::render::Snapshot;
 
 /// Shared live state, updated by the same per-host monitor tasks as the TUI.
+///
+/// Every key is a server's `host` exactly as the config has it, and nothing
+/// else: the name an agent gives its machine is a figure of the snapshot, and
+/// two machines can give the same one.
 #[derive(Default, Clone)]
 pub struct LiveState {
+    /// The hosts whose agent's session stands now. A dead link that does not
+    /// say so leaves with ssh's own keepalive, after 45 s.
+    pub linked: HashSet<String>,
     pub snapshots: HashMap<String, Snapshot>,
     pub histories: HashMap<String, History>,
     pub errors: HashMap<String, String>,
@@ -118,6 +126,10 @@ struct HostInfo {
     /// Past a configured alert threshold, as `/api/health` counts it; `false`
     /// until the host has been read (`has_snapshot` says which).
     breaching: bool,
+    /// Whether the link to its agent stands now. A host that was read and
+    /// then lost keeps its last reading and is `false`. One whose first
+    /// connection is still being made is `true` with no snapshot: nothing says
+    /// it is down, and the phone would draw it as a fault.
     reachable: bool,
 }
 
@@ -133,24 +145,13 @@ async fn index() -> Html<&'static str> {
     )
 }
 
-/// The snapshot `live` holds for a configured `host`: keyed by the server's
-/// host, or by a snap.host that contains it (e.g. "gallery (198.51.100.5)").
-fn snapshot_for<'a>(live: &'a LiveState, host: &str) -> Option<&'a Snapshot> {
-    live.snapshots.get(host).or_else(|| {
-        live.snapshots
-            .iter()
-            .find(|(k, _)| k.contains(host))
-            .map(|(_, v)| v)
-    })
-}
-
 /// `/api/hosts` as read from one `live`.
 fn hosts_of(state: &AppState, live: &LiveState) -> Vec<HostInfo> {
     state
         .servers
         .iter()
         .map(|s| {
-            let snap = snapshot_for(live, &s.host);
+            let snap = live.snapshots.get(&s.host);
             HostInfo {
                 host: s.host.clone(),
                 name: s.name.clone(),
@@ -159,7 +160,8 @@ fn hosts_of(state: &AppState, live: &LiveState) -> Vec<HostInfo> {
                 has_snapshot: snap.is_some(),
                 health: snap.and_then(|sn| health::health(sn, &state.config)),
                 breaching: snap.is_some_and(|sn| health::is_breaching(sn, &state.config)),
-                reachable: snap.is_some() || !live.errors.contains_key(&s.host),
+                reachable: live.linked.contains(&s.host)
+                    || (snap.is_none() && !live.errors.contains_key(&s.host)),
             }
         })
         .collect()
@@ -172,7 +174,7 @@ fn health_of(state: &AppState, live: &LiveState) -> serde_json::Value {
     let mut unread = 0;
     for s in &state.servers {
         total += 1;
-        match snapshot_for(live, &s.host) {
+        match live.snapshots.get(&s.host) {
             Some(sn) if health::is_breaching(sn, &state.config) => breaching += 1,
             Some(sn) if health::health(sn, &state.config).is_some() => {}
             // Not read yet, or read with no figure in it: neither healthy nor
@@ -212,20 +214,27 @@ async fn api_overview(State(state): State<AppState>) -> impl IntoResponse {
     (StatusCode::OK, Json(body)).into_response()
 }
 
+/// The refusal of a name the config does not have. It never falls back to a
+/// host whose name is like it: that answers with another machine's figures.
+fn unknown_host(state: &AppState, host: &str) -> Option<Response> {
+    if state.servers.iter().any(|s| s.host == host) {
+        return None;
+    }
+    let body = Json(serde_json::json!({"error": "no such host"}));
+    Some((StatusCode::NOT_FOUND, body).into_response())
+}
+
 async fn api_snapshot(
     State(state): State<AppState>,
     AxPath(host): AxPath<String>,
 ) -> impl IntoResponse {
+    if let Some(refusal) = unknown_host(&state, &host) {
+        return refusal;
+    }
     let (resp, err_opt) = {
         let live = state.live.read().await;
         live.snapshots
             .get(&host)
-            .or_else(|| {
-                live.snapshots
-                    .iter()
-                    .find(|(k, _)| k.contains(&host))
-                    .map(|(_, v)| v)
-            })
             .map_or_else(
                 || (None, live.errors.get(&host).cloned()),
                 |snap| {
@@ -234,6 +243,7 @@ async fn api_snapshot(
                         "agent_version": snap.agent_version,
                         "cpu_pct": snap.cpu_pct,
                         "cpu_mhz": snap.cpu_mhz,
+                        "cpu_temp": snap.cpu_temp,
                         "cores": snap.cores.iter().map(|(idx,cpu,temp)| serde_json::json!({"idx": idx, "cpu": cpu, "temp": temp})).collect::<Vec<_>>(),
                         "mem": {"total": snap.mem.total, "used": snap.mem.used, "pct": snap.mem.pct},
                         "disk": {"total": snap.disk.total, "used": snap.disk.used, "pct": snap.disk.pct},
@@ -266,20 +276,12 @@ async fn api_history(
     State(state): State<AppState>,
     AxPath(host): AxPath<String>,
 ) -> impl IntoResponse {
-    let entry = {
-        let live = state.live.read().await;
-        live.histories
-            .get(&host)
-            .or_else(|| {
-                live.histories
-                    .iter()
-                    .find(|(k, _)| k.contains(&host))
-                    .map(|(_, v)| v)
-            })
-            .cloned()
-    };
+    if let Some(refusal) = unknown_host(&state, &host) {
+        return refusal;
+    }
+    let entry = state.live.read().await.histories.get(&host).cloned();
     if let Some(h) = entry {
-        return (StatusCode::OK, Json(h)).into_response();
+        return (StatusCode::OK, Json(h.json(SystemTime::now()))).into_response();
     }
     (
         StatusCode::NOT_FOUND,
@@ -349,6 +351,7 @@ impl Collector {
                 self.mismatched = true;
                 return true;
             }
+            live.write().await.linked.insert(host_key.to_string());
             return false;
         }
         let Payload::Monitor(snap) = payload else {
@@ -369,28 +372,26 @@ impl Collector {
             }
         }
         let mut w = live.write().await;
-        w.snapshots.insert(host_key.to_string(), snap.clone());
-        // Also insert under snap.host for substring matching
-        w.snapshots.insert(snap.host.clone(), snap.clone());
         w.histories
             .entry(host_key.to_string())
             .or_default()
-            .record(&snap);
-        let hist_cloned = w.histories.get(host_key).cloned().unwrap_or_default();
-        w.histories.insert(snap.host.clone(), hist_cloned);
+            .record(&snap, SystemTime::now());
+        w.snapshots.insert(host_key.to_string(), snap);
+        w.linked.insert(host_key.to_string());
         w.errors.remove(host_key);
         self.delivered = true;
         false
     }
 
-    /// Close the session: name the error a session that delivered nothing
-    /// leaves behind, and say how it went for the reconnect wait.
+    /// Close the session: its link is gone, a session that delivered nothing
+    /// leaves the error behind, and the reconnect wait is told how it went.
     async fn finish(
         self,
         errbuf: &[String],
         live: &SharedState,
         host_key: &str,
     ) -> crate::run::SessionOutcome {
+        live.write().await.linked.remove(host_key);
         if self.mismatched {
             live.write().await.errors.insert(
                 host_key.to_string(),
@@ -485,6 +486,9 @@ pub async fn serve_on(
     }
 }
 
+#[cfg(test)]
+#[path = "server_host_tests.rs"]
+mod host_tests;
 #[cfg(test)]
 #[path = "server_tests.rs"]
 mod tests;

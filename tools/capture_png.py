@@ -53,6 +53,11 @@ SPARSE_BY_DESIGN = {
     "filtering-no-matches": "the filter's empty state: two centred lines over the emptied grid",
 }
 
+# The graphs are braille, which Menlo has no glyphs for: each cell came out as an empty box.
+# Bit n of the offset is dot n + 1, at (column, row) of the cell.
+BRAILLE_FIRST, BRAILLE_COUNT = 0x2800, 256
+BRAILLE_DOTS = ((0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (0, 3), (1, 3))
+
 FONT_PX = 16
 FONTS = (  # (path, regular index, bold index): Menlo on macOS, DejaVu on Linux
     ("/System/Library/Fonts/Menlo.ttc", 0, 1),
@@ -95,6 +100,15 @@ def _blend(a: Rgb, b: Rgb) -> Rgb:
     return ((a[0] + b[0]) // 2, (a[1] + b[1]) // 2, (a[2] + b[2]) // 2)
 
 
+def _braille(draw: ImageDraw.ImageDraw, cell: tuple[int, int, int, int], bits: int, fg: Rgb) -> None:
+    """The dots of one braille cell, as a terminal draws them itself."""
+    x, y, width, height = cell
+    for bit, (column, row) in enumerate(BRAILLE_DOTS):
+        if bits >> bit & 1:
+            left, top = x + (4 * column + 1) * width // 8, y + (8 * row + 2) * height // 32
+            draw.rectangle((left, top, left + 2, top + 2), fill=fg)
+
+
 def rasterise(grid: dict, scheme: str) -> Image.Image:
     """Paint one frame (`{"cols", "rows", "cells"}`) over the scheme's terminal colours."""
     default_fg, default_bg = SCHEMES[scheme]
@@ -113,6 +127,9 @@ def rasterise(grid: dict, scheme: str) -> Image.Image:
             fg = _blend(fg, bg)
         draw.rectangle((x, y, x + cell_w - 1, y + cell_h - 1), fill=bg)
         if modifier & HIDDEN or not symbol.strip():
+            continue
+        if len(symbol) == 1 and 0 <= ord(symbol) - BRAILLE_FIRST < BRAILLE_COUNT:
+            _braille(draw, (x, y, cell_w, cell_h), ord(symbol) - BRAILLE_FIRST, fg)
             continue
         draw.text((x, y), symbol, fill=fg, font=bold if modifier & BOLD else regular)
         if modifier & UNDERLINED:

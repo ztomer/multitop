@@ -11,11 +11,9 @@ use crate::palette_view::PaletteView;
 
 use std::fmt::Write as _;
 
-use crate::color::strip_ansi;
-use crate::fmt::{
-    center_header, core_bar, fmt_rate, fmt_size, make_bar, NOT_MEASURED, SIZE_PAIR_W, SIZE_W,
-};
+use crate::fmt::{center_header, fmt_rate, fmt_size, make_bar, NOT_MEASURED, SIZE_PAIR_W, SIZE_W};
 use crate::proc::{Proc, Usage};
+use crate::render_cpu::push_cpu_rows;
 
 /// Width of the `used/total` field on the MEM and DSK rows.
 const SIZE_FIELD_W: usize = SIZE_PAIR_W;
@@ -63,8 +61,12 @@ pub struct Snapshot {
     /// What the cores are clocked at right now, in MHz, or `None` on a machine
     /// that publishes no current-frequency reading.
     pub cpu_mhz: Option<f64>,
+    /// The whole processor's temperature in deg C, or `None` where no sensor
+    /// of its own gives one.
+    pub cpu_temp: Option<f64>,
     /// (core index, busy percent, temp deg C), ascending by index. Either
-    /// figure is `None` when it was not measured.
+    /// figure is `None` when it was not measured: a sensor for the package is
+    /// `cpu_temp`, never a figure of each core.
     pub cores: Vec<(usize, Option<f64>, Option<f64>)>,
     pub temp_unit: TempUnit,
     /// Memory and the root disk; a total of 0 is one that was not read.
@@ -245,66 +247,6 @@ fn proc_header(name_w: usize, pal: &PaletteView) -> String {
     )
 }
 
-fn push_core_rows(
-    out: &mut Vec<String>,
-    cores: &[(usize, Option<f64>, Option<f64>)],
-    unit: TempUnit,
-    cols: usize,
-    bar_len: usize,
-    pal: &PaletteView,
-) {
-    const LABEL_W: usize = " CPU ".len();
-    let max_idx = cores.iter().map(|(i, _, _)| *i).max().unwrap_or(0);
-    let has_temps = cores.iter().any(|(_, _, t)| t.is_some());
-    let grid = CoreGrid::new(max_idx, cores.len(), cols, bar_len, has_temps);
-
-    let segs: Vec<String> = cores
-        .iter()
-        .map(|&(idx, cp, temp)| {
-            let temp_str = temp.map_or_else(String::new, |c| {
-                let tc = if c >= crate::consts::CORE_TEMP_HIGH_C {
-                    pal.meter_high()
-                } else if c >= crate::consts::CORE_TEMP_WARM_C {
-                    pal.meter_mid()
-                } else {
-                    pal.meter_low()
-                };
-                match unit {
-                    TempUnit::F => format!(" {}{:.0}°F{}", tc, c.mul_add(1.8, 32.0), pal.reset),
-                    TempUnit::C => format!(" {}{:.0}°C{}", tc, c, pal.reset),
-                }
-            });
-            // No bar for a core that was not measured: an empty one is a reading.
-            let bar = match cp {
-                _ if !grid.show_bars => String::new(),
-                Some(cp) => core_bar(cp, grid.bar_len, pal),
-                None => " ".repeat(grid.bar_len),
-            };
-            let pct = cp.map_or_else(
-                || format!("{}{NOT_MEASURED:>4}{}", pal.muted(), pal.reset),
-                |cp| format!("{cp:3.0}%"),
-            );
-            format!("{idx:>w$}:{bar}{pct}{temp_str}", w = grid.idx_w)
-        })
-        .collect();
-
-    let mut i = 0;
-    while i < cores.len() {
-        let mut row = if i == 0 {
-            format!(" {}{}CPU{} ", pal.primary(), pal.bold, pal.reset)
-        } else {
-            " ".repeat(LABEL_W)
-        };
-        for seg in &segs[i..(i + grid.num_cols).min(cores.len())] {
-            // Pad by the raw length so the *visible* width lands on cell_w.
-            let overhead = seg.chars().count() - strip_ansi(seg).chars().count();
-            let _ = write!(row, "{:<pad$}", seg, pad = grid.cell_w + overhead);
-        }
-        out.push(row.trim_end().to_string());
-        i += grid.num_cols;
-    }
-}
-
 fn push_proc_table(out: &mut Vec<String>, procs: &[Proc], cols: usize, pal: &PaletteView) {
     if procs.is_empty() {
         return;
@@ -345,7 +287,7 @@ type BarColor = fn(&PaletteView, f64) -> &str;
 
 /// The row of an aggregate figure that was not taken: its label and `--`, with
 /// no bar, because an empty bar is a reading too.
-fn not_measured_row(label: &str, label_color: &str, pal: &PaletteView) -> String {
+pub(crate) fn not_measured_row(label: &str, label_color: &str, pal: &PaletteView) -> String {
     format!(
         " {label_color}{}{label}{} {}{NOT_MEASURED}{}",
         pal.bold,
@@ -396,23 +338,7 @@ pub fn render(
             ));
         }
         Tier::Minimal | Tier::Compact | Tier::Full => {
-            if tier == Tier::Full && snap.cores.len() >= 2 {
-                push_core_rows(&mut out, &snap.cores, snap.temp_unit, cols, bar_len, pal);
-            } else if let Some(pct) = snap.cpu_pct {
-                let bc = pal.cpu_bar(pct);
-                out.push(format!(
-                    " {}{}CPU{} {} {}{:.0}%{}",
-                    pal.primary(),
-                    pal.bold,
-                    pal.reset,
-                    make_bar(pct, bar_len, bc, pal.reset),
-                    bc,
-                    pct,
-                    pal.reset,
-                ));
-            } else {
-                out.push(not_measured_row("CPU", pal.primary(), pal));
-            }
+            push_cpu_rows(&mut out, snap, &chrome, bar_len, pal);
 
             let rows: [(&str, Usage, BarColor, &str); 2] = [
                 ("MEM", snap.mem, PaletteView::mem_bar, pal.primary()),

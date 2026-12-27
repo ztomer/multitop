@@ -17,7 +17,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use multitop::app::{App, Msg};
 use multitop::config::Server;
 use multitop::graphs::{braille_rows, dots_for, render_graphs};
-use multitop::history::{delete_saved, History, Series, SAMPLES};
+use multitop::history::{delete_saved, History, INTERVAL, SAMPLES};
 use multitop::panel::Mode;
 use multitop::password_store;
 use multitop::run::{handle_key, Tasks};
@@ -25,6 +25,7 @@ use multitop_agent::proc::{Proc, Usage};
 use multitop_agent::proto::Payload;
 use multitop_agent::render::Snapshot;
 use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 use tokio::sync::{mpsc, watch};
 
 fn test_server(host: &str) -> Server {
@@ -69,8 +70,15 @@ fn snapshot(cpu: f64, mem_used: u64, rx: f64, tx: f64) -> Snapshot {
     }
 }
 
+/// When the sample `n` intervals after the first of a test arrives.
+fn at(n: usize) -> SystemTime {
+    let first = SystemTime::UNIX_EPOCH + Duration::from_hours(500_000);
+    first + INTERVAL * u32::try_from(n).expect("a small count")
+}
+
 // ------------------------------------------------------------------- history
 mod history_and_render;
+mod samples;
 mod view_interaction;
 
 /// The palette these tests render with: a view over Kare's own stated

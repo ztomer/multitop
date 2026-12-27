@@ -450,7 +450,7 @@ fn render_respects_max_rows_budget() {
     assert_eq!(out.len(), 6);
     assert!(out
         .iter()
-        .any(|l| l.contains("…+9 more") || l.contains("...+9 more")));
+        .any(|l| l.contains("…+7 more") || l.contains("...+7 more")));
 }
 
 #[test]

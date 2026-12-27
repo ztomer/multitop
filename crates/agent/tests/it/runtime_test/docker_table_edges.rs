@@ -113,6 +113,41 @@ fn a_docker_table_taller_than_the_frame_says_how_much_it_hid() {
     assert!(frame.len() <= 12, "the frame overflowed its budget");
 }
 
+/// Two hosts in a 40x12 terminal have five lines each: the table's own three
+/// took all but one, and that one said "+4 more".
+#[test]
+fn a_low_pane_gives_its_lines_to_the_containers() {
+    let drawn = |lines, n| {
+        let row = |i: usize| DockerRow {
+            name: format!("c{i}"),
+            ..docker_rows()[0].clone()
+        };
+        let rows: Vec<DockerRow> = (0..n).map(row).collect();
+        let view = multitop_agent::palette_view::PaletteView::for_theme(&PLAIN);
+        let out = multitop_agent::docker::render("h", 40, lines, &rows, &view, SortBy::Cpu);
+        assert!(out.len() <= lines, "{lines} lines, {n} rows: {out:#?}");
+        let has = |what: &str| out.iter().filter(|l| l.contains(what)).count();
+        (has(" Up "), has("NAME"), has("\u{2500}"), has("more"))
+    };
+    // (containers, heading, rules, the word on the hidden ones)
+    for (lines, n, want) in [
+        (5, 4, (4, 0, 0, 0)),
+        (6, 4, (4, 1, 0, 0)),
+        (7, 4, (4, 1, 1, 0)),
+        (8, 4, (4, 1, 2, 0)),
+        (5, 1, (1, 1, 2, 0)),
+        (5, 9, (3, 0, 0, 1)),
+        (8, 9, (3, 1, 2, 1)),
+        (12, 9, (7, 1, 2, 1)),
+        (3, 9, (1, 0, 0, 1)),
+    ] {
+        // The banner is a rule too.
+        let (up, name, rules, more) = drawn(lines, n);
+        let got = (up, name, rules - 1, more);
+        assert_eq!(got, want, "{lines} lines, {n} containers");
+    }
+}
+
 #[test]
 fn a_lone_escape_that_is_not_a_csi_is_dropped_rather_than_printed() {
     use multitop_agent::color::strip_ansi;

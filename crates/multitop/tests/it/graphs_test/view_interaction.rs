@@ -1,4 +1,5 @@
 use super::*;
+use multitop_agent::color::strip_ansi;
 
 // --------------------------------------------------------------- through the app
 
@@ -13,6 +14,39 @@ fn press(app: &mut App, code: KeyCode, tx: &mpsc::Sender<Msg>, tasks: &mut Tasks
         tx,
         tasks,
     );
+}
+
+/// The CPU figures a panel's history holds.
+fn cpus(app: &App, panel: usize) -> Vec<f64> {
+    let history = &app.panels[panel].history;
+    let columns = history.columns(8, SystemTime::UNIX_EPOCH);
+    columns.iter().flatten().filter_map(|s| s.cpu).collect()
+}
+
+/// `app` with one host in `mode` that a packet came for, and then nothing for
+/// ten intervals.
+fn silent(mode: Mode) -> App {
+    let mut app = App::new(vec![test_server("alpha")]);
+    app.panels[0].mode = mode;
+    app.clock = || at(0);
+    app.apply(Msg::Packet {
+        panel: 0,
+        gen: app.panels[0].gen,
+        epoch: app.panels_epoch,
+        payload: monitor(88.0),
+        dims: (80, 12),
+    });
+    app.clock = || at(10);
+    app
+}
+
+/// The word the monitor task sends when a link is lost.
+fn lost(app: &App) -> Msg {
+    Msg::Frame {
+        panel: 0,
+        epoch: app.panels_epoch,
+        lines: vec![String::new(), "Connection closed".into()],
+    }
 }
 
 fn monitor(cpu: f64) -> Payload {
@@ -72,7 +106,7 @@ async fn a_panel_fills_its_history_from_a_view_the_user_is_not_looking_at() {
             dims: (80, 12),
         });
     }
-    assert_eq!(app.panels[0].history.cpu.tail(8), vec![10.0, 20.0, 30.0]);
+    assert_eq!(cpus(&app, 0), vec![10.0, 20.0, 30.0]);
 
     let (tx, _rx) = mpsc::channel::<Msg>(16);
     let mut tasks = Tasks::new(1);
@@ -100,8 +134,10 @@ async fn a_panel_rebuilt_after_a_settings_change_keeps_its_graph() {
     });
     let servers = vec![test_server("alpha"), custom, test_server("beta")];
     let mut app = App::new(servers);
-    app.panels[0].history.cpu.push(10.0);
-    app.panels[2].history.cpu.push(20.0);
+    for (panel, cpu) in [(0, 10.0), (2, 20.0)] {
+        let sample = snapshot(cpu, 40, 0.0, 0.0);
+        app.panels[panel].history.record(&sample, at(0));
+    }
 
     let mut other_user = test_server("beta");
     other_user.user = "someone-else".into();
@@ -109,7 +145,7 @@ async fn a_panel_rebuilt_after_a_settings_change_keeps_its_graph() {
     other_port.port = 2222;
     app.replace_panels(vec![other_user, test_server("alpha"), other_port]);
 
-    let kept: Vec<_> = app.panels.iter().map(|p| p.history.cpu.tail(8)).collect();
+    let kept: Vec<_> = (0..3).map(|panel| cpus(&app, panel)).collect();
     assert_eq!(
         kept,
         vec![vec![20.0], vec![10.0], vec![]],
@@ -221,4 +257,26 @@ async fn h_puts_every_panel_into_alerts_view() {
     assert_eq!(app.panels[0].mode, Mode::Alerts);
     app.cycle_theme();
     app.rerender_all((80, 24));
+}
+
+#[tokio::test]
+async fn a_lost_link_shows_in_the_graphs_while_it_is_lost() {
+    // No packet comes, so nothing but the monitor task's own word can redraw
+    // the curve: without it the last figure stood there as the one now.
+    let _g = isolate().await;
+    for (mode, before, after) in [
+        (Mode::Graphs, "88%", "CPU -- -- MHz"),
+        (Mode::Alerts, "breaching 1/1", "-- 1/1 breaching"),
+    ] {
+        let mut app = silent(mode);
+        let text = |app: &App| strip_ansi(&app.panels[0].view.join("\n"));
+        assert!(text(&app).contains(before), "{}", text(&app));
+        let msg = lost(&app);
+        assert!(app.apply(msg), "nothing to redraw");
+        assert!(text(&app).contains(after), "{}", text(&app));
+    }
+    // Every other view keeps what it shows.
+    let mut app = silent(Mode::Docker);
+    let msg = lost(&app);
+    assert!(!app.apply(msg));
 }

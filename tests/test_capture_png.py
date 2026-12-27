@@ -94,6 +94,23 @@ def test_colours_resolve_like_a_terminal() -> None:
     _expect(capture_png.colour("232", (9, 9, 9)) == (8, 8, 8))
 
 
+def test_a_braille_cell_is_drawn_dot_by_dot() -> None:
+    """U+2801 is the top left dot alone, U+2880 the bottom right, U+2800 none: a glyph Menlo lacks was a box."""
+    empty = capture_png.rasterise(_grid([" "]), "dark").tobytes()
+
+    def dots(symbol: str) -> list[tuple[bool, bool]]:
+        image = capture_png.rasterise(_grid([symbol]), "dark").convert("RGB")
+        ground, (w, h) = image.getpixel((0, 0)), image.size
+        lit = [(x, y) for x in range(w) for y in range(h) if image.getpixel((x, y)) != ground]
+        return sorted({(x >= w // 2, y >= h // 2) for x, y in lit})
+
+    _expect(capture_png.rasterise(_grid(["\u2800"]), "dark").tobytes() == empty)
+    _expect(dots("\u2801") == [(False, False)], dots("\u2801"))
+    _expect(dots("\u2880") == [(True, True)], dots("\u2880"))
+    every = [(False, False), (False, True), (True, False), (True, True)]
+    _expect(dots("\u28ff") == every, dots("\u28ff"))
+
+
 def test_background_cells_paint_their_colour_and_reversed_swaps() -> None:
     plain = capture_png.rasterise(_grid([" "], bg="#102030"), "dark").convert("RGB")
     _expect(plain.getpixel((0, 0)) == (0x10, 0x20, 0x30))

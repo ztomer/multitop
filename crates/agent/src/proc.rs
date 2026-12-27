@@ -161,10 +161,10 @@ impl Usage {
 /// The `/proc/meminfo` rows memory use is computed from, in kB.
 #[derive(Default)]
 struct MemInfo {
-    total: u64,
-    free: u64,
-    buffers: u64,
-    cached: u64,
+    total: Option<u64>,
+    free: Option<u64>,
+    buffers: Option<u64>,
+    cached: Option<u64>,
 }
 
 impl MemInfo {
@@ -172,13 +172,11 @@ impl MemInfo {
         let Some((key, value)) = line.split_once(':') else {
             return;
         };
-        let Some(kb) = value
-            .split_ascii_whitespace()
-            .next()
-            .and_then(|v| v.parse::<u64>().ok())
-        else {
-            return;
-        };
+        // With its unit: a line cut inside the number has none, and the digits
+        // it kept are another number.
+        let mut fields = value.split_ascii_whitespace();
+        let kb = fields.next().and_then(|v| v.parse::<u64>().ok());
+        let kb = kb.filter(|_| fields.next() == Some("kB"));
         match key.trim() {
             "MemTotal" => self.total = kb,
             "MemFree" => self.free = kb,
@@ -188,34 +186,40 @@ impl MemInfo {
         }
     }
 
-    /// Used = total - free - buffers - cached.
-    fn usage(&self) -> Usage {
-        let total = self.total * 1024;
-        let reclaimable = (self.free + self.buffers + self.cached) * 1024;
-        Usage::new(total, total.saturating_sub(reclaimable))
+    /// Used = total - free - buffers - cached, once all four were there. A
+    /// file cut before the last of them is not read: without them everything
+    /// reads as used.
+    fn usage(&self) -> Option<Usage> {
+        let total = self.total?.checked_mul(1024)?;
+        let kb = self
+            .free?
+            .checked_add(self.buffers?)?
+            .checked_add(self.cached?)?;
+        let reclaimable = kb.saturating_mul(1024);
+        (total != 0).then(|| Usage::new(total, total.saturating_sub(reclaimable)))
     }
 }
 
 // reachability: fuzz/fuzz_targets/fuzz_meminfo.rs drives this, from the fuzz crate's
 // own workspace, which the scan does not read; production feeds the same
 // `add_line` from `proc_read::for_each_line`.
-/// Parse `/proc/meminfo`. Used = total - free - buffers - cached.
+/// Parse `/proc/meminfo`. Used = total - free - buffers - cached; `None` when
+/// one of the four is missing.
 #[must_use]
-pub fn parse_meminfo(data: &str) -> Usage {
+pub fn parse_meminfo(data: &str) -> Option<Usage> {
     let mut info = MemInfo::default();
     data.lines().for_each(|l| info.add_line(l));
     info.usage()
 }
 
-/// `/proc/meminfo`, or `None` when it is absent or reports no total.
+/// `/proc/meminfo`, or `None` when it is absent or lacks a figure it takes.
 #[must_use]
 pub fn memory_from(path: &str) -> Option<Usage> {
     let mut info = MemInfo::default();
     if !for_each_line(path, |l| info.add_line(l)) {
         return None;
     }
-    let mem = info.usage();
-    (mem.total != 0).then_some(mem)
+    info.usage()
 }
 
 pub fn get_memory() -> Usage {
@@ -283,7 +287,6 @@ pub fn get_net() -> NetTotals {
 }
 
 pub use crate::proc_disk::{get_disk, statvfs_bytes};
-pub use crate::sys_temps::fill_core_temps;
 
 /// One row of the process table. `Copy`: the name is inline (`ProcName`), so
 /// the rows a tick sends are refilled in place with no heap work.

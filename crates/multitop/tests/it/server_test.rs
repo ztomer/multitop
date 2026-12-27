@@ -24,6 +24,7 @@ fn mock_snapshot(host: &str) -> Snapshot {
         agent_version: "0.45.0".to_string(),
         cpu_pct: Some(15.0),
         cpu_mhz: Some(2400.0),
+        cpu_temp: None,
         cores: vec![(0, Some(15.0), Some(45.0))],
         proc_names: vec!["init".into()],
         temp_unit: TempUnit::C,
@@ -44,7 +45,7 @@ fn test_state(token: &str) -> (AppState, multitop::server::SharedState) {
     let mut live = LiveState::default();
     let snap = mock_snapshot("test-host");
     let mut hist = History::default();
-    hist.record(&snap);
+    hist.record(&snap, std::time::SystemTime::UNIX_EPOCH);
     live.snapshots.insert("test-host".to_string(), snap);
     live.histories.insert("test-host".to_string(), hist);
     live.errors
@@ -191,7 +192,9 @@ async fn test_api_snapshot_and_history() {
     let resp = app.oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
 
-    let app_err = router(state.clone());
+    let mut down = state.clone();
+    down.servers[0].host = "err-host".into();
+    let app_err = router(down);
     let req_err = Request::builder()
         .header("authorization", "Bearer snap-tok")
         .uri("/api/snapshot/err-host")
@@ -217,6 +220,11 @@ async fn test_api_snapshot_and_history() {
         .unwrap();
     let resp_hist = app_hist.oneshot(req_hist).await.unwrap();
     assert_eq!(resp_hist.status(), StatusCode::OK);
+    let bytes = resp_hist.into_body().collect().await.unwrap().to_bytes();
+    let hist: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    // Its one sample is of 1970, so the link has been lost since.
+    assert_eq!(hist["at"], serde_json::json!([0, 2000]));
+    assert_eq!(hist["cpu"]["samples"], serde_json::json!([15.0, null]));
 
     let app_mtop = router(state);
     let req_mtop = Request::builder()

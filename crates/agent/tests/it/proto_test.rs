@@ -24,6 +24,7 @@ use multitop_agent::render::{Snapshot, TempUnit};
 fn snapshot() -> Snapshot {
     Snapshot {
         cpu_mhz: Some(3600.0),
+        cpu_temp: None,
         proc_names: Vec::new(),
         host: "web-01 (192.0.2.4)".into(),
         agent_version: "9.9.9".into(),

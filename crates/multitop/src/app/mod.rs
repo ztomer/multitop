@@ -2,6 +2,7 @@
 
 mod apply;
 mod apply_vault;
+mod history_view;
 mod ops_view;
 mod rebuild;
 mod render;
@@ -68,6 +69,12 @@ pub struct App {
     pub focused_panel: Option<usize>,
     pub command_input: String,
     pub graph_zoom: u8,
+    /// What time it is for the history: the wall clock everywhere the binary
+    /// runs, a planted time in a test.
+    pub clock: fn() -> std::time::SystemTime,
+    /// The size the panels' histories were last drawn at, for a redraw that no
+    /// packet and no resize brought.
+    pub history_dims: (u16, u16),
     pub alert_cpu: Option<u8>,
     pub alert_mem: Option<u8>,
     pub alert_disk: Option<u8>,

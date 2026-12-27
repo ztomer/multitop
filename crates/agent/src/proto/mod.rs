@@ -22,7 +22,14 @@ pub const MAGIC: &[u8; 4] = b"MTOP";
 /// 6 sends a figure that was not measured as such (-1 for a percent, `u64::MAX`
 /// for bytes) instead of as 0, and a container list that could not be read as
 /// the reason.
-pub const PROTO_VERSION: u8 = 6;
+///
+/// 7 added the processor's own temperature to the Monitor snapshot, at its end.
+/// A core's is only its own since then: a figure for the whole package used to
+/// travel as each core's.
+pub const PROTO_VERSION: u8 = 7;
+
+/// The version from which a Monitor packet ends in the processor's temperature.
+const CPU_TEMP_MIN_VERSION: u8 = 7;
 
 /// The version from which a Docker packet with no rows may end in the reason
 /// its list was not read.
@@ -45,7 +52,7 @@ pub const PROTO_MIN_VERSION: u8 = 2;
 /// the receiver allocate.
 pub const MAX_AGENT_VERSION_LEN: usize = 64;
 
-/// Highest proto version Hello will accept. Current wire is 6; 20 leaves headroom
+/// Highest proto version Hello will accept. Current wire is 7; 20 leaves headroom
 /// without letting a garbage 255 negotiate.
 pub const MAX_PROTO_VERSION: u8 = 20;
 

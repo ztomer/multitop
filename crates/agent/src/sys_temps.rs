@@ -1,14 +1,13 @@
-//! Core temperature sensing.
+//! Processor temperature sensing.
 //!
 //! Split out of `sys` because it is not what that module is: `sys` is the
 //! non-Linux *sampling fallback*, while temperatures are their own concern and
-//! are read on BOTH platforms -- through IOKit/HID on macOS and `/sys/class/hwmon`
+//! are read on BOTH platforms -- through IOKit/HID on macOS and [`crate::hwmon`]
 //! on Linux. Keeping them together also kept `sys` over the file-length cap.
 
 #[cfg(target_os = "macos")]
 use crate::conv::count;
-#[cfg(target_os = "macos")]
-use std::collections::HashMap;
+use crate::hwmon::Temps;
 
 #[cfg(target_os = "macos")]
 #[link(name = "IOKit", kind = "framework")]
@@ -49,19 +48,36 @@ extern "C" {
     fn CFRelease(cf: *const std::ffi::c_void);
 }
 
+/// The processor's temperature sensors.
+///
+/// Apple silicon has a score of sensors named `PMU tdie1` and up, and none is
+/// a core's: an M4 Max has ten such names, each on two sensors, for sixteen
+/// cores. So their mean is the package's figure, and no core has one.
 #[cfg(target_os = "macos")]
-pub fn fill_core_temps<S: std::hash::BuildHasher>(temps: &mut HashMap<usize, f64, S>) {
-    // Each die's reading goes straight into `temps`, a map the monitor keeps,
-    // and the dies are averaged as they are read: no collection of its own, so
-    // a warm tick does no heap work here.
-    temps.clear();
+pub struct CpuTemps;
+
+#[cfg(target_os = "macos")]
+impl CpuTemps {
+    #[must_use]
+    pub const fn find() -> Self {
+        Self
+    }
+
+    pub fn read(&self, temps: &mut Temps) {
+        temps.cores.clear();
+        temps.package = mean_of_the_dies();
+    }
+}
+
+/// The dies' mean, added up as they are read: no collection of its own, so a
+/// warm tick does no heap work here.
+#[cfg(target_os = "macos")]
+fn mean_of_the_dies() -> Option<f64> {
     let (mut tdie_sum, mut tdie_n) = (0.0, 0usize);
 
     unsafe {
         let client = IOHIDEventSystemClientCreate(std::ptr::null());
-        if client.is_null() {
-            return;
-        }
+        let client = std::ptr::NonNull::new(client)?.as_ptr();
         let p_key = CFStringCreateWithCString(std::ptr::null(), c"Product".as_ptr(), 0x0800_0100);
         let services = IOHIDEventSystemClientCopyServices(client);
         if !services.is_null() {
@@ -88,11 +104,6 @@ pub fn fill_core_temps<S: std::hash::BuildHasher>(temps: &mut HashMap<usize, f64
                                 if name.contains("tdie") {
                                     tdie_sum += temp;
                                     tdie_n += 1;
-                                    if let Some(idx_str) = name.strip_prefix("PMU tdie") {
-                                        if let Ok(idx) = idx_str.parse::<usize>() {
-                                            temps.insert(idx.saturating_sub(1), temp);
-                                        }
-                                    }
                                 }
                             }
                             CFRelease(prop);
@@ -109,121 +120,21 @@ pub fn fill_core_temps<S: std::hash::BuildHasher>(temps: &mut HashMap<usize, f64
         CFRelease(client);
     }
 
-    let avg_temp = if tdie_n == 0 {
-        0.0
-    } else {
-        tdie_sum / count(tdie_n)
-    };
-
-    // Every core has a reading: its own die's, or the dies' mean. A die past
-    // the core count names no core.
-    let num_cpus = macos_num_cpus();
-    temps.retain(|&i, _| i < num_cpus);
-    if avg_temp > 0.0 {
-        for i in 0..num_cpus {
-            temps.entry(i).or_insert(avg_temp);
-        }
-    }
+    (tdie_n > 0).then(|| tdie_sum / count(tdie_n))
 }
 
-#[cfg(target_os = "macos")]
-fn macos_num_cpus() -> usize {
-    let mut count: u32 = 0;
-    let mut size = std::mem::size_of::<u32>();
-    unsafe {
-        libc::sysctlbyname(
-            c"hw.ncpu".as_ptr(),
-            (&raw mut count).cast(),
-            &raw mut size,
-            std::ptr::null_mut(),
-            0,
-        );
-    }
-    if count > 0 {
-        usize::try_from(count).unwrap_or(1)
-    } else {
-        1
-    }
-}
-
-/// Read temperatures for CPUs/cores from sysfs.
+/// The processor's temperature sensors, found when the agent starts.
 #[cfg(not(target_os = "macos"))]
-pub fn fill_core_temps<S: std::hash::BuildHasher>(
-    temps: &mut std::collections::HashMap<usize, f64, S>,
-) {
-    use std::path::PathBuf;
-    use std::sync::Mutex;
+pub struct CpuTemps(crate::hwmon::Sensors);
 
-    static SENSOR_CACHE: Mutex<Option<Vec<(usize, PathBuf)>>> = Mutex::new(None);
-
-    let mut guard = SENSOR_CACHE
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-
-    if guard.is_none() {
-        let mut sensors = Vec::new();
-        if let Ok(entries) = std::fs::read_dir("/sys/class/hwmon") {
-            for entry in entries.flatten() {
-                if let Ok(files) = std::fs::read_dir(entry.path()) {
-                    for f in files.flatten() {
-                        let fname = f.file_name();
-                        let fstr = fname.to_string_lossy();
-                        if fstr.starts_with("temp") && fstr.ends_with("_input") {
-                            let idx = fstr
-                                .strip_prefix("temp")
-                                .and_then(|s| s.strip_suffix("_input"))
-                                .and_then(|s| s.parse::<usize>().ok())
-                                .unwrap_or(1)
-                                .saturating_sub(1);
-                            sensors.push((idx, f.path()));
-                        }
-                    }
-                }
-            }
-        }
-        if sensors.is_empty() {
-            if let Ok(entries) = std::fs::read_dir("/sys/class/thermal") {
-                for entry in entries.flatten() {
-                    let name = entry.file_name();
-                    let name_str = name.to_string_lossy();
-                    if name_str.starts_with("thermal_zone") {
-                        let idx = name_str
-                            .strip_prefix("thermal_zone")
-                            .and_then(|s| s.parse::<usize>().ok())
-                            .unwrap_or(0);
-                        sensors.push((idx, entry.path().join("temp")));
-                    }
-                }
-            }
-        }
-        *guard = Some(sensors);
+#[cfg(not(target_os = "macos"))]
+impl CpuTemps {
+    #[must_use]
+    pub fn find() -> Self {
+        Self(crate::hwmon::Sensors::find(std::path::Path::new("/sys")))
     }
 
-    // The caller's map, kept between ticks, and each reading on the stack:
-    // this runs every tick, and a tick does no heap work.
-    temps.clear();
-    if let Some(sensors) = guard.as_ref() {
-        for (idx, path) in sensors {
-            let mut buf = [0u8; crate::consts::HWMON_READING_BUF];
-            let n = crate::proc::read_proc_bytes(path, &mut buf);
-            let reading = std::str::from_utf8(&buf[..n]).map(str::trim);
-            if let Ok(reading) = reading {
-                if let Ok(val) = reading.parse::<f64>() {
-                    let c = if val > crate::consts::HWMON_MILLIDEGREE_THRESHOLD {
-                        val / crate::consts::HWMON_MILLIDEGREE_THRESHOLD
-                    } else {
-                        val
-                    };
-                    if (0.0..=150.0).contains(&c) {
-                        temps.entry(*idx).or_insert(c);
-                    }
-                }
-            }
-        }
+    pub fn read(&self, temps: &mut Temps) {
+        self.0.read(temps);
     }
-
-    // Release the cache lock before returning: the map is already built, and
-    // holding a static Mutex across the return serialises every caller for no
-    // reason (clippy::significant_drop_tightening).
-    drop(guard);
 }

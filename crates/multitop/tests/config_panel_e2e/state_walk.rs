@@ -195,6 +195,8 @@ impl Harness {
             focused_panel: a.focused_panel,
             command_input: a.command_input.clone(),
             graph_zoom: a.graph_zoom,
+            clock: a.clock,
+            history_dims: a.history_dims,
             alert_cpu: a.alert_cpu,
             alert_mem: a.alert_mem,
             alert_disk: a.alert_disk,

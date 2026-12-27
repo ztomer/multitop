@@ -299,6 +299,63 @@ fn a_pane_with_figures_not_measured_still_fits_its_last_process() {
     }
 }
 
+/// The package's temperature is said once: at the end of the one CPU row, or
+/// in a row of its own beside a grid of cores, which the table's size counts.
+#[test]
+fn the_package_temperature_is_drawn_once_and_still_fits() {
+    for cols in [40usize, 100] {
+        for lines in 5usize..30 {
+            for cores in [1usize, 4] {
+                let warm = |procs| Snapshot {
+                    cpu_temp: Some(61.4),
+                    ..full(cores, procs, cols)
+                };
+                let budget = Chrome::of(&warm(0), cols, lines).proc_budget(lines);
+                let s = warm(budget);
+                let drawn = render(&s, cols, lines, bar_len_for(cols), &pal());
+                let at = format!("cols={cols} lines={lines} cores={cores}: {drawn:#?}");
+                assert_eq!(frame_height(&s, cols, lines), drawn.len(), "{at}");
+                assert!(budget == 0 || drawn.len() <= lines, "{at}");
+                let text: Vec<String> = drawn.iter().map(|l| strip_ansi(l)).collect();
+                let warm: Vec<&String> = text.iter().filter(|l| l.contains("61°C")).collect();
+                assert_eq!(warm.len(), 1, "{at}");
+                let own_row = lines >= 12 && cores > 1;
+                assert_eq!(warm[0] == " TMP 61°C", own_row, "{at}");
+                assert!(warm[0].chars().count() <= cols, "{at}");
+            }
+        }
+    }
+    let unread = Snapshot {
+        cpu_pct: None,
+        cpu_temp: Some(61.4),
+        ..full(1, 0, 40)
+    };
+    let drawn = strip_ansi(&render(&unread, 40, 6, bar_len_for(40), &pal())[1]);
+    assert_eq!(drawn, " CPU -- 61°C");
+}
+
+/// Green, yellow and red by the same two lines for a core and the package, in
+/// the unit the host asks for.
+#[test]
+fn a_temperature_is_coloured_by_how_hot_it_is() {
+    let view = pal();
+    for (c, colour, text) in [
+        (40.0, view.meter_low(), "104°F"),
+        (70.0, view.meter_mid(), "158°F"),
+        (95.0, view.meter_high(), "203°F"),
+    ] {
+        let s = Snapshot {
+            cpu_temp: Some(c),
+            temp_unit: TempUnit::F,
+            cores: vec![(0, Some(5.0), Some(c)), (1, Some(5.0), None)],
+            ..snap()
+        };
+        let frame = render(&s, 100, 0, bar_len_for(100), &view).join("\n");
+        let drawn = format!(" {colour}{text}{}", view.reset);
+        assert_eq!(frame.matches(&drawn).count(), 2, "{frame}");
+    }
+}
+
 /// The prediction has to hold at *every* height, not just the unconstrained
 /// one — a panel sized from a prediction one row short of the frame clips its
 /// last line. The smallest tier used to report a flat one row while `render`

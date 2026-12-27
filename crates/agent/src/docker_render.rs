@@ -2,6 +2,33 @@ use crate::docker::{truncate, Row, CPU_W, MEM_W, NAME_W, STATUS_W};
 use crate::fmt::{center_header, NOT_MEASURED};
 use crate::palette_view::PaletteView;
 
+/// The lines the containers are owed before the table's own: a pane too low for
+/// both gives up a rule, or the heading, for each line it is short.
+const ROWS_FIRST: usize = 4;
+
+/// The lines beside the containers with which a pane has the heading, the rule
+/// under it, and the rule that closes the table. The first is the banner.
+const HEADING: usize = 2;
+const ABOVE: usize = 3;
+const BELOW: usize = 4;
+
+/// How many lines of a pane of `max_rows` are not containers, and how many are
+/// left for `rows` of them and the word on those that are hidden.
+///
+/// The banner always stays. Of the other three the heading goes last: it is
+/// the only one that says anything.
+fn split(max_rows: usize, rows: usize) -> (usize, usize) {
+    if max_rows == 0 {
+        return (BELOW, rows);
+    }
+    let of = |chrome| (chrome, max_rows.saturating_sub(chrome));
+    (HEADING..=BELOW)
+        .rev()
+        .map(of)
+        .find(|(_, body)| *body >= rows.min(ROWS_FIRST))
+        .unwrap_or_else(|| of(HEADING - 1))
+}
+
 /// The view of a host whose container list could not be read, and `why`.
 #[must_use]
 pub fn render_unread(host: &str, cols: usize, why: &str, pal: &PaletteView) -> Vec<String> {
@@ -54,30 +81,33 @@ pub fn render(
         }),
     }
 
-    out.push(format!(
-        " {}{}{:<NAME_W$}  {:<STATUS_W$}  {:<CPU_W$}  {:<MEM_W$}{}",
-        pal.secondary(),
-        pal.bold,
-        "NAME",
-        "STATUS",
-        "CPU",
-        "MEM",
-        pal.reset,
-    ));
+    let (chrome, body) = split(max_rows, sorted_rows.len());
+    if chrome >= HEADING {
+        out.push(format!(
+            " {}{}{:<NAME_W$}  {:<STATUS_W$}  {:<CPU_W$}  {:<MEM_W$}{}",
+            pal.secondary(),
+            pal.bold,
+            "NAME",
+            "STATUS",
+            "CPU",
+            "MEM",
+            pal.reset,
+        ));
+    }
     let rule = format!(
         " {}{}{}",
         pal.primary(),
         "\u{2500}".repeat(cols.saturating_sub(2)),
         pal.reset
     );
-    out.push(rule.clone());
+    if chrome >= ABOVE {
+        out.push(rule.clone());
+    }
 
-    let chrome_rows = 4;
-    let body_budget = max_rows.saturating_sub(chrome_rows);
-    let (visible, overflow) = if body_budget >= sorted_rows.len() || max_rows == 0 {
+    let (visible, overflow) = if body >= sorted_rows.len() {
         (&sorted_rows[..], 0)
     } else {
-        let show = body_budget.saturating_sub(1);
+        let show = body.saturating_sub(1);
         (&sorted_rows[..show], sorted_rows.len() - show)
     };
 
@@ -121,6 +151,8 @@ pub fn render(
         ));
     }
 
-    out.push(rule);
+    if chrome >= BELOW {
+        out.push(rule);
+    }
     out
 }

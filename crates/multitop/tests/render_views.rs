@@ -85,6 +85,7 @@ fn snapshot(host: &str, cpu: f64) -> multitop_agent::render::Snapshot {
         agent_version: "0.24.0".to_string(),
         cpu_pct: Some(cpu),
         cpu_mhz: Some(3600.0),
+        cpu_temp: None,
         proc_names: Vec::new(),
         // `u8` throughout so every widening is `f64::from`, which is lossless
         // and needs no cast lint silenced.
@@ -346,6 +347,9 @@ const SCREENS: &[Screen] = &[
     Screen { name: "docker", build: unread::docker },
     Screen { name: "docker-list-unread", build: unread::docker_list },
     Screen { name: "stats-not-measured", build: unread::stats },
+    Screen { name: "stats-package-temperature", build: unread::package_temperature },
+    Screen { name: "graphs-gap", build: |t| unread::gap(t, Mode::Graphs) },
+    Screen { name: "alerts-gap", build: |t| unread::gap(t, Mode::Alerts) },
     Screen { name: "settings-list", build: |t| settings(2, t) },
     Screen { name: "settings-panels-row", build: panels_row::refused },
     Screen { name: "settings-remote-row", build: panels_row::remote_password },

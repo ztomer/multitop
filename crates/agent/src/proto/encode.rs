@@ -152,6 +152,7 @@ fn encode_snapshot(snap: &Snapshot, buf: &mut Vec<u8>) {
     }
 
     encode_proc_names(&snap.proc_names, buf);
+    buf.extend_from_slice(&single(snap.cpu_temp.unwrap_or(-1.0)).to_le_bytes());
 }
 
 fn encode_docker(host: &str, rows: &[DockerRow], buf: &mut Vec<u8>) {

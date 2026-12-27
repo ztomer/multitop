@@ -91,7 +91,8 @@ multitop --ops-frame gallery
 Each panel shows:
 
 - **Hostname/IP** — cyan header center-aligned dynamically on window resize
-- **CPU** — per-core bars with real-time thermal readings when the panel is wide enough, otherwise one
+- **CPU** — per-core bars, with each core's temperature where the processor has a sensor for it and
+  the whole processor's on a line of its own (`TMP`), when the panel is wide enough, otherwise one
   aggregate bar (green < 50 %, yellow 50–80 %, red ≥ 80 %)
 - **MEM** — used / total
 - **DSK** — root filesystem usage
@@ -104,7 +105,8 @@ Additional views accessible via keys:
 - **Graphs view** (`G`) — history per pane as braille area graphs: CPU with its
   current core clock, memory, and download and upload on separate graphs sharing
   one scale so the two are comparable by eye. Fed by the stats stream already
-  running, so it costs nothing extra on the wire
+  running, so it costs nothing extra on the wire. Time without a sample is left
+  empty in its true width; an idle host is a line along the bottom
 - **Docker view** (`d`) — container list with CPU/memory usage, sorted by load
 - **Update view** (`u`) — per-server update status; press `u` again to run
 - **Alerts view** (`H`) — threshold breaches over the last 30 minutes, from the stats stream already running

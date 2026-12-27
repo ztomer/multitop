@@ -270,8 +270,13 @@ fn cpu_memory_disk_and_net_all_answer_on_this_host() {
     let net = proc::get_net();
     let _ = net.rx.saturating_add(net.tx);
 
-    let mut temps = std::collections::HashMap::new();
-    proc::fill_core_temps(&mut temps);
+    // A Mac's sensors name no core; a host with none has no figure at all.
+    let mut temps = multitop_agent::hwmon::Temps::default();
+    multitop_agent::sys_temps::CpuTemps::find().read(&mut temps);
+    if cfg!(target_os = "macos") {
+        multitop_testassert::assert_empty!(temps.cores);
+    }
+    assert!(temps.package.is_none_or(|t| (0.0..=150.0).contains(&t)));
 }
 
 #[test]

@@ -120,7 +120,7 @@ fn meminfo_basic() {
                 MemFree: 2000000 kB\n\
                 Buffers: 500000 kB\n\
                 Cached: 3000000 kB\n";
-    let u = parse_meminfo(data);
+    let u = parse_meminfo(data).unwrap();
     assert_eq!(u.total, 8_000_000 * 1024);
     assert_eq!(u.used, (8_000_000 - 2_000_000 - 500_000 - 3_000_000) * 1024);
     assert!(u.pct.unwrap() > 0.0);
@@ -128,18 +128,21 @@ fn meminfo_basic() {
 
 #[test]
 fn meminfo_empty() {
-    assert_eq!(parse_meminfo(""), Usage::default());
+    assert_eq!(parse_meminfo(""), None);
 }
 
 #[test]
 fn meminfo_skips_lines_without_colon() {
-    let u = parse_meminfo("MemTotal: 4000000 kB\nsome junk line\nMemFree: 2000000 kB\n");
-    assert_eq!(u.total, 4_000_000 * 1024);
+    let u = parse_meminfo(
+        "MemTotal: 4000000 kB\nsome junk line\nMemFree: 2000000 kB\nBuffers: 0 kB\nCached: 0 kB\n",
+    );
+    assert_eq!(u.unwrap().total, 4_000_000 * 1024);
 }
 
 #[test]
 fn meminfo_never_underflows() {
-    let u = parse_meminfo("MemTotal: 100 kB\nMemFree: 500 kB\n");
+    let u = parse_meminfo("MemTotal: 100 kB\nMemFree: 500 kB\nBuffers: 0 kB\nCached: 0 kB\n");
+    let u = u.unwrap();
     assert_eq!(u.used, 0);
     assert_eq!(u.pct, Some(0.0));
 }

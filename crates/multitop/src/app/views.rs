@@ -38,6 +38,8 @@ impl App {
             focused_panel: None,
             command_input: String::new(),
             graph_zoom: 1,
+            clock: std::time::SystemTime::now,
+            history_dims: (0, 0),
             alert_cpu: None,
             alert_mem: None,
             alert_disk: None,
@@ -201,28 +203,12 @@ impl App {
             return Vec::new();
         }
         self.leave_current_view();
-        let pal = self.current_theme();
-        let pal = pal.as_ref();
-        let vault_locked = self.vault.is_some() && matches!(self.vault_state, VaultState::Locked);
         for i in 0..self.panels.len() {
             if self.panels[i].upgrade_state != crate::panel::UpgradeState::STARTED {
                 self.bump(i);
             }
-            let p = &mut self.panels[i];
-            p.mode = Mode::Alerts;
-            let lines = crate::graphs::render_alerts(
-                &p.history,
-                dims.0 as usize,
-                dims.1 as usize,
-                pal,
-                crate::graphs::AlertConfig {
-                    cpu: self.alert_cpu,
-                    mem: self.alert_mem,
-                    disk: self.alert_disk,
-                    vault_locked,
-                },
-            );
-            p.show_frame(lines);
+            self.panels[i].mode = Mode::Alerts;
+            self.draw_history(i, dims);
         }
         Vec::new()
     }
@@ -235,24 +221,14 @@ impl App {
             return Vec::new();
         }
         self.leave_current_view();
-        let pal = self.current_theme();
-        let pal = pal.as_ref();
         for i in 0..self.panels.len() {
             // Same rule as `switch_stats`: a panel mid-upgrade keeps its gen,
             // or the in-flight task's output is discarded.
             if self.panels[i].upgrade_state != crate::panel::UpgradeState::STARTED {
                 self.bump(i);
             }
-            let p = &mut self.panels[i];
-            p.mode = Mode::Graphs;
-            let lines = crate::graphs::render_graphs_with_zoom(
-                &p.history,
-                dims.0 as usize,
-                dims.1 as usize,
-                pal,
-                self.graph_zoom,
-            );
-            p.show_frame(lines);
+            self.panels[i].mode = Mode::Graphs;
+            self.draw_history(i, dims);
         }
         Vec::new()
     }

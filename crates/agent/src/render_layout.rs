@@ -75,6 +75,9 @@ pub struct Chrome {
     pub num_cores: usize,
     pub has_temps: bool,
     pub cols: usize,
+    /// Whether the processor's temperature has a row of its own: only beside a
+    /// grid of cores. The single CPU row carries it at its end.
+    pub temp: bool,
     /// Whether the NET row is drawn: it needs traffic and the full tier.
     pub net: bool,
     pub tier: Tier,
@@ -97,6 +100,7 @@ impl Chrome {
             num_cores,
             has_temps,
             cols,
+            temp: num_cores >= 2 && snap.cpu_temp.is_some(),
             net: tier == Tier::Full && shows_net(snap.rx_rate, snap.tx_rate),
             tier,
             lines,
@@ -132,7 +136,7 @@ impl Chrome {
             Tier::TooSmall => 1 + usize::from(self.lines > 1),
             Tier::Micro => 2,
             Tier::Minimal | Tier::Compact | Tier::Full => {
-                1 + self.cpu_rows() + USAGE_ROWS + usize::from(self.net)
+                1 + self.cpu_rows() + USAGE_ROWS + usize::from(self.temp) + usize::from(self.net)
             }
         }
     }

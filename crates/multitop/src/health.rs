@@ -120,6 +120,7 @@ mod tests {
             agent_version: "0.44.2".into(),
             cpu_pct: Some(cpu),
             cpu_mhz: None,
+            cpu_temp: None,
             proc_names: vec![],
             cores: vec![],
             temp_unit: multitop_agent::render::TempUnit::C,

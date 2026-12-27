@@ -25,11 +25,6 @@ pub const NAME_W_MIN_SPLIT: usize = 4;
 pub const DOCKER_NAME_W: usize = 20;
 pub const DOCKER_STATUS_W: usize = 16;
 pub const DOCKER_CPU_W: usize = 7;
-pub const DOCKER_CHROME_ROWS: usize = 4;
-
-/// Thermal paths for Linux system monitoring.
-pub const HWMON_GLOB: &str = "/sys/class/hwmon/hwmon*/temp*_input";
-pub const THERMAL_ZONE_GLOB: &str = "/sys/class/thermal/thermal_zone*/temp";
 
 /// Meter colour thresholds, as percentages.
 ///
@@ -122,9 +117,8 @@ pub const HWMON_READING_BUF: usize = 32;
 /// takes any root, and a root that did not fit read as "no clock" (a test tree
 /// under a 70-byte TMPDIR did, MON.PUSHRED1120).
 pub const SYSFS_PATH_BUF: usize = 4096;
-/// `hwmon` reports millidegrees; a value above this is millidegrees rather
-/// than degrees, and dividing is what makes the two agree.
-pub const HWMON_MILLIDEGREE_THRESHOLD: f64 = 1000.0;
+/// `/sys` gives a temperature in thousandths of a degree C.
+pub const HWMON_MILLIDEGREES: f64 = 1000.0;
 
 /// How many cores to read a `cpufreq` value from before averaging.
 ///

@@ -170,6 +170,7 @@ mod views {
             agent_version: "0.0.0".into(),
             cpu_pct: Some(42.0),
             cpu_mhz: Some(3600.0),
+            cpu_temp: None,
             proc_names: Vec::new(),
             cores: (0..8u32)
                 .map(|c| {

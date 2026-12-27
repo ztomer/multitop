@@ -19,6 +19,7 @@ mod exec_run_test;
 mod exec_serve_test;
 mod exec_stop_test;
 mod filter_names_test;
+mod hwmon_test;
 mod mcp_live_test;
 mod mcp_stdio;
 mod proc_files_test;

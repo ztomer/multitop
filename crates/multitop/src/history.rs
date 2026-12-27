@@ -15,35 +15,85 @@
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::path::PathBuf;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// How many samples a series keeps.
+/// How many samples a panel keeps: a COUNT of samples taken, not an age.
 ///
-/// At a ~2 s refresh this is ~2.2 h (`4096 * 2 s`), so a zoomed-out `G` can
-/// draw ~1 h. Kept per panel, one `f64` per sample per series: under 200 KiB
-/// a host when full.
+/// At one sample per [`INTERVAL`] this is 2.3 h of an unbroken link. A gap
+/// takes none of them, so after one the oldest sample can be days old. Under
+/// 500 KiB a host when full.
 pub const SAMPLES: usize = 4096;
 
-/// One measured quantity over time, oldest first.
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
-pub struct Series {
-    samples: VecDeque<f64>,
+/// How often an agent sends a sample, and so the time one column stands for.
+pub const INTERVAL: Duration = Duration::from_secs(2);
+const _: () = assert!(multitop_agent::DEFAULT_INTERVAL.to_bits() == 2.0f64.to_bits());
+
+/// Every figure of one Monitor packet, and when it arrived. A figure that was
+/// not taken is `None`, and keeps its place.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sample {
+    /// The wall clock, because a monotonic one stands still while a Mac sleeps
+    /// and would close up exactly the gap the lid made.
+    pub at: SystemTime,
+    /// Busy percent across all cores, 0..=100.
+    pub cpu: Option<f64>,
+    /// Memory in use as a percent of total, 0..=100.
+    pub mem: Option<f64>,
+    /// Disk in use as a percent of total, 0..=100.
+    pub disk: Option<f64>,
+    /// Received bytes per second.
+    pub rx: Option<f64>,
+    /// Transmitted bytes per second.
+    pub tx: Option<f64>,
+    /// Core clock in MHz. `None` on a machine that publishes no reading.
+    pub mhz: Option<f64>,
 }
 
-impl Series {
-    pub fn push(&mut self, value: f64) {
-        // A rate arithmetic produced from two counters can come out NaN or
-        // negative across a counter reset. Neither is drawable, and letting
-        // either into the series would poison the autoscale for every sample
-        // after it, so it is clamped at the door rather than at each reader.
-        let value = if value.is_finite() {
-            value.max(0.0)
-        } else {
-            0.0
-        };
+/// What a panel remembers: its samples, oldest first.
+///
+/// One list and not one per figure, so no figure can fall out of step with the
+/// others or with the time they share.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct History {
+    samples: VecDeque<Sample>,
+}
+
+/// How many whole intervals after `from` went by without a sample before `to`.
+///
+/// A sample a little late is no gap, and neither is a clock that was set back.
+fn missed(from: SystemTime, to: SystemTime) -> usize {
+    let apart = to.duration_since(from).unwrap_or_default();
+    let steps = apart.as_millis() / INTERVAL.as_millis();
+    usize::try_from(steps)
+        .unwrap_or(usize::MAX)
+        .saturating_sub(1)
+}
+
+impl History {
+    /// Take one sample from a Monitor snapshot that arrived `at`.
+    ///
+    /// Called wherever the packet lands, not where the graph is drawn: a view
+    /// the user is not looking at still fills its history, so switching to the
+    /// graphs does not start from nothing.
+    pub fn record(&mut self, snap: &multitop_agent::render::Snapshot, at: SystemTime) {
+        // Two counters subtracted can come out NaN or negative across a
+        // counter reset. That is no reading, and one of them in the history
+        // would poison the autoscale for every sample after it.
+        let reading = |value: Option<f64>| value.filter(|v| v.is_finite() && *v >= 0.0);
         if self.samples.len() == SAMPLES {
             self.samples.pop_front();
         }
-        self.samples.push_back(value);
+        self.samples.push_back(Sample {
+            at,
+            cpu: reading(snap.cpu_pct),
+            // `Usage` computes its own percent; recomputing it here would be a
+            // second definition of "how full is memory" to keep in step by hand.
+            mem: reading(snap.mem.pct),
+            disk: reading(snap.disk.pct),
+            rx: reading(Some(snap.rx_rate)),
+            tx: reading(Some(snap.tx_rate)),
+            mhz: reading(snap.cpu_mhz),
+        });
     }
 
     #[must_use]
@@ -51,68 +101,65 @@ impl Series {
         self.samples.is_empty()
     }
 
-    /// The newest `n` samples, oldest first. Fewer than `n` if that is all
-    /// there is -- the caller draws what exists rather than padding with
-    /// zeroes, which would read as an idle machine.
-    #[must_use]
-    pub fn tail(&self, n: usize) -> Vec<f64> {
-        let skip = self.samples.len().saturating_sub(n);
-        self.samples.iter().skip(skip).copied().collect()
-    }
-
-    #[must_use]
-    pub fn latest(&self) -> Option<f64> {
-        self.samples.back().copied()
-    }
-}
-
-/// The three series a panel keeps.
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
-pub struct History {
-    /// Busy percent across all cores, 0..=100.
-    pub cpu: Series,
-    /// Memory in use as a percent of total, 0..=100.
-    pub mem: Series,
-    /// Disk in use as a percent of total, 0..=100.
-    pub disk: Series,
-    /// Received bytes per second.
-    pub rx: Series,
-    /// Transmitted bytes per second.
-    pub tx: Series,
-    /// Core clock in MHz. Empty on a machine that publishes no reading.
-    pub mhz: Series,
-}
-
-impl History {
-    /// Take one sample from a Monitor snapshot.
+    /// The last `n` columns of a graph drawn at `now`, oldest first: one for
+    /// each sample, and an empty one for each [`INTERVAL`] that passed without
+    /// one, up to `now` itself.
     ///
-    /// Called wherever the packet lands, not where the graph is drawn: a view
-    /// the user is not looking at still fills its history, so switching to the
-    /// graphs does not start from nothing.
-    pub fn record(&mut self, snap: &multitop_agent::render::Snapshot) {
-        // Only a figure that was measured. Pushing a zero for the others would
-        // put a flat line on the graph that reads as an idle machine.
-        //
-        // `Usage` computes its own percent; recomputing it here would be a
-        // second definition of "how full is memory" to keep in step by hand.
-        for (series, figure) in [
-            (&mut self.cpu, snap.cpu_pct),
-            (&mut self.mem, snap.mem.pct),
-            (&mut self.disk, snap.disk.pct),
-            (&mut self.mhz, snap.cpu_mhz),
-        ] {
-            if let Some(value) = figure {
-                series.push(value);
+    /// Fewer than `n` if that is all there is: the time before the first
+    /// sample is not a gap, nobody was watching yet.
+    #[must_use]
+    pub fn columns(&self, n: usize, now: SystemTime) -> Vec<Option<Sample>> {
+        let mut columns = Vec::with_capacity(n.min(SAMPLES));
+        let mut later = now;
+        for sample in self.samples.iter().rev() {
+            let empty = missed(sample.at, later).min(n - columns.len());
+            columns.extend(std::iter::repeat_n(None, empty));
+            if columns.len() == n {
+                break;
+            }
+            columns.push(Some(*sample));
+            later = sample.at;
+        }
+        columns.reverse();
+        columns
+    }
+
+    /// `/api/history` as read at `now`: `at` (Unix milliseconds) and the six
+    /// series in step with it, `null` where a figure was not taken. A lost link
+    /// is one row of nulls at the first sample that did not come, so a reader
+    /// that joins its points by index or by time breaks the line there too.
+    #[must_use]
+    pub fn json(&self, now: SystemTime) -> serde_json::Value {
+        let mut at: Vec<u64> = Vec::new();
+        let mut rows: Vec<Option<&Sample>> = Vec::new();
+        for (i, sample) in self.samples.iter().enumerate() {
+            at.push(unix_ms(sample.at));
+            rows.push(Some(sample));
+            let next = self.samples.get(i + 1).map_or(now, |next| next.at);
+            if missed(sample.at, next) > 0 {
+                at.push(unix_ms(sample.at + INTERVAL));
+                rows.push(None);
             }
         }
-        self.rx.push(snap.rx_rate);
-        self.tx.push(snap.tx_rate);
+        let series = |figure: fn(&Sample) -> Option<f64>| {
+            let samples: Vec<_> = rows.iter().map(|row| row.and_then(figure)).collect();
+            serde_json::json!({ "samples": samples })
+        };
+        serde_json::json!({
+            "at": at,
+            "cpu": series(|s| s.cpu),
+            "mem": series(|s| s.mem),
+            "disk": series(|s| s.disk),
+            "rx": series(|s| s.rx),
+            "tx": series(|s| s.tx),
+            "mhz": series(|s| s.mhz),
+        })
     }
+}
 
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.cpu.is_empty()
-    }
+fn unix_ms(at: SystemTime) -> u64 {
+    at.duration_since(UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
 }
 
 /// Delete `~/.cache/multitop/history`, where versions up to 0.71.0 rewrote every

@@ -3,7 +3,7 @@ use axum::body::Body;
 use axum::http::Request;
 use tower::ServiceExt;
 
-fn test_state(token: &str) -> AppState {
+pub(super) fn test_state(token: &str) -> AppState {
     AppState {
         live: Arc::new(RwLock::new(LiveState::default())),
         token: token.to_string(),
@@ -65,7 +65,7 @@ async fn hosts_requires_token_when_set() {
 /// test: `test_state(None)` used to mean "no auth needed", which only worked while
 /// `check_auth` returned `Ok(())` on a missing token. These tests are about handlers
 /// and decoders, so they authenticate.
-const TOKEN: &str = "test-token";
+pub(super) const TOKEN: &str = "test-token";
 
 async fn get_json(uri: &str) -> (StatusCode, serde_json::Value) {
     let app = router(test_state(TOKEN));
@@ -118,6 +118,7 @@ async fn mtop_raw_uses_decoder() {
                 agent_version: "0.44.2".into(),
                 cpu_pct: Some(42.0),
                 cpu_mhz: None,
+                cpu_temp: None,
                 proc_names: vec![],
                 cores: vec![],
                 temp_unit: multitop_agent::render::TempUnit::C,
@@ -289,11 +290,11 @@ async fn a_refusal_echoes_nothing_the_caller_sent() {
 
 // ---------------------------------------------------------------- collector
 
-fn live() -> SharedState {
+pub(super) fn live() -> SharedState {
     Arc::new(RwLock::new(LiveState::default()))
 }
 
-fn snap(host: &str, version: &str) -> Payload {
+pub(super) fn snap(host: &str, version: &str) -> Payload {
     Payload::Monitor(Snapshot {
         host: host.to_string(),
         agent_version: version.to_string(),
@@ -301,16 +302,17 @@ fn snap(host: &str, version: &str) -> Payload {
     })
 }
 
-fn hello(version: &str) -> Payload {
+pub(super) fn hello(version: &str) -> Payload {
     Payload::Hello(multitop_agent::proto::Hello::new(version.to_string()))
 }
 
-const HERE: &str = env!("CARGO_PKG_VERSION");
+pub(super) const HERE: &str = env!("CARGO_PKG_VERSION");
 
-/// A current agent's snapshot lands under the configured host and the name the
-/// agent reports, with a history for each, and clears the host's old error.
+/// A current agent's snapshot and its history land under the configured host,
+/// never under the name the agent gives its machine as well, and clear the
+/// host's old error.
 #[tokio::test]
-async fn a_current_agents_snapshot_lands_under_both_names() {
+async fn a_current_agents_snapshot_lands_under_the_configured_host_alone() {
     let live = live();
     live.write()
         .await
@@ -336,8 +338,8 @@ async fn a_current_agents_snapshot_lands_under_both_names() {
         crate::run::SessionOutcome::Delivered
     );
     let w = live.read().await;
-    assert!(w.snapshots.contains_key("web") && w.snapshots.contains_key("web-01.lan"));
-    assert!(w.histories.contains_key("web") && w.histories.contains_key("web-01.lan"));
+    assert_eq!(w.snapshots.keys().collect::<Vec<_>>(), ["web"]);
+    assert_eq!(w.histories.keys().collect::<Vec<_>>(), ["web"]);
     assert!(w.errors.is_empty(), "{:?}", w.errors);
 }
 
@@ -422,7 +424,13 @@ async fn a_figure_not_measured_is_null_and_its_host_not_healthy() {
 
     let null = serde_json::Value::Null;
     let v = get(&state, "/api/snapshot/test-host").await;
-    for at in ["/cpu_pct", "/cores/0/cpu", "/mem/pct", "/disk/pct"] {
+    for at in [
+        "/cpu_pct",
+        "/cpu_temp",
+        "/cores/0/cpu",
+        "/mem/pct",
+        "/disk/pct",
+    ] {
         assert_eq!(v.pointer(at), Some(&null), "{at}: {v}");
     }
     let v = get(&state, "/api/mtop").await;

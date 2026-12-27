@@ -25,7 +25,42 @@ now, muted and without a bar, and sorts below a measured zero.
 - `/api/snapshot` and `/api/mtop` send `null` for it. `/api/health` counts a host with neither processor, memory nor
   disk read as `unread`, not as healthy, and its `health` in `/api/hosts` is `null`.
 
-The agent and multitop speak protocol 6 for this; an older agent is replaced at the first connection, as always.
+The agent and multitop speak protocol 7 for this and for the temperatures below; an older agent is replaced at the
+first connection, as always.
+
+### Fixed — time without a sample is a gap in the graphs, not closed up (MON.READINGS)
+
+A sample carries its time now. A lost link, a sleeping laptop and a figure that was not taken used to vanish from `G`
+and `H`, and the curve before and after was joined as if nothing had happened.
+
+- A gap is empty columns, one for every 2 s without a sample. A host that measures 0 draws a line of dots along the
+  bottom instead, so the two no longer look the same.
+- While a link is down the gap grows at the right edge, and the headings say `--` instead of the last figure.
+- `H` follows each new sample; it stood still from the moment it was opened. It counts judged samples only.
+- `/api/history` keeps its shape, with `null` where a figure was not taken and one row of nulls where a link was lost,
+  and has the time of each sample in `at` (Unix milliseconds).
+
+### Fixed — the server answers for the host that was asked, and only that one (MON.READINGS)
+
+- `/api/snapshot/HOST` and `/api/history/HOST` take a host exactly as the config has it. Any other name is a 404 where
+  a part of a name, or the name a machine gives itself, was answered with whichever host was found first.
+- `/api/mtop` has one row a host, not two.
+- `reachable` in `/api/hosts` and `/api/overview` turns `false` when the link is lost. It stayed `true` for ever after
+  one reading.
+
+### Fixed — a core's temperature is that core's (MON.READINGS)
+
+- On Linux the first sensor of any device was taken for core 0, a disk's too, and then shown for every core without
+  one. Only the processor's own driver counts now, and a core is found by its sensor's label.
+- A sensor for the whole processor is shown once, as `TMP`. That is what AMD, ARM boards and Macs have: on a Mac each
+  core showed the figure of a die that is not its own, or the mean of them all.
+- `/api/snapshot` has it as `cpu_temp`.
+
+### Fixed — a low Docker pane shows containers, and a cut memory file is not read (MON.READINGS)
+
+- Two hosts in a 40x12 terminal showed `+4 more` and no container. The table's rules and heading give up their lines
+  before a container does.
+- A `/proc/meminfo` that ended after its first line read as 100% used. It is not read now, and says `--`.
 
 ### Fixed — saving the server list keeps each panel's view (MON.EDITKEEPSVIEW)
 
