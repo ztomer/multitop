@@ -4,6 +4,7 @@
 
 use crate::app::App;
 use crate::config::Server;
+use crate::panel_keys::server_on;
 
 /// What the config file contributes at startup: the history cap, the banner
 /// style, the alert thresholds -- and the plaintext passwords it must not
@@ -52,7 +53,7 @@ fn apply_config(app: &mut App, config_path: &std::path::Path) {
 }
 
 /// What the state file restores: the last update, the filter, the sort, the
-/// selected host, each host's view, the saved filters -- and a notice when
+/// selected panel, each panel's view, the saved filters -- and a notice when
 /// the file could not be read, because that is not a first run.
 fn restore_state(app: &mut App, config_path: &std::path::Path) {
     let loaded = crate::state::load_state(config_path);
@@ -69,25 +70,33 @@ fn restore_state(app: &mut App, config_path: &std::path::Path) {
             _ => {}
         }
     }
-    if let Some(host) = loaded.state.selected_host {
-        if let Some(idx) = app
-            .panels
-            .iter()
-            .position(|p| crate::password_store::account(&p.server) == host)
-        {
-            app.selected_panel = idx;
-        }
+    // The panels' own keys first; a file that has none was written by an older
+    // version, and its accounts mean the servers.
+    let keys = crate::panel_keys::panel_keys(&app.panels);
+    let keyed = |key: &str| keys.iter().position(|k| k == key);
+    let selected = match (&loaded.state.selected_panel, &loaded.state.selected_host) {
+        (Some(key), _) => keyed(key),
+        (None, Some(host)) => server_on(&app.panels, host),
+        (None, None) => None,
+    };
+    if let Some(idx) = selected {
+        app.selected_panel = idx;
     }
-    for (host, view_str) in loaded.state.views {
-        if let Ok(mode) = view_str.parse::<crate::panel::Mode>() {
-            if let Some(p) = app
-                .panels
-                .iter_mut()
-                .find(|p| crate::password_store::account(&p.server) == host)
-            {
-                // Stored task-backed views restart as Monitor (see for_startup).
-                p.mode = mode.for_startup();
-            }
+    let old_file = loaded.state.panels.is_empty();
+    let views = if old_file {
+        loaded.state.views
+    } else {
+        loaded.state.panels
+    };
+    for (name, view_str) in views {
+        let idx = if old_file {
+            server_on(&app.panels, &name)
+        } else {
+            keyed(&name)
+        };
+        if let (Some(idx), Ok(mode)) = (idx, view_str.parse::<crate::panel::Mode>()) {
+            // Stored task-backed views restart as Monitor (see for_startup).
+            app.panels[idx].mode = mode.for_startup();
         }
     }
     app.saved_filters = loaded.state.saved_filters;
@@ -253,7 +262,7 @@ mod tests {
 mod restore_tests {
     use super::restore_state;
     use crate::app::App;
-    use crate::config::Server;
+    use crate::config::{CustomCommand, Origin, Server, PANEL_INTERVAL};
     use crate::panel::Mode;
     use crate::password_store::account;
     use crate::state::{save_state, AppState};
@@ -307,5 +316,124 @@ mod restore_tests {
             multitop_agent::SortBy::Cpu,
             "an unknown sort keeps the last"
         );
+    }
+
+    /// `ann` on `box.example`: the account every row below is on.
+    fn server_row() -> Server {
+        Server {
+            host: "box.example".into(),
+            user: "ann".into(),
+            port: 22,
+            ..Server::blank(Origin::Servers)
+        }
+    }
+
+    /// The user's own panel, running `line` on that account.
+    fn own_row(line: &str) -> Server {
+        Server {
+            custom_command: Some(CustomCommand {
+                line: line.into(),
+                every: PANEL_INTERVAL,
+            }),
+            origin: Origin::Panels,
+            ..server_row()
+        }
+    }
+
+    /// The program left with `modes` and `selected`, then started again.
+    fn restarted(
+        rows: &[Server],
+        modes: &[Mode],
+        selected: usize,
+        config_path: &std::path::Path,
+    ) -> App {
+        let mut app = App::new(rows.to_vec());
+        app.config_path = Some(config_path.to_path_buf());
+        for (panel, mode) in app.panels.iter_mut().zip(modes) {
+            panel.mode = *mode;
+        }
+        app.selected_panel = selected;
+        app.persist_state();
+        started(rows, config_path)
+    }
+
+    fn started(rows: &[Server], config_path: &std::path::Path) -> App {
+        let mut app = App::new(rows.to_vec());
+        restore_state(&mut app, config_path);
+        app
+    }
+
+    fn modes(app: &App) -> Vec<Mode> {
+        app.panels.iter().map(|p| p.mode).collect()
+    }
+
+    /// A server and an own panel on its account shared one saved name: the
+    /// panel's view was written over the server's, and a selected panel came
+    /// back as the server (MON.PANELKEY).
+    #[test]
+    fn a_server_and_an_own_panel_on_one_account_each_come_back_as_they_were() {
+        let dir = tempfile::tempdir().unwrap();
+        let rows = [server_row(), own_row("sensors")];
+        let app = restarted(
+            &rows,
+            &[Mode::Graphs, Mode::Fetch],
+            1,
+            &dir.path().join("config.toml"),
+        );
+        assert_eq!(app.panels[0].mode, Mode::Graphs, "the server's view");
+        assert_eq!(app.selected_panel, 1, "the own panel was selected");
+    }
+
+    #[test]
+    fn two_own_panels_with_one_command_each_keep_their_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let rows = [own_row("sensors"), own_row("sensors")];
+        let app = restarted(
+            &rows,
+            &[Mode::Graphs, Mode::Monitor],
+            1,
+            &dir.path().join("config.toml"),
+        );
+        assert_eq!(modes(&app), [Mode::Graphs, Mode::Monitor]);
+        assert_eq!(app.selected_panel, 1);
+    }
+
+    /// A file of an older version names accounts only. They mean the server,
+    /// also when an own panel on the account stands before it.
+    #[test]
+    fn the_names_of_an_older_version_go_to_the_server_row() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(
+            crate::state::state_file_path(&path),
+            "selected_host = \"ann@box.example:22\"\n\n[views]\n\"ann@box.example:22\" = \"graphs\"\n",
+        )
+        .unwrap();
+        let app = started(&[own_row("sensors"), server_row()], &path);
+        assert_eq!(modes(&app), [Mode::Monitor, Mode::Graphs]);
+        assert_eq!(app.selected_panel, 1);
+    }
+
+    /// The version before this one reads `views` and `selected_host`, so both
+    /// are still written, with the server's own view. The command stays out of
+    /// the file: it can hold a private host or a key.
+    #[test]
+    fn the_file_still_says_the_servers_view_under_the_old_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        restarted(
+            &[server_row(), own_row("probe --key s3cret")],
+            &[Mode::Graphs, Mode::Fetch],
+            0,
+            &path,
+        );
+        let text = std::fs::read_to_string(crate::state::state_file_path(&path)).unwrap();
+        let file: toml::Table = text.parse().unwrap();
+        assert_eq!(
+            file["views"].as_table().unwrap()["ann@box.example:22"].as_str(),
+            Some("graphs")
+        );
+        assert_eq!(file["selected_host"].as_str(), Some("ann@box.example:22"));
+        assert!(!text.contains("s3cret"), "{text}");
     }
 }

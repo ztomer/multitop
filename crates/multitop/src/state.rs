@@ -110,13 +110,19 @@ pub struct AppState {
     /// `password_store::account`). Keyed by stable identity rather than panel
     /// index so records survive reordering or adding servers.
     pub hosts: BTreeMap<String, HostUpdate>,
-    /// Last selected panel, by `user@host:port`.
+    /// Last selected panel, by its key (see `panel_keys`).
+    pub selected_panel: Option<String>,
+    /// Each panel's view (`monitor`/`docker`/`fetch`/`graphs`/`upgrade`), by its key.
+    pub panels: BTreeMap<String, String>,
+    /// The account of the last selected panel: the name before `selected_panel`,
+    /// written for one release more. Read when that one is absent.
     pub selected_host: Option<String>,
     /// Last filter query.
     pub filter_query: Option<String>,
     /// Last sort mode (`cpu` or `mem`).
     pub sort: Option<String>,
-    /// Per-host view (`monitor`/`docker`/`fetch`/`graphs`/`upgrade`), keyed by `user@host:port`.
+    /// Each server's view, by `user@host:port`: the name before `panels`, written
+    /// for one release more. Read when that one is absent.
     pub views: BTreeMap<String, String>,
     /// Saved filter queries, up to 3, via Ctrl-S.
     pub saved_filters: Vec<String>,
@@ -139,6 +145,17 @@ fn get_opt_string(val: &toml::Value, key: &str) -> Option<String> {
         .and_then(|t| t.get(key))
         .and_then(toml::Value::as_str)
         .map(ToString::to_string)
+}
+
+/// The table `key`, of names to texts; an entry that is no text is left out.
+fn get_strings(val: &toml::Value, key: &str) -> BTreeMap<String, String> {
+    val.as_table()
+        .and_then(|t| t.get(key))
+        .and_then(toml::Value::as_table)
+        .into_iter()
+        .flatten()
+        .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
+        .collect()
 }
 
 /// The state that was loaded, and anything the user has to be told about it.
@@ -243,18 +260,9 @@ pub fn load_state(config_path: &Path) -> StateLoad {
     let selected_host = get_opt_string(&val, "selected_host");
     let filter_query = get_opt_string(&val, "filter_query");
     let sort = get_opt_string(&val, "sort");
-    let mut views = BTreeMap::new();
-    if let Some(table) = val
-        .as_table()
-        .and_then(|t| t.get("views"))
-        .and_then(toml::Value::as_table)
-    {
-        for (k, v) in table {
-            if let Some(s) = v.as_str() {
-                views.insert(k.clone(), s.to_string());
-            }
-        }
-    }
+    let selected_panel = get_opt_string(&val, "selected_panel");
+    let panels = get_strings(&val, "panels");
+    let views = get_strings(&val, "views");
 
     let saved_filters = val
         .as_table()
@@ -273,6 +281,8 @@ pub fn load_state(config_path: &Path) -> StateLoad {
             last_update,
             upgrade_started_at,
             hosts,
+            selected_panel,
+            panels,
             selected_host,
             filter_query,
             sort,
@@ -291,6 +301,16 @@ fn insert_opt_u64(table: &mut toml::Table, key: &str, val: Option<u64>) {
             // aborting the state write.
             toml::Value::Integer(i64::try_from(v).unwrap_or(i64::MAX)),
         );
+    }
+}
+
+fn insert_strings(table: &mut toml::Table, key: &str, entries: &BTreeMap<String, String>) {
+    if !entries.is_empty() {
+        let entries = entries
+            .iter()
+            .map(|(k, v)| (k.clone(), toml::Value::String(v.clone())))
+            .collect();
+        table.insert(key.to_string(), toml::Value::Table(entries));
     }
 }
 
@@ -320,6 +340,9 @@ pub fn save_state(
         }
         table.insert("hosts".to_string(), toml::Value::Table(hosts));
     }
+    if let Some(s) = &state.selected_panel {
+        table.insert("selected_panel".to_string(), toml::Value::String(s.clone()));
+    }
     if let Some(s) = &state.selected_host {
         table.insert("selected_host".to_string(), toml::Value::String(s.clone()));
     }
@@ -331,13 +354,8 @@ pub fn save_state(
     if let Some(s) = &state.sort {
         table.insert("sort".to_string(), toml::Value::String(s.clone()));
     }
-    if !state.views.is_empty() {
-        let mut views = toml::Table::new();
-        for (k, v) in &state.views {
-            views.insert(k.clone(), toml::Value::String(v.clone()));
-        }
-        table.insert("views".to_string(), toml::Value::Table(views));
-    }
+    insert_strings(&mut table, "panels", &state.panels);
+    insert_strings(&mut table, "views", &state.views);
     if !state.saved_filters.is_empty() {
         let arr = state
             .saved_filters

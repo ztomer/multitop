@@ -9,6 +9,13 @@ Entries from v0.34.2 to v0.46.2 are short: they were written from git history on
 
 ## Unreleased
 
+### Fixed — a server and your own panel on one account each come back as you left them (MON.PANELKEY)
+
+Both were saved under the account's name, so the panel's view was written over the server's, and a selected panel
+came back as the server. Each panel has a name of its own in `state.toml` now (`[panels]`, `selected_panel`); for
+your own panel it carries a hash of the command, never the command. Files of older versions are still read. The old
+names (`[views]`, `selected_host`) are written for one release more, so that going back one version works.
+
 ### Fixed — closing the terminal window ends multitop instead of crashing it (MON.DROPABORT)
 
 When its window or tmux session was closed, multitop aborted (SIGABRT, a crash report on macOS): the terminal

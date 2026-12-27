@@ -100,11 +100,7 @@ async fn state_save_and_load_roundtrip() {
         last_update: Some(172),
         upgrade_started_at: None,
         hosts,
-        selected_host: None,
-        filter_query: None,
-        sort: None,
-        views: std::collections::BTreeMap::default(),
-        saved_filters: vec![],
+        ..multitop::state::AppState::default()
     };
 
     multitop::state::save_state(&config_path, &state, &multitop::state::Durability::Sync)

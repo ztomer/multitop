@@ -42,11 +42,7 @@ fn populated() -> AppState {
         last_update: Some(1_722_000_600),
         upgrade_started_at: Some(1_722_000_000),
         hosts,
-        selected_host: None,
-        filter_query: None,
-        sort: None,
-        views: std::collections::BTreeMap::default(),
-        saved_filters: vec![],
+        ..AppState::default()
     }
 }
 

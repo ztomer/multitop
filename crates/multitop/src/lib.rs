@@ -32,6 +32,7 @@ pub mod owner_file;
 pub mod pairing;
 pub mod palette_store;
 pub mod panel;
+pub mod panel_keys;
 pub mod password_actions;
 pub mod password_store;
 pub mod passwords;

@@ -100,11 +100,7 @@ fn test_state_persistence_roundtrip() {
         last_update: Some(1_722_000_000),
         upgrade_started_at: None,
         hosts: std::collections::BTreeMap::new(),
-        selected_host: None,
-        filter_query: None,
-        sort: None,
-        views: std::collections::BTreeMap::default(),
-        saved_filters: vec![],
+        ..AppState::default()
     };
 
     state::save_state(&config_path, &initial, &multitop::state::Durability::Sync)

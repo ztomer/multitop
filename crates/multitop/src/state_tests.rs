@@ -14,6 +14,8 @@ fn state_save_and_load_roundtrip() {
         filter_query: None,
         sort: None,
         views: BTreeMap::new(),
+        selected_panel: None,
+        panels: BTreeMap::new(),
         saved_filters: Vec::new(),
     };
 
@@ -59,6 +61,8 @@ fn per_host_records_roundtrip() {
         filter_query: None,
         sort: None,
         views: BTreeMap::new(),
+        selected_panel: None,
+        panels: BTreeMap::new(),
         saved_filters: Vec::new(),
     };
     save_state(&config_path, &state, &crate::state::Durability::Sync).unwrap();
@@ -145,6 +149,8 @@ fn upgrade_started_at_roundtrip() {
         filter_query: None,
         sort: None,
         views: BTreeMap::new(),
+        selected_panel: None,
+        panels: BTreeMap::new(),
         saved_filters: Vec::new(),
     };
 
@@ -175,6 +181,11 @@ fn layout_state_roundtrip() {
         filter_query: Some("gallery".to_string()),
         sort: Some("mem".to_string()),
         views,
+        selected_panel: Some("ztomer@198.51.100.5:22#bf9cf968".to_string()),
+        panels: BTreeMap::from([(
+            "ztomer@198.51.100.5:22#bf9cf968".to_string(),
+            "graphs".to_string(),
+        )]),
         saved_filters: Vec::new(),
     };
 

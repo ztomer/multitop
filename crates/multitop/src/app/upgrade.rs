@@ -269,10 +269,26 @@ impl App {
         let Some(path) = self.config_path.clone() else {
             return;
         };
+        // Task-backed views would restore dead (see `Mode::for_startup`):
+        // persist where the panel can actually resume, not where it happens
+        // to be.
+        let view = |p: &crate::panel::Panel| p.mode.for_startup().as_str().to_string();
+        let keys = crate::panel_keys::panel_keys(&self.panels);
+        // The version before `panels` gives an account's view to its first row.
+        let mut views = std::collections::BTreeMap::new();
+        for p in &self.panels {
+            if p.server.custom_command.is_none() {
+                views
+                    .entry(crate::password_store::account(&p.server))
+                    .or_insert_with(|| view(p));
+            }
+        }
         let state = crate::state::AppState {
             last_update: self.last_update,
             upgrade_started_at: self.upgrade_started_at,
             hosts: self.host_updates.clone(),
+            selected_panel: keys.get(self.selected_panel).cloned(),
+            panels: keys.into_iter().zip(self.panels.iter().map(view)).collect(),
             selected_host: self
                 .panels
                 .get(self.selected_panel)
@@ -280,19 +296,7 @@ impl App {
             filter_query: Some(self.filter_query.clone()).filter(|s| !s.trim().is_empty()),
             saved_filters: self.saved_filters.clone(),
             sort: Some(self.sort.word().to_string()),
-            views: self
-                .panels
-                .iter()
-                .map(|p| {
-                    (
-                        crate::password_store::account(&p.server),
-                        // Task-backed views would restore dead (see
-                        // `Mode::for_startup`): persist where the panel can
-                        // actually resume, not where it happens to be.
-                        p.mode.for_startup().as_str().to_string(),
-                    )
-                })
-                .collect(),
+            views,
         };
         if let Err(e) = crate::state::save_state(&path, &state, &self.durability) {
             let note = format!(
