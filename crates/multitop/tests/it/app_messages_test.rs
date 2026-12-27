@@ -236,7 +236,7 @@ async fn a_rotation_result_is_reported_to_the_user_either_way() {
     let epoch = app.vault_epoch;
 
     assert!(app.apply(Msg::VaultPasswordRotated { epoch }));
-    let after_success = app.panels[0].notes.join("\n");
+    let after_success = crate::notices_test::said(&app);
     assert!(after_success.contains("changed"), "{after_success}");
 
     let mut app2 = test_app(&["alpha"]);
@@ -245,7 +245,7 @@ async fn a_rotation_result_is_reported_to_the_user_either_way() {
         epoch,
         error: "wrong current password".into(),
     }));
-    let after_failure = app2.panels[0].notes.join("\n");
+    let after_failure = crate::notices_test::said(&app2);
     // The useful fact is that nothing changed.
     assert!(after_failure.contains("NOT changed"), "{after_failure}");
     assert!(
@@ -267,7 +267,7 @@ async fn a_rotation_result_from_a_retired_epoch_is_ignored() {
         error: "late".into(),
     }));
     assert!(
-        !app.panels[0].notes.join("\n").contains("Master password"),
+        !crate::notices_test::said(&app).contains("Master password"),
         "a stale rotation result reached the panel"
     );
 }

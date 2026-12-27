@@ -166,11 +166,7 @@ async fn an_empty_answer_to_the_rotation_prompt_changes_nothing() {
         handle_key(&mut app, KeyCode::Enter),
         PasswordAction::None
     ));
-    let notice = app
-        .password_manager
-        .as_ref()
-        .and_then(|m| m.notice.clone())
-        .unwrap_or_default();
+    let notice = crate::notices_test::said(&app);
     assert!(notice.contains("not changed"), "{notice}");
 
     // Enter with nothing staged at all is also inert rather than a panic.
@@ -187,21 +183,13 @@ async fn rotation_is_offered_only_when_there_is_a_vault_and_no_run_in_flight() {
     open(&mut app, 0, false);
 
     handle_key(&mut app, KeyCode::Char('r'));
-    let notice = app
-        .password_manager
-        .as_ref()
-        .and_then(|m| m.notice.clone())
-        .unwrap_or_default();
+    let notice = crate::notices_test::said(&app);
     assert!(notice.contains("No vault to rotate"), "{notice}");
 
     // And while one is running, `r` says so rather than starting a second.
     app.password_manager.as_mut().unwrap().rotating = true;
     handle_key(&mut app, KeyCode::Char('r'));
-    let notice = app
-        .password_manager
-        .as_ref()
-        .and_then(|m| m.notice.clone())
-        .unwrap_or_default();
+    let notice = crate::notices_test::said(&app);
     assert!(notice.contains("already being changed"), "{notice}");
 }
 

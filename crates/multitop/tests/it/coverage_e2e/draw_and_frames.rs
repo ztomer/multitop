@@ -1,4 +1,5 @@
 use super::*;
+use multitop::notices::{Level, Topic};
 
 // ===========================================================================
 // ui.rs — draw the full frame and inspect the buffer
@@ -309,7 +310,7 @@ fn frame_password_manager_shows() {
 fn frame_with_notes_shows_notices() {
     let _g = isolate_keychain();
     let mut a = App::new(vec![test_server("h1")]);
-    a.panels[0].note("test notice".into());
+    a.say_of_host(0, Topic::Interval, Level::Warning, "test notice".into());
 
     let buffer = render_frame(&mut a, 100, 30);
     let text = buffer_text(&buffer);

@@ -226,12 +226,10 @@ async fn palette_vault_unlock_without_a_vault_says_how_to_set_one_up() {
         "vault unlock with no vault opened the upgrade modal"
     );
     assert!(
-        app.panels[0]
-            .notes
-            .iter()
-            .any(|n| n.contains("No vault to unlock") && n.contains("add server")),
-        "no no-vault status naming the setup action: {:?}",
-        app.panels[0].notes
+        crate::notices_test::said(&app).contains("No vault to unlock")
+            && crate::notices_test::said(&app).contains("add server"),
+        "no no-vault status naming the setup action: {}",
+        crate::notices_test::said(&app)
     );
 }
 
@@ -263,11 +261,8 @@ async fn palette_vault_unlock_on_an_open_vault_says_so() {
         "vault unlock on an unlocked vault opened the upgrade modal"
     );
     assert!(
-        app.panels[0]
-            .notes
-            .iter()
-            .any(|n| n.contains("already unlocked")),
-        "no already-unlocked status: {:?}",
-        app.panels[0].notes
+        crate::notices_test::said(&app).contains("already unlocked"),
+        "no already-unlocked status: {}",
+        crate::notices_test::said(&app)
     );
 }

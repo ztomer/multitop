@@ -1,14 +1,8 @@
 use super::*;
-/// One notice is one notice, however many views it arrived in.
-///
-/// `Panel::note` branched on the panel's mode: the ring in the Upgrade view,
-/// `notes` everywhere else. Once every pane drew `notes` (the twenty-eighth
-/// pass), that branch stopped hiding notices and started duplicating them. A
-/// state write that fails once in the Monitor view and again during a run left
-/// one copy in each buffer, and the Upgrade pane drew both -- the ring copy
-/// hard-truncated mid-word, because the ring is fitted to the pane rather than
-/// wrapped, which is the very defect the wrapping exists to prevent.
+use multitop::notices::{Level, Topic};
 
+/// One notice is one notice, however many views it arrived in: a state write
+/// that fails in the Monitor view and again during a run is said once.
 #[test]
 fn one_notice_is_one_notice_across_views() {
     const N: &str = "could not save upgrade state (Permission denied) -- an \
@@ -24,9 +18,9 @@ fn one_notice_is_one_notice_across_views() {
         mcp: None,
         origin: multitop::config::Origin::Servers,
     }]);
-    app.panels[0].note(N.to_string());
+    app.say_of_host(0, Topic::StateSave, Level::Error, N.to_string());
     app.enter_upgrade_view();
-    app.panels[0].note(N.to_string());
+    app.say_of_host(0, Topic::StateSave, Level::Error, N.to_string());
 
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 16)).unwrap();
     term.draw(|f| multitop::ui::draw(f, &mut app)).unwrap();

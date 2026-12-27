@@ -3,6 +3,7 @@
 use tokio::sync::mpsc::Sender;
 
 use crate::app::{App, Command, Msg, VaultState};
+use crate::notices::{Level, Topic};
 
 use super::commands::execute_cmds;
 use super::nav_keys::{clamp_selection_to_filter, yank_selected_host};
@@ -17,8 +18,6 @@ pub(super) fn execute_palette_command(
     tasks: &mut Tasks,
 ) {
     let input = input.trim().to_lowercase();
-    // A vault report held for want of a panel answered the last command, not this one.
-    app.status_note = None;
     if let Some(stripped) = input.strip_prefix("filter ") {
         app.filter_query = stripped.to_string();
         clamp_selection_to_filter(app);
@@ -76,7 +75,11 @@ pub(super) fn execute_palette_command(
                 VaultState::Unlocking { .. } => "unlocking",
                 _ => "being set up",
             };
-            app.note_vault(format!("Vault is {state}."));
+            app.say_of_vault(
+                Topic::Vault,
+                Level::Information,
+                format!("Vault is {state}."),
+            );
         }
     } else if input == "vault biometric" {
         app.begin_biometric_bind();
@@ -125,7 +128,10 @@ mod tests {
 
         execute_palette_command("vault unlock", &mut app, (80, 24), &tx, &mut tasks);
 
-        (app.show_upgrade_modal(), app.panels[0].notes.clone())
+        (
+            app.show_upgrade_modal(),
+            app.notices.all().iter().map(|n| n.text.clone()).collect(),
+        )
     }
 
     /// A vault that is unlocking is named as such, never answered with the

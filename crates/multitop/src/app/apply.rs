@@ -99,6 +99,8 @@ impl App {
         let pal = self.current_theme();
         let sort = self.sort;
         let accepts = self.accepts(panel, gen);
+        let whole = dims;
+        let dims = self.pane_dims(panel, whole);
         let Some(p) = self.panels.get_mut(panel) else {
             return false;
         };
@@ -132,7 +134,7 @@ impl App {
                         );
                     }
                 }
-                self.draw_history(panel, dims);
+                self.draw_history(panel, whole);
                 true
             }
             multitop_agent::proto::Payload::Docker { .. }

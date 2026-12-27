@@ -1,6 +1,7 @@
 use crate::app::App;
 use crate::app::{AppMode, VaultState};
 use crate::config::Server;
+use crate::notices::{About, Level, Topic};
 use crate::panel::{Mode, Panel};
 use crate::types::Command;
 use crate::types::Msg;
@@ -298,13 +299,15 @@ impl App {
             sort: Some(self.sort.word().to_string()),
             views,
         };
-        if let Err(e) = crate::state::save_state(&path, &state, &self.durability) {
-            let note = format!(
-                "could not save upgrade state ({e}) -- an interrupted run will not be \
-                 detectable after a restart."
-            );
-            for p in &mut self.panels {
-                p.note(note.clone());
+        let (about, topic) = (About::App, Topic::StateSave);
+        match crate::state::save_state(&path, &state, &self.durability) {
+            Ok(()) => self.notices.end(&about, &topic),
+            Err(e) => {
+                let text = format!(
+                    "could not save upgrade state ({e}) -- an interrupted run will not be \
+                     detectable after a restart."
+                );
+                self.say(about, topic, Level::Error, text);
             }
         }
     }

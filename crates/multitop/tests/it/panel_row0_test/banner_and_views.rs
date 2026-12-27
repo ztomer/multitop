@@ -131,58 +131,29 @@ fn two_hosts_never_share_a_banner() {
     }
 }
 
-/// A notice must be reachable by scrolling.
-///
-/// `App::pane_len` counted `view.len()` and stopped there, while the pane
-/// `ui::pane_lines` composes is `view` *plus every notice, wrapped to the pane's
-/// width*. Two derivations of one quantity, and the scroll clamp used the
-/// shorter one: `Home` -- documented as "the oldest line the pane holds" --
-/// stopped `notes` lines short of the top, and the lines it could not reach were
-/// the notices themselves.
+/// `Home` reaches the oldest line of a pane that carries a notice too: the
+/// clamp once counted the body and not the rows the notice took.
 #[test]
-fn home_reaches_the_oldest_line_when_the_pane_carries_notices() {
+fn home_reaches_the_oldest_line_when_the_pane_carries_a_notice() {
     let _keychain = isolate_keychain();
     let mut app = multitop::app::App::new(vec![multitop::config::Server {
-        name: None,
         host: "web-01".to_string(),
-        port: 22,
-        user: "admin".to_string(),
-        upgrade_cmd: None,
-        custom_command: None,
-        mcp: None,
-        origin: multitop::config::Origin::Servers,
+        ..multitop::config::Server::blank(multitop::config::Origin::Servers)
     }]);
-    app.panels[0].note(
-        "FIRST could not save upgrade state (Permission denied (os error 13)) -- an \
-         interrupted run will not be detectable after a restart."
-            .to_string(),
+    app.panels[0].show_body((0..30).map(|n| format!("row {n} of the body")));
+    let text = "config: interval_s = 0.5 starts this command up to 120 times a minute.";
+    let (topic, level) = (
+        multitop::notices::Topic::Interval,
+        multitop::notices::Level::Warning,
     );
-    for n in 0..3 {
-        app.panels[0].note(format!(
-            "note {n}: could not write {} to the new vault; still in the OS credential store.",
-            multitop::fmt::counted(n + 1, "password")
-        ));
-    }
+    app.say_of_host(0, topic, level, text.to_string());
     app.scroll_to_top();
 
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(40, 12)).unwrap();
     term.draw(|f| multitop::ui::draw(f, &mut app)).unwrap();
-    let buf = term.backend().buffer();
-    let cols = buf.area.width as usize;
-    let rows: Vec<String> = buf
-        .content()
-        .iter()
-        .map(ratatui::buffer::Cell::symbol)
-        .collect::<Vec<_>>()
-        .chunks(cols)
-        .map(<[&str]>::concat)
-        .collect();
-
-    assert!(
-        rows.iter().any(|r| r.contains("FIRST")),
-        "Home must reach the oldest line the pane holds, got:\n{}",
-        rows.join("\n")
-    );
+    let cells = term.backend().buffer().content();
+    let screen: String = cells.iter().map(ratatui::buffer::Cell::symbol).collect();
+    assert!(screen.contains("row 0 of the body"), "{screen}");
 }
 
 /// Every view a key can enter must say something on the frame it is entered.

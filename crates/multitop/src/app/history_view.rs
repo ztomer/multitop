@@ -15,6 +15,7 @@ impl App {
     pub(super) fn draw_history(&mut self, panel: usize, dims: (u16, u16)) -> bool {
         let now = (self.clock)();
         self.history_dims = dims;
+        let dims = self.pane_dims(panel, dims);
         let pal = self.current_theme();
         let pal = pal.as_ref();
         let vault_locked = self.vault.is_some() && matches!(self.vault_state, VaultState::Locked);

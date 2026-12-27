@@ -78,7 +78,7 @@ impl Harness {
             a.alert_targets,
             a.saved_filters,
             a.kill_confirm,
-            a.status_note,
+            a.notices,
             a.upgrade_history_lines,
             a.sort,
             a.last_update,
@@ -203,7 +203,7 @@ impl Harness {
             alert_targets: a.alert_targets.clone(),
             saved_filters: a.saved_filters.clone(),
             kill_confirm: a.kill_confirm.clone(),
-            status_note: a.status_note.clone(),
+            notices: a.notices.clone(),
             clipboard: a.clipboard.clone(),
             durability: a.durability.clone(),
         };

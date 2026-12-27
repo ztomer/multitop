@@ -1,4 +1,5 @@
 use super::*;
+use multitop::notices::{Level, Topic};
 
 #[test]
 
@@ -146,19 +147,14 @@ fn a_state_write_that_failed_is_reported() {
 
     app.mark_upgrades_started(&[0]);
 
-    // Through `pane_lines`, which is what the pane draws: a notice lives in
-    // `notes` and is wrapped in at render time, not stored in `view`.
-    let said = multitop::ui::pane_lines(&app, 0, 20, 60, 0)
-        .0
-        .iter()
-        .any(|l| l.contains("could not save upgrade state"));
+    let screen = drawn(&mut app);
+    let said = screen.contains("could not save upgrade state");
 
     let _ = std::fs::remove_file(&blocker);
 
     assert!(
         said,
-        "a failed state write must reach the panel; the pane said: {:?}",
-        multitop::ui::pane_lines(&app, 0, 20, 60, 0).0
+        "a failed state write must reach the screen:\n{screen}"
     );
 }
 
@@ -167,10 +163,7 @@ fn a_state_write_that_failed_is_reported() {
 /// `confirm_upgrade` marks each host started -- which is where the write
 /// happens, and where the notice is pushed -- and *then* calls `run_upgrade`,
 /// which clears each panel's `last_upgrade` ring before streaming into it. The
-/// panels are already in Upgrade mode by then, so `Panel::note` had put the
-/// notice in exactly the buffer the next line clears. `note` writes only to
-/// `notes` now, which nothing on the upgrade path clears, so the ordering can no
-/// longer bite -- but the ordering is still the thing under test.
+/// notice was once written to that ring.
 ///
 /// Found reviewing this session's own work. Testing `mark_upgrades_started`
 /// directly passed, because nothing clears the ring afterwards; the defect
@@ -199,39 +192,32 @@ fn the_failed_state_write_notice_survives_confirm_upgrade() {
     app.enter_upgrade_view();
     let _ = app.confirm_upgrade();
 
-    // Asked of the pane, not of a buffer. This used to read `last_upgrade`
-    // directly, and it broke the day `Panel::note` stopped writing there --
-    // on a change that made the notice *more* durable, not less. A test that
-    // names the buffer passes or fails on the mechanism; `ui::pane_lines` is
-    // the single entry point to what is actually in that pane.
-    let (pane, _) = multitop::ui::pane_lines(&app, 0, 20, 60, 0);
-    let said = pane
-        .iter()
-        .any(|l| l.contains("could not save upgrade state"));
+    // Asked of the screen, not of a buffer.
+    let screen = drawn(&mut app);
+    let said = screen.contains("could not save upgrade state");
 
     let _ = std::fs::remove_file(&blocker);
 
     assert!(
         said,
-        "the notice must still be in the pane the operator is looking at; \
-         the pane holds: {pane:?}"
+        "the notice must still be on the screen the operator is looking at:\n{screen}"
     );
 }
 
 /// A notice must survive the next agent frame.
 ///
-/// `Panel::note`'s own doc says it exists so a message is never "built, stored,
-/// and never drawn" -- and in every non-Upgrade mode it wrote into `view`,
-/// which is *derived state*: `show_last_frame` and the Monitor packet arm both
-/// rebuild `view` from `last_frame`. The first frame arrives about a second
-/// after startup, which is exactly when every startup notice is written: the
-/// plaintext-password migration, the clamped `upgrade_history_lines`, an
-/// unreadable `state.toml`. All of them appeared for one second and were gone.
+/// It was once written into `view`, which every frame rebuilds: it appeared for
+/// one second and was gone.
 #[test]
 fn a_notice_survives_the_next_frame() {
     let _keychain = isolate_keychain();
     let mut a = app(1);
-    a.panels[0].note("moved 2 plaintext passwords out of config.toml".to_string());
+    a.say_of_host(
+        0,
+        Topic::PlainPasswords,
+        Level::Information,
+        "moved 2 plaintext passwords out of config.toml".to_string(),
+    );
     let pane = |a: &App| multitop::ui::pane_lines(a, 0, 20, 60, 0).0.join("\n");
     assert!(
         pane(&a).contains("plaintext passwords"),
@@ -264,7 +250,12 @@ fn a_notice_survives_the_next_frame() {
 fn a_notice_survives_a_rendered_monitor_packet() {
     let _keychain = isolate_keychain();
     let mut a = app(1);
-    a.panels[0].note("upgrade_history_lines = 0 would leave nothing to show".to_string());
+    a.say_of_host(
+        0,
+        Topic::HistoryLines,
+        Level::Warning,
+        "upgrade_history_lines = 0 would leave nothing to show".to_string(),
+    );
 
     a.apply(Msg::Packet {
         panel: 0,
@@ -281,4 +272,12 @@ fn a_notice_survives_a_rendered_monitor_packet() {
         shown.contains("would leave nothing to show"),
         "the pane says: {shown}"
     );
+}
+
+/// The whole screen as text.
+fn drawn(app: &mut App) -> String {
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 24)).unwrap();
+    term.draw(|f| multitop::ui::draw(f, app)).unwrap();
+    let cells = term.backend().buffer().content();
+    cells.iter().map(ratatui::buffer::Cell::symbol).collect()
 }

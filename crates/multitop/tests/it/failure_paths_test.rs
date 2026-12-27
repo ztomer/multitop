@@ -213,11 +213,7 @@ async fn saving_with_the_vault_open_puts_the_password_in_both_places() {
         &mut tasks,
     );
 
-    let notice = app
-        .password_manager
-        .as_ref()
-        .and_then(|m| m.notice.clone())
-        .unwrap_or_default();
+    let notice = crate::notices_test::said(&app);
     assert!(notice.contains("saved securely"), "{notice}");
 
     let key = password_store::account(&test_server("alpha"));
@@ -273,11 +269,7 @@ async fn removing_with_the_vault_open_clears_it_from_both_places() {
         app.vault_unlocked().unwrap().get_password(&key).is_none(),
         "the password is still in the vault and will come back"
     );
-    let notice = app
-        .password_manager
-        .as_ref()
-        .and_then(|m| m.notice.clone())
-        .unwrap_or_default();
+    let notice = crate::notices_test::said(&app);
     assert!(notice.contains("now has none"), "{notice}");
 }
 

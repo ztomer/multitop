@@ -6,12 +6,11 @@ use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use tokio::sync::mpsc::Sender;
 use tokio::sync::watch;
 
-use crate::app::Overlay;
-use crate::app::{App, Msg};
+use crate::app::{App, Msg, Overlay};
 
 use super::commands::execute_cmds;
 use super::confirm_keys::confirmation_keys;
-use super::nav_keys::{clamp_selection_to_filter, focus_and_navigation_keys};
+use super::nav_keys::{clamp_selection_to_filter, focus_and_navigation_keys, notice_list_keys};
 use super::palette::execute_palette_command;
 use super::tasks::Tasks;
 use multitop_agent::SortBy;
@@ -35,10 +34,8 @@ pub fn handle_key(
         return;
     }
 
-    // While the biometric prompt is up, ignore other keys -- except the ones
-    // that get the user out. The outcome normally arrives as a `VaultUnlocked` /
-    // `VaultBiometricFailed` message, but if that task dies or hangs, every key
-    // including quit was being swallowed and the app could only be killed.
+    // While the biometric prompt is up, ignore every key but the ones that get
+    // the user out: a task that died or hung never sends the outcome.
     if app.vault_awaiting_biometric() {
         if matches!(key.code, KeyCode::Esc | KeyCode::Char('q' | 'Q')) {
             app.cancel_vault_biometric();
@@ -165,6 +162,9 @@ fn overlay_keys(
     tx: &Sender<Msg>,
     tasks: &mut Tasks,
 ) -> bool {
+    if notice_list_keys(key.code, app) {
+        return true;
+    }
     // Help overlay — `?` from anywhere, `Esc`/`?`/`q` to close. Checked before
     // the confirm modal so help can be summoned even with a quit armed, and
     // before the filter so `?` in the filter query doesn't open it.
@@ -222,7 +222,7 @@ fn overlay_keys(
     false
 }
 
-/// Vault creation, the vault password prompt and the password manager own every key while up.
+/// The vault's prompts and the password manager own every key while up.
 fn vault_and_password_keys(
     key: KeyEvent,
     app: &mut App,

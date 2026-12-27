@@ -5,6 +5,7 @@ use tokio::sync::mpsc::Sender;
 
 use crate::app::{App, ListEdit, Msg};
 use crate::config::Server;
+use crate::notices::{About, Level, Topic};
 use crate::passwords::PasswordAction;
 use crate::run::Tasks;
 
@@ -14,9 +15,8 @@ use crate::run::Tasks;
 ///
 /// Every caller that follows a list write with more work -- storing the
 /// password typed in the same editor, saying how many hosts an import added --
-/// has to know whether the write succeeded, because they all report through the
-/// single `notice` line and a success sentence written after a failure erases
-/// it. Returning the answer is what stops that being remembered.
+/// has to know whether the write succeeded: a success said after a failure is
+/// not true.
 ///
 /// `Ok` carries the hosts whose upgrade the rebuild interrupted.
 fn write_servers(app: &mut App, edit: ListEdit, tasks: &mut Tasks) -> Result<Vec<String>, String> {
@@ -47,50 +47,30 @@ fn write_servers(app: &mut App, edit: ListEdit, tasks: &mut Tasks) -> Result<Vec
 
 /// Say what [`write_servers`] did, and keep the selection on a row that exists.
 fn report_server_write(app: &mut App, result: &Result<Vec<String>, String>) {
-    if let Some(manager) = app.password_manager.as_mut() {
-        if !app.panels.is_empty() {
-            manager.selected = manager.selected.min(app.panels.len() - 1);
-        }
-        manager.notice = Some(match result {
-            Ok(interrupted) if interrupted.is_empty() => "Server configuration saved.".to_string(),
-            Ok(interrupted) => format!(
+    if let (Some(manager), false) = (app.password_manager.as_mut(), app.panels.is_empty()) {
+        manager.selected = manager.selected.min(app.panels.len() - 1);
+    }
+    let (level, text) = match result {
+        Ok(interrupted) if interrupted.is_empty() => (
+            Level::Information,
+            "Server configuration saved.".to_string(),
+        ),
+        Ok(interrupted) => (
+            Level::Warning,
+            format!(
                 "Server configuration saved. The upgrade on {} was interrupted -- \
                  if it had started installing, remove ~/{} \
                  on that host before the next run.",
                 interrupted.join(", "),
                 multitop_agent::exec::lock::HOME_RELATIVE
             ),
-            Err(error) => format!("Could not save server configuration: {error}"),
-        });
-    }
-}
-
-/// What the panel is currently saying, if anything.
-fn current_notice(app: &App) -> Option<String> {
-    app.password_manager
-        .as_ref()
-        .and_then(|manager| manager.notice.clone())
-}
-
-/// Put `before` back in front of whatever the notice now says.
-///
-/// One action with two things to report has one line to report them on, and
-/// assigning `notice` in the second half silently erased the first. That is how
-/// a config write that failed was reported as a saved password, and how a
-/// warning naming an upgrade the edit had just interrupted -- the one thing
-/// this panel must say out loud -- disappeared before anything drew it.
-///
-/// Composite actions capture the first half with [`current_notice`], let the
-/// second half report however it likes, and call this. Nothing has to remember
-/// which half writes last.
-fn prepend_notice(app: &mut App, before: Option<String>) {
-    let Some(before) = before else { return };
-    if let Some(manager) = app.password_manager.as_mut() {
-        manager.notice = Some(match manager.notice.take() {
-            Some(after) if after != before => format!("{before} {after}"),
-            _ => before,
-        });
-    }
+        ),
+        Err(error) => (
+            Level::Error,
+            format!("Could not save server configuration: {error}"),
+        ),
+    };
+    app.say_in_settings(Topic::ServerList, level, text);
 }
 
 /// Carry out one [`PasswordAction`].
@@ -155,13 +135,10 @@ fn on_apply_server_edit(
     // A write that failed left the panels describing the row the editor
     // no longer shows, so the password typed in that editor belongs to
     // no host here -- storing it would put it under the identity the
-    // user was editing *away* from. Stop, and leave the failure on
-    // screen: the follow-up's notice used to replace it, so a config
-    // write that never happened was reported as a saved password.
+    // user was editing *away* from.
     if result.is_err() {
         return;
     }
-    let reported = current_notice(app);
     if target_idx < app.panels.len() {
         // `None` means the field was emptied on purpose: take the
         // stored password back rather than keeping one the editor no
@@ -174,7 +151,6 @@ fn on_apply_server_edit(
             }
         });
         apply(follow_up, app, dims, tx, tasks);
-        prepend_notice(app, reported);
     }
 }
 
@@ -198,26 +174,33 @@ fn on_delete(panel: usize, app: &mut App) {
     app.panels[panel].password_saved = false;
     app.panels[panel].external_password = false;
     app.panels[panel].lookup = crate::panel::CredentialLookup::Answered;
-    if let Some(manager) = app.password_manager.as_mut() {
-        manager.notice = Some(match (&result, &vault_error) {
-            (Ok(()), None) => "Saved password removed; this host now has none.".to_string(),
-            // Named separately, because a password still in the vault is
-            // a password that will come back, and the user has to know
-            // that rather than believe it is gone.
-            (Ok(()), Some(e)) => format!(
+    let (level, text) = match (&result, &vault_error) {
+        (Ok(()), None) => (
+            Level::Information,
+            "Saved password removed; this host now has none.".to_string(),
+        ),
+        // Named separately, because a password still in the vault is
+        // a password that will come back, and the user has to know
+        // that rather than believe it is gone.
+        (Ok(()), Some(e)) => (
+            Level::Error,
+            format!(
                 "Removed from the credential store, but NOT from the vault: {e}. \
                  It will be used again until the vault entry is removed."
             ),
-            (Err(error), _) => format!("Could not remove saved password: {error}"),
-        });
-    }
+        ),
+        (Err(error), _) => (
+            Level::Error,
+            format!("Could not remove saved password: {error}"),
+        ),
+    };
+    app.say_in_settings(Topic::SavedPassword(key), level, text);
 }
 
 fn on_rotate_vault_password(current: String, new: String, app: &mut App, tx: &Sender<Msg>) {
     let Some(vault) = app.vault.clone() else {
-        if let Some(manager) = app.password_manager.as_mut() {
-            manager.notice = Some("There is no vault to rotate.".to_string());
-        }
+        let text = "There is no vault to rotate.";
+        app.say_in_settings(Topic::MasterPassword, Level::Warning, text);
         return;
     };
     // Argon2id runs twice here -- once to open with the old password,
@@ -232,8 +215,12 @@ fn on_rotate_vault_password(current: String, new: String, app: &mut App, tx: &Se
         // Marked before the work starts, so `r` is refused for as long
         // as it runs rather than only until the notice is read.
         manager.rotating = true;
-        manager.notice = Some("Changing the master password...".to_string());
     }
+    app.say_in_settings(
+        Topic::MasterPassword,
+        Level::Information,
+        "Changing the master password...",
+    );
     tokio::task::spawn_blocking(move || {
         let msg = match vault.change_password(&current, &new) {
             Ok(()) => crate::app::Msg::VaultPasswordRotated { epoch },
@@ -251,12 +238,11 @@ fn on_cycle_banner_style(app: &mut App) {
     if let Some(path) = &app.config_path {
         crate::config::save_banner_style(path, style, &app.durability);
     }
-    if let Some(manager) = app.password_manager.as_mut() {
-        manager.notice = Some(format!(
-            "Banner: {}. Wide needs a font with fullwidth Latin glyphs.",
-            style.label()
-        ));
-    }
+    let text = format!(
+        "Banner: {}. Wide needs a font with fullwidth Latin glyphs.",
+        style.label()
+    );
+    app.say_in_settings(Topic::Banner, Level::Information, text);
 }
 
 fn on_import_ssh_hosts(app: &mut App, tasks: &mut Tasks) {
@@ -268,10 +254,8 @@ fn on_import_ssh_hosts(app: &mut App, tasks: &mut Tasks) {
         });
     match outcome {
         Some((_, 0)) => {
-            if let Some(manager) = app.password_manager.as_mut() {
-                manager.notice =
-                    Some("No new hosts in ~/.ssh/config; nothing was changed.".to_string());
-            }
+            let text = "No new hosts in ~/.ssh/config; nothing was changed.";
+            app.say_in_settings(Topic::Import, Level::Information, text);
         }
         Some((merged, added)) => {
             // Delegated rather than reimplemented: `write_servers`
@@ -280,26 +264,19 @@ fn on_import_ssh_hosts(app: &mut App, tasks: &mut Tasks) {
             // credentials across.
             let result = write_servers(app, ListEdit::Replace(merged), tasks);
             report_server_write(app, &result);
-            // Only on success, and in front of what the write said
-            // rather than over it. "Imported 3 hosts" used to be
-            // printed whether or not the file was written, and it also
-            // erased the warning naming an upgrade the import had just
-            // interrupted.
+            // Only on success: "Imported 3 hosts" used to be said whether or
+            // not the file was written.
             if result.is_ok() {
-                let reported = current_notice(app);
-                if let Some(manager) = app.password_manager.as_mut() {
-                    let hosts = crate::fmt::counted(added, "host");
-                    manager.notice = Some(format!(
-                        "Imported {hosts} from ~/.ssh/config; existing entries were left alone."
-                    ));
-                }
-                prepend_notice(app, reported);
+                let hosts = crate::fmt::counted(added, "host");
+                let text = format!(
+                    "Imported {hosts} from ~/.ssh/config; existing entries were left alone."
+                );
+                app.say_in_settings(Topic::Import, Level::Information, text);
             }
         }
         None => {
-            if let Some(manager) = app.password_manager.as_mut() {
-                manager.notice = Some("Could not read ~/.ssh/config.".to_string());
-            }
+            let text = "Could not read ~/.ssh/config.";
+            app.say_in_settings(Topic::Import, Level::Error, text);
         }
     }
 }
@@ -324,21 +301,30 @@ fn on_save(
     // this -- never received it.
     let vault_error = app.vault_unlocked_mut().and_then(|unlocked| {
         unlocked
-            .set_password(key, &SecretString::new(password.clone().into_boxed_str()))
+            .set_password(
+                key.clone(),
+                &SecretString::new(password.clone().into_boxed_str()),
+            )
             .err()
     });
     if let Some(manager) = app.password_manager.as_mut() {
         manager.resume_upgrade = false;
-        manager.notice = Some(match (&result, &vault_error) {
-            (Ok(()), None) => "Password saved securely in system credential store.".to_string(),
-            (Ok(()), Some(e)) => {
-                format!("Saved to the credential store, but NOT to the vault: {e}")
-            }
-            (Err(error), _) => {
-                format!("Password kept for this session; save failed: {error}")
-            }
-        });
     }
+    let (level, text) = match (&result, &vault_error) {
+        (Ok(()), None) => (
+            Level::Information,
+            "Password saved securely in system credential store.".to_string(),
+        ),
+        (Ok(()), Some(e)) => (
+            Level::Error,
+            format!("Saved to the credential store, but NOT to the vault: {e}"),
+        ),
+        (Err(error), _) => (
+            Level::Error,
+            format!("Password kept for this session; save failed: {error}"),
+        ),
+    };
+    app.say_in_settings(Topic::SavedPassword(key), level, text);
     // Saving the first password is the moment a vault becomes worth
     // having, so offer to create one here rather than expecting the
     // user to have set one up in advance.
@@ -438,6 +424,7 @@ pub fn port_plaintext_passwords(
     // named loudly instead, and can be re-entered with `p`.
     let strip = crate::config::strip_plaintext_passwords(config_path, &app.durability);
 
+    let all_done = strip.is_ok() && failed.is_empty();
     let mut note = match strip {
         Ok(n) => format!(
             "Removed {} from config.toml; {moved} moved into the credential store.",
@@ -460,9 +447,12 @@ pub fn port_plaintext_passwords(
         );
     }
 
-    for p in &mut app.panels {
-        p.note(note.clone());
-    }
+    let level = if all_done {
+        Level::Information
+    } else {
+        Level::Error
+    };
+    app.say(About::App, Topic::PlainPasswords, level, note);
 
     // Porting is adding passwords, so it earns a vault the same way an
     // interactive save does. Otherwise the passwords land in the keychain and

@@ -389,7 +389,10 @@ fn apply_rotate_with_no_vault_says_there_is_none() {
         &mut multitop::run::Tasks::new(1),
     );
     let m = app.password_manager.as_ref().unwrap();
-    assert_eq!(m.notice.as_deref(), Some("There is no vault to rotate."));
+    assert_eq!(
+        crate::notices_test::said(&app),
+        "There is no vault to rotate."
+    );
     assert!(!m.rotating);
 }
 

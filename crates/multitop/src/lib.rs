@@ -26,6 +26,7 @@ pub mod layout;
 pub mod mcp;
 pub mod modals;
 pub mod mode;
+pub mod notices;
 pub mod notify;
 pub mod ops;
 pub mod owner_file;

@@ -59,3 +59,29 @@ fn only_a_click_or_the_wheel_over_a_pane_changes_the_screen() {
         size
     ));
 }
+
+/// The wheel moves the open list of notices, not the pane behind it, and a
+/// click there chooses no host. Under the panels, the notices are no pane.
+#[test]
+fn the_mouse_over_the_notices_reaches_no_pane() {
+    use crate::app::Overlay;
+    use crate::notices::{About, Level, Topic};
+    let mut app = app();
+    let size = Some((80, 24));
+    app.say(About::App, Topic::StateSave, Level::Error, "not saved");
+    let click = MouseEventKind::Down(MouseButton::Left);
+    assert!(!handle_mouse(&mut app, at(click, 1, 22), size));
+    assert!(handle_mouse(&mut app, at(click, 1, 21), size));
+    assert_eq!(app.selected_panel, 1);
+
+    app.overlay = Overlay::Notices { top: 0 };
+    assert!(!handle_mouse(&mut app, at(click, 1, 1), size));
+    assert_eq!(app.selected_panel, 1);
+    for (kind, top) in [
+        (MouseEventKind::ScrollDown, 3),
+        (MouseEventKind::ScrollUp, 0),
+    ] {
+        assert!(handle_mouse(&mut app, at(kind, 1, 1), size));
+        assert_eq!(app.overlay, Overlay::Notices { top });
+    }
+}

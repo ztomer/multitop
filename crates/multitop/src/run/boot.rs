@@ -4,6 +4,7 @@
 
 use crate::app::App;
 use crate::config::Server;
+use crate::notices::{About, Level, Topic};
 use crate::panel_keys::server_on;
 
 /// What the config file contributes at startup: the history cap, the banner
@@ -26,14 +27,12 @@ fn apply_config(app: &mut App, config_path: &std::path::Path) {
         // out loud: the file still asks for something it will not get, and only
         // the user can put that right.
         if let Some(asked) = cfg.history_lines_raised_from {
-            let note = format!(
+            let text = format!(
                 "config: upgrade_history_lines = {asked} would leave the Upgrade pane \
              with nothing to show; using {} instead.",
                 cfg.upgrade_history_lines
             );
-            for p in &mut app.panels {
-                p.note(note.clone());
-            }
+            app.say(About::App, Topic::HistoryLines, Level::Warning, text);
         }
         // A sudo password in config.toml is plaintext on disk and was never
         // even read. Move any we find into the OS credential store and delete
@@ -104,9 +103,7 @@ fn restore_state(app: &mut App, config_path: &std::path::Path) {
     // nothing made the two identical on screen while the next write destroyed
     // the evidence.
     if let Some(notice) = loaded.notice {
-        for p in &mut app.panels {
-            p.note(notice.clone());
-        }
+        app.say(About::App, Topic::StateLoad, Level::Error, notice);
     }
 }
 

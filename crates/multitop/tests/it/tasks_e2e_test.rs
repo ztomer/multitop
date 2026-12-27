@@ -375,13 +375,7 @@ async fn a_server_edit_stops_running_upgrades_and_says_so() {
     // The question asked before the key that does it must name the run.
     let armed = multitop::passwords::handle_key(&mut app, crossterm::event::KeyCode::Char('d'));
     assert_eq!(armed, multitop::passwords::PasswordAction::None);
-    let asked = app
-        .password_manager
-        .as_ref()
-        .unwrap()
-        .notice
-        .clone()
-        .unwrap_or_default();
+    let asked = multitop::passwords::removal_question(&app).unwrap_or_default();
     assert!(
         asked.contains("interrupts the upgrade"),
         "the confirmation must say what it is about to interrupt, got {asked:?}"
@@ -399,13 +393,7 @@ async fn a_server_edit_stops_running_upgrades_and_says_so() {
         tasks.upgrades.iter().all(Option::is_none),
         "no upgrade may still be running once nothing can report on it"
     );
-    let told = app
-        .password_manager
-        .as_ref()
-        .unwrap()
-        .notice
-        .clone()
-        .unwrap_or_default();
+    let told = crate::notices_test::said(&app);
     assert!(
         told.contains("was interrupted") && told.contains("upgrade.lock"),
         "and the operator must be told which run stopped and what it may have \

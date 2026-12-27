@@ -212,6 +212,10 @@ const HELP_ROWS: &[(&str, &str)] = &[
     ("u", "update status, press again to run"),
     ("/", "filter the grid"),
     ("e", "settings: servers, passwords, vault"),
+    (
+        "n",
+        "notices in full; closing the list ends the ones it showed",
+    ),
     ("H", "alerts from CPU, memory and disk thresholds"),
     ("y", "yank, copy selected panel SSH target"),
     ("t", "cycle theme"),

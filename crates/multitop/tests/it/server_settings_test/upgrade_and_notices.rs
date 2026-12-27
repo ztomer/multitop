@@ -129,13 +129,7 @@ fn a_failed_server_edit_is_not_reported_as_a_saved_password() {
         &mut tasks,
     );
 
-    let notice = app
-        .password_manager
-        .as_ref()
-        .unwrap()
-        .notice
-        .clone()
-        .unwrap_or_default();
+    let notice = crate::notices_test::said(&app);
 
     let _ = std::fs::remove_file(&blocker);
 
@@ -183,13 +177,7 @@ fn a_server_edit_that_interrupts_an_upgrade_still_says_so_after_saving_the_passw
         &mut tasks,
     );
 
-    let notice = app
-        .password_manager
-        .as_ref()
-        .unwrap()
-        .notice
-        .clone()
-        .unwrap_or_default();
+    let notice = crate::notices_test::said(&app);
 
     assert!(
         notice.contains("was interrupted"),

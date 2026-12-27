@@ -110,15 +110,18 @@ async fn a_hung_command_is_ended_and_the_panel_says_so() {
 #[test]
 fn a_short_interval_is_reported_and_kept() {
     let opened = |every| {
-        let mut panel = Panel::new(Server {
+        let mut app = App::new(vec![Server {
             host: "gpu-01".into(),
             custom_command: Some(custom(every)),
             ..Server::blank(crate::config::Origin::Servers)
-        });
-        open_custom(&mut panel);
-        assert_eq!(panel.mode, Mode::Fetch);
-        assert_eq!(panel.server.custom_command, Some(custom(every)));
-        panel.notes
+        }]);
+        open_custom(&mut app, 0);
+        assert_eq!(app.panels[0].mode, Mode::Fetch);
+        assert_eq!(app.panels[0].server.custom_command, Some(custom(every)));
+        let said = app.host_notices(0);
+        said.iter()
+            .map(|&at| app.notices.all()[at].text.clone())
+            .collect::<Vec<_>>()
     };
     let notes = opened(Duration::from_millis(250));
     assert_eq!(notes.len(), 1, "{notes:?}");

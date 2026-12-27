@@ -146,12 +146,9 @@ async fn an_unlock_after_a_bind_says_biometric_unlock_is_on() {
     }));
     assert!(!app.vault_binding_biometric());
     assert!(
-        app.panels[0]
-            .notes
-            .iter()
-            .any(|n| n.contains("Biometric unlock enabled")),
-        "the bind was not reported: {:?}",
-        app.panels[0].notes
+        crate::notices_test::said(&app).contains("Biometric unlock enabled"),
+        "the bind was not reported: {}",
+        crate::notices_test::said(&app)
     );
 }
 
@@ -163,9 +160,9 @@ async fn the_biometric_command_without_a_vault_says_why() {
     let mut app = App::new(vec![test_server("alpha")]);
     assert!(!app.begin_biometric_bind());
     assert!(
-        app.panels[0].notes.iter().any(|n| n.contains("No vault")),
-        "{:?}",
-        app.panels[0].notes
+        crate::notices_test::said(&app).contains("No vault"),
+        "{}",
+        crate::notices_test::said(&app)
     );
 }
 
@@ -205,9 +202,9 @@ async fn the_biometric_command_on_a_busy_vault_says_why() {
         "the bind took over an unlock in flight"
     );
     assert!(
-        app.panels[0].notes.iter().any(|n| n.contains("busy")),
-        "{:?}",
-        app.panels[0].notes
+        crate::notices_test::said(&app).contains("busy"),
+        "{}",
+        crate::notices_test::said(&app)
     );
 }
 
@@ -277,18 +274,21 @@ async fn a_vault_note_with_no_panel_open_is_shown_on_screen() {
         "{screen}"
     );
     press(&mut app, KeyCode::Char(':'), &tx, &mut tasks);
-    type_str(&mut app, "filter", &tx, &mut tasks);
+    type_str(&mut app, "theme", &tx, &mut tasks);
     press(&mut app, KeyCode::Enter, &tx, &mut tasks);
     assert!(
-        !screen_of(&mut app).contains("No vault"),
-        "the note outlived the command it answered"
+        screen_of(&mut app).contains("No vault"),
+        "another command ended a notice nobody has read"
     );
+    press(&mut app, KeyCode::Char('n'), &tx, &mut tasks);
+    screen_of(&mut app);
+    press(&mut app, KeyCode::Esc, &tx, &mut tasks);
+    assert!(!screen_of(&mut app).contains("No vault"), "it was read");
 }
 
 /// Panels open but a filter hiding every one of them is the same screen as no
 /// panel at all: the empty view. A vault note appended to the hidden panels
-/// reached no one there either (MON.VAULTNOTESNOPANEL2), so it is held as the
-/// status note the empty view draws.
+/// reached no one there either (MON.VAULTNOTESNOPANEL2).
 #[tokio::test]
 async fn a_vault_note_with_every_panel_filtered_out_is_shown_on_screen() {
     let _g = isolate().await;

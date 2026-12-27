@@ -41,6 +41,7 @@ mod local_agent_test;
 mod local_server_seam_test;
 mod narrow_and_failing_test;
 mod no_real_process_action_test;
+mod notices_test;
 mod one_prompt_test;
 mod ops_live_test;
 mod ops_view_e2e;

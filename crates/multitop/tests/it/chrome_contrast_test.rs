@@ -158,7 +158,40 @@ const STATES: &[State] = &[
         upgrade_running: false,
         view: Some(views::stats),
     },
+    State {
+        name: "notices over stats",
+        keys: &[],
+        upgrade_running: false,
+        view: Some(views::stats),
+    },
+    State {
+        name: "notices listed",
+        keys: &[KeyCode::Char('n')],
+        upgrade_running: false,
+        view: None,
+    },
+    State {
+        name: "notices in settings",
+        keys: &[KeyCode::Char('e')],
+        upgrade_running: false,
+        view: None,
+    },
 ];
+
+/// One of each level about the app, the host and the Settings screen.
+fn say_all(app: &mut App) {
+    use multitop::notices::{About, Level, Topic};
+    let host = multitop::panel_keys::panel_keys(&app.panels).remove(0);
+    for about in [About::App, About::Host(host), About::Settings] {
+        for (topic, level) in [
+            (Topic::Vault, Level::Information),
+            (Topic::Interval, Level::Warning),
+            (Topic::StateSave, Level::Error),
+        ] {
+            app.say(about.clone(), topic, level, level.word());
+        }
+    }
+}
 
 /// The agent frames a panel shows, as the agent sends them.
 mod views {
@@ -316,6 +349,9 @@ async fn every_glyph_reads_against_the_background_it_is_drawn_on() {
                 }
                 if state.upgrade_running {
                     app.panels[0].upgrade_state = UpgradeState::STARTED;
+                }
+                if state.name.starts_with("notices") {
+                    say_all(&mut app);
                 }
                 let (tx, _rx) = mpsc::channel::<Msg>(256);
                 let mut tasks = Tasks::new(1);

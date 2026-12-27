@@ -61,26 +61,6 @@ fn ring_lines_set_cap_shrinks() {
 }
 
 #[test]
-fn panel_note_dedup() {
-    let _g = isolate_keychain();
-    let mut p = Panel::new(test_server("h1"));
-    p.note("hello".into());
-    p.note("hello".into()); // duplicate
-    assert_eq!(p.notes.iter().filter(|n| *n == "hello").count(), 1);
-}
-
-#[test]
-fn panel_note_bounded() {
-    let _g = isolate_keychain();
-    let mut p = Panel::new(test_server("h1"));
-    for i in 0..10 {
-        p.note(format!("note{i}"));
-    }
-    // MAX_NOTES = 4, so only the last 4 survive.
-    assert!(p.notes.len() <= 4);
-}
-
-#[test]
 fn panel_show_body_reserves_row0() {
     let _g = isolate_keychain();
     let mut p = Panel::new(test_server("h1"));

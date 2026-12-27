@@ -126,6 +126,10 @@ pub enum Overlay {
         palette_open: bool,
     },
     CommandPalette,
+    /// Every notice in full, from this row down.
+    Notices {
+        top: usize,
+    },
 }
 
 impl Overlay {

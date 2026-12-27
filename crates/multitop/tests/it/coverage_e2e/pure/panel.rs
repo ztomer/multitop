@@ -123,32 +123,3 @@ fn shrinking_the_cap_keeps_the_newest_lines() {
     ring.push("6".to_string());
     assert_eq!(ring.len(), 3);
 }
-
-#[test]
-fn a_notice_lands_in_notes_whatever_view_is_showing() {
-    let mut p = multitop::panel::Panel::new(multitop::config::Server {
-        name: None,
-        host: "web-01".into(),
-        port: 22,
-        user: "admin".into(),
-        upgrade_cmd: None,
-        custom_command: None,
-        mcp: None,
-        origin: multitop::config::Origin::Servers,
-    });
-    p.note("while monitoring".to_string());
-    assert!(p.notes.iter().any(|l| l == "while monitoring"));
-    assert!(!p.view.iter().any(|l| l == "while monitoring"));
-
-    p.mode = multitop::panel::Mode::Upgrade;
-    p.note("while upgrading".to_string());
-    assert!(p.notes.iter().any(|l| l == "while upgrading"));
-    assert!(!p.last_upgrade.iter().any(|l| l == "while upgrading"));
-
-    p.mode = multitop::panel::Mode::Monitor;
-    p.note("while upgrading".to_string());
-    assert_eq!(
-        p.notes.iter().filter(|l| *l == "while upgrading").count(),
-        1
-    );
-}

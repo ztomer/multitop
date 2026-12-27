@@ -1,62 +1,31 @@
 use crate::ansi;
-use crate::app::App;
+use crate::app::{App, Overlay};
 use crate::modals::Waiting;
-use crate::ui::keybar::{badge_span, keybar_content};
+use crate::ui::keybar::{badge_span, is_keys, keybar_content};
 use crate::ui::layout::{regions, SIDE_MARGIN};
+use crate::ui::notices;
 use crate::ui::windowing::pane_lines;
 use multitop_agent::palette_view::PaletteView;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Block, Padding, Paragraph};
 use ratatui::Frame;
 
-fn draw_no_matches(f: &mut Frame, app: &App, theme: &PaletteView) {
-    let bg_color = crate::ui::ink(theme.bar.bg);
-    let area = f.area();
-    let (body, keybar) = (
-        Rect {
-            height: area.height.saturating_sub(1),
-            ..area
-        },
-        Rect {
-            y: area.y + area.height.saturating_sub(1),
-            height: 1.min(area.height),
-            ..area
-        },
-    );
-    let hosts = app.panels.len();
-    let mut lines = vec![Line::from("")];
-    // A vault report with no panel open to carry it (MON.VAULTNOTENOPANEL).
-    if let Some(note) = &app.status_note {
-        // Wrapped by hand: the rows below it stay one row each, however narrow.
-        let width = usize::from(area.width.saturating_sub(4)).max(1);
-        for row in crate::layout::wrap_words(note, width) {
-            lines.push(Line::from(Span::styled(
-                format!("  {row}"),
-                Style::default().fg(crate::ui::ink(theme.page.warn)),
-            )));
-        }
-    }
-    lines.push(Line::from(Span::styled(
-        format!("  No host matches \"{}\".", app.filter_query),
-        Style::default().fg(crate::ui::ink(theme.page.warn)),
-    )));
-    lines.push(Line::from(Span::styled(
-        format!("  {hosts} configured; Esc clears the filter."),
-        Style::default().fg(crate::ui::ink(theme.page.muted)),
-    )));
+/// The filter hides every host: say so, and the way back.
+fn draw_no_matches(f: &mut Frame, app: &App, theme: &PaletteView, body: Rect) {
+    let lines = vec![
+        Line::from(""),
+        Line::from(Span::styled(
+            format!("  No host matches \"{}\".", app.filter_query),
+            Style::default().fg(crate::ui::ink(theme.page.warn)),
+        )),
+        Line::from(Span::styled(
+            format!("  {} configured; Esc clears the filter.", app.panels.len()),
+            Style::default().fg(crate::ui::ink(theme.page.muted)),
+        )),
+    ];
     f.render_widget(Paragraph::new(lines), body);
-    f.render_widget(
-        Paragraph::new(keybar_content(
-            app,
-            theme,
-            keybar.width,
-            crate::app::Mode::Monitor,
-        ))
-        .style(Style::default().bg(bg_color)),
-        keybar,
-    );
 }
 
 /// Whatever modal is on top of everything else, if any.
@@ -65,14 +34,25 @@ fn draw_no_matches(f: &mut Frame, app: &App, theme: &PaletteView) {
 /// from the main view, so saving a password there had to *close* the panel to
 /// show the vault-creation prompt -- the user pressed Enter on a row and landed
 /// back on the stats screen.
-fn draw_modals(f: &mut Frame, app: &App) {
-    if app.overlay.is_help() {
-        crate::modals::draw_help(f, &app.current_theme());
-        return;
-    }
-    if app.overlay.is_palette() {
-        crate::modals::draw_command_palette(f, app);
-        return;
+///
+/// Answers whether there is one: it may cover a notice, which is then not read.
+fn draw_modals(f: &mut Frame, app: &mut App) -> bool {
+    match app.overlay {
+        Overlay::Help { .. } => {
+            crate::modals::draw_help(f, &app.current_theme());
+            return true;
+        }
+        Overlay::CommandPalette => {
+            crate::modals::draw_command_palette(f, app);
+            return true;
+        }
+        Overlay::Notices { top } => {
+            let (read, top) = notices::draw_list(f, app, top);
+            app.notices.mark_read(&read);
+            app.overlay = Overlay::Notices { top };
+            return true;
+        }
+        Overlay::None => {}
     }
     let waiting = if app.vault_create_in_flight() {
         Some(Waiting::Creating)
@@ -87,7 +67,10 @@ fn draw_modals(f: &mut Frame, app: &App) {
         crate::modals::draw_vault_awaiting_biometric(f, waiting, &app.current_theme());
     } else if app.show_vault_password_prompt() || app.vault_creating() {
         crate::modals::draw_vault_password_prompt(f, app);
+    } else {
+        return false;
     }
+    true
 }
 
 /// Draw one frame.
@@ -103,8 +86,10 @@ fn draw_modals(f: &mut Frame, app: &App) {
 /// written back, so what is stored is always what is shown.
 pub fn draw(f: &mut Frame, app: &mut App) {
     if app.password_manager.is_some() {
-        crate::config_ui::draw(f, app);
-        draw_modals(f, app);
+        let read = crate::config_ui::draw(f, app);
+        if !draw_modals(f, app) {
+            app.notices.mark_read(&read);
+        }
         return;
     }
     // Filtering hides panels rather than dimming them: the point of narrowing to
@@ -115,13 +100,26 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     let shown = app.filtered_indices();
     let theme = app.current_theme();
     let theme = &*theme;
+    let area = f.area();
+    // What is about the app goes under the panels, once, on the bar's own fill.
+    let strip = notices::strip(app, area.as_size());
+    let taken = u16::try_from(strip.len()).unwrap_or(area.height);
+    let above = Rect {
+        height: area.height.saturating_sub(taken),
+        ..area
+    };
+    let (panel_areas, keybar) = regions(above, shown.len());
     if shown.is_empty() {
-        draw_no_matches(f, app, theme);
-        draw_modals(f, app);
-        return;
+        draw_no_matches(
+            f,
+            app,
+            theme,
+            Rect {
+                height: above.height.saturating_sub(keybar.height),
+                ..area
+            },
+        );
     }
-    let (panel_areas, keybar) = regions(f.area(), shown.len());
-    let bg_color = crate::ui::ink(theme.bar.bg);
 
     // Collected rather than written in the loop, which holds `app` immutably.
     let mut effective_offsets: Vec<(usize, usize)> = Vec::with_capacity(shown.len());
@@ -158,19 +156,41 @@ pub fn draw(f: &mut Frame, app: &mut App) {
             p.scroll_offset = offset;
         }
     }
+    draw_bar(f, app, theme, strip, keybar);
+    draw_modals(f, app);
+}
+
+/// The app's notices and, under them, the keys.
+fn draw_bar(f: &mut Frame, app: &App, theme: &PaletteView, strip: Vec<notices::Row>, keybar: Rect) {
+    let fill = Style::default().bg(crate::ui::ink(theme.bar.bg));
+    let rows = Rect {
+        height: u16::try_from(strip.len()).unwrap_or(0),
+        ..keybar
+    };
+    let keys = Rect {
+        y: keybar.y + rows.height,
+        ..keybar
+    };
     let active_mode = app
         .panels
         .get(app.selected_panel)
         .or_else(|| app.panels.first())
         .map_or(crate::app::Mode::Monitor, |p| p.mode);
-
-    f.render_widget(
-        Paragraph::new(keybar_content(app, theme, keybar.width, active_mode))
-            .style(Style::default().bg(bg_color)),
-        keybar,
+    // A screen too low for the strip gives the count the keys' row, unless that
+    // row asks or answers something.
+    let count = if strip.is_empty() && is_keys(app) {
+        notices::count_row(app, f.area().as_size())
+    } else {
+        None
+    };
+    let line = count.map_or_else(
+        || keybar_content(app, theme, keys.width, active_mode),
+        |row| row.line(&theme.bar),
     );
-
-    draw_modals(f, app);
+    let inset = Block::default().padding(Padding::horizontal(SIDE_MARGIN));
+    let strip: Vec<Line> = strip.into_iter().map(|row| row.line(&theme.bar)).collect();
+    f.render_widget(Paragraph::new(strip).block(inset).style(fill), rows);
+    f.render_widget(Paragraph::new(line).style(fill), keys);
 }
 
 /// Row 0 of a pane, composed once from everything that belongs on it: the

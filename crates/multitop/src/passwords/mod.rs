@@ -7,5 +7,5 @@ mod types;
 #[path = "passwords_tests.rs"]
 mod password_unit_tests;
 
-pub use actions::{handle_key, open};
+pub use actions::{handle_key, open, removal_question};
 pub use types::{PasswordAction, PasswordEdit, PasswordManager, ServerDraft};

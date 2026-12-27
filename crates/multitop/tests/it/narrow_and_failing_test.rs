@@ -211,7 +211,7 @@ async fn a_new_vault_that_cannot_hold_the_session_passwords_says_so() {
         unlocked: Box::new(unlocked),
     });
 
-    let notes = app.panels[0].notes.join("\n");
+    let notes = crate::notices_test::said(&app);
     assert!(
         notes.contains("could not write 2 passwords to the new vault"),
         "the failed seeding was silent:\n{notes}"
@@ -289,11 +289,7 @@ async fn a_leading_notice_is_kept_whether_or_not_a_second_one_follows() {
         &tx,
         &mut tasks,
     );
-    let after_save = app
-        .password_manager
-        .as_ref()
-        .and_then(|m| m.notice.clone())
-        .unwrap_or_default();
+    let after_save = crate::notices_test::said(&app);
     multitop_testassert::assert_not_empty!(after_save, "the save said nothing");
 
     multitop::password_actions::apply(
@@ -303,11 +299,7 @@ async fn a_leading_notice_is_kept_whether_or_not_a_second_one_follows() {
         &tx,
         &mut tasks,
     );
-    let after_import = app
-        .password_manager
-        .as_ref()
-        .and_then(|m| m.notice.clone())
-        .unwrap_or_default();
+    let after_import = crate::notices_test::said(&app);
     multitop_testassert::assert_not_empty!(after_import, "the import said nothing");
     assert_ne!(
         after_import, after_save,

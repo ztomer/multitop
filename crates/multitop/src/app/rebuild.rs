@@ -178,6 +178,15 @@ impl App {
         self.selected_panel =
             now(self.selected_panel).unwrap_or_else(|| self.selected_panel.min(last));
         self.focused_panel = self.focused_panel.and_then(now);
+        // What was said about a host goes with its row, and ends with it.
+        let before = crate::panel_keys::panel_keys(&self.panels);
+        let after = crate::panel_keys::panel_keys(&panels);
+        self.notices.rekey(|key| {
+            let row = before.iter().position(|k| k == key)?;
+            after
+                .get(kept.iter().position(|was| *was == Some(row))?)
+                .cloned()
+        });
         self.panels = panels;
     }
 

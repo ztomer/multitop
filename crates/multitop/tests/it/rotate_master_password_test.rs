@@ -104,6 +104,14 @@ fn app_with_vault_async(tag: &str) -> (App, std::path::PathBuf) {
     (finish(app, vault), dir)
 }
 
+/// The Settings screen as text: the prompt is its own, not a notice.
+fn asked(app: &mut App) -> String {
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 24)).unwrap();
+    term.draw(|f| multitop::ui::draw(f, app)).unwrap();
+    let cells = term.backend().buffer().content();
+    cells.iter().map(ratatui::buffer::Cell::symbol).collect()
+}
+
 fn type_in(app: &mut App, text: &str) -> PasswordAction {
     let mut last = PasswordAction::None;
     for c in text.chars() {
@@ -124,13 +132,13 @@ fn r_collects_the_current_password_then_the_new_one() {
     let m = app.password_manager.as_ref().unwrap();
     assert!(m.editing(), "a prompt must be open");
     assert!(
-        m.notice.as_deref().unwrap_or_default().contains("master"),
+        asked(&mut app).contains("master"),
         "and it must be the rotation prompt"
     );
     assert!(
-        m.notice.as_deref().unwrap_or_default().contains("CURRENT"),
-        "the first prompt must ask for the current password, got {:?}",
-        m.notice
+        asked(&mut app).contains("CURRENT"),
+        "the first prompt must ask for the current password, got {}",
+        asked(&mut app)
     );
 
     type_in(&mut app, "old-master");
@@ -142,9 +150,9 @@ fn r_collects_the_current_password_then_the_new_one() {
     let m = app.password_manager.as_ref().unwrap();
     assert!(m.editing(), "still prompting after the first password");
     assert!(
-        m.notice.as_deref().unwrap_or_default().contains("NEW"),
-        "the second prompt must ask for the new password, got {:?}",
-        m.notice
+        asked(&mut app).contains("NEW"),
+        "the second prompt must ask for the new password, got {}",
+        asked(&mut app)
     );
 
     type_in(&mut app, "new-master");
@@ -210,9 +218,9 @@ fn rotation_is_not_offered_without_a_vault() {
         "no vault means no prompt -- it would collect a password with nowhere to put it"
     );
     assert!(
-        m.notice.as_deref().unwrap_or_default().contains("No vault"),
-        "the user must be told why nothing happened, got {:?}",
-        m.notice
+        crate::notices_test::said(&app).contains("No vault"),
+        "the user must be told why nothing happened, got {}",
+        crate::notices_test::said(&app)
     );
 }
 
@@ -278,13 +286,9 @@ async fn a_second_rotation_cannot_start_while_one_is_running() {
         "and must not reopen the prompt, which is what would collect a second rotation"
     );
     assert!(
-        manager
-            .notice
-            .as_deref()
-            .unwrap_or_default()
-            .contains("already being changed"),
-        "it must say why, got {:?}",
-        manager.notice
+        crate::notices_test::said(&app).contains("already being changed"),
+        "it must say why, got {}",
+        crate::notices_test::said(&app)
     );
 
     // Exactly one rotation reports back, and it clears the flag.
@@ -296,13 +300,9 @@ async fn a_second_rotation_cannot_start_while_one_is_running() {
     let manager = app.password_manager.as_ref().unwrap();
     assert!(!manager.rotating, "the flag must clear when it finishes");
     assert!(
-        manager
-            .notice
-            .as_deref()
-            .unwrap_or_default()
-            .contains("Master password changed"),
-        "got {:?}",
-        manager.notice
+        crate::notices_test::said(&app).contains("Master password changed"),
+        "got {}",
+        crate::notices_test::said(&app)
     );
 
     // And `r` works again afterwards.
@@ -327,14 +327,8 @@ async fn the_rotation_outcome_survives_the_panel_being_closed() {
         epoch: app.vault_epoch,
     });
 
-    assert!(
-        multitop::ui::pane_lines(&app, 0, 20, 60, 0)
-            .0
-            .iter()
-            .any(|l| l.contains("changed")),
-        "the outcome must reach the panels, got {:?}",
-        multitop::ui::pane_lines(&app, 0, 20, 60, 0).0
-    );
+    let screen = asked(&mut app);
+    assert!(screen.contains("Master password changed"), "{screen}");
 
     let _ = std::fs::remove_dir_all(dir);
 }

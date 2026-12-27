@@ -8,7 +8,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use tokio::sync::mpsc::Sender;
 use tokio::sync::watch;
 
-use crate::app::{App, Msg};
+use crate::app::{App, Msg, Overlay};
 
 use super::handle_key::process_keys;
 use super::tasks::Tasks;
@@ -25,8 +25,7 @@ pub(super) fn focus_and_navigation_keys(
 ) -> bool {
     match key.code {
         // Focus first — `Esc` while zoomed should unzoom, not clear the filter
-        // underneath or quit. The focused host is the one the user asked to see
-        // alone, and the filter they left behind is still there when they return.
+        // underneath or quit: the filter is still there when they return.
         KeyCode::Esc if app.is_focused() => {
             app.toggle_focus();
             app.rerender_all(dims);
@@ -39,6 +38,10 @@ pub(super) fn focus_and_navigation_keys(
             app.filter_query.clear();
             clamp_selection_to_filter(app);
             app.persist_state();
+            return true;
+        }
+        KeyCode::Char('n' | 'N') => {
+            app.overlay = Overlay::Notices { top: 0 };
             return true;
         }
         KeyCode::Char('/') => {
@@ -103,10 +106,7 @@ pub(super) fn focus_and_navigation_keys(
             return true;
         }
         KeyCode::Char('H') if !app.is_filtering() => {
-            let cmds = app.toggle_alerts(dims);
-            for cmd in cmds {
-                let _ = cmd;
-            }
+            drop(app.toggle_alerts(dims));
             app.persist_state();
             return true;
         }
@@ -187,6 +187,33 @@ pub(super) fn yank_selected_host(app: &App) {
         return;
     };
     app.clipboard.copy(panel.server.target().as_ref());
+}
+
+/// The list of notices owns every key while it is up. Closing it ends the
+/// notices that it has shown to their end.
+pub(super) fn notice_list_keys(key: KeyCode, app: &mut App) -> bool {
+    /// Rows a page key moves by.
+    const PAGE: usize = 10;
+    let Overlay::Notices { top } = app.overlay else {
+        return false;
+    };
+    let top = match key {
+        KeyCode::Esc | KeyCode::Char('n' | 'N' | 'q' | 'Q') => {
+            app.overlay = Overlay::None;
+            app.notices.end_read();
+            return true;
+        }
+        KeyCode::Up | KeyCode::Char('k' | 'K') => top.saturating_sub(1),
+        KeyCode::Down | KeyCode::Char('j' | 'J') => top.saturating_add(1),
+        KeyCode::PageUp => top.saturating_sub(PAGE),
+        KeyCode::PageDown => top.saturating_add(PAGE),
+        KeyCode::Home => 0,
+        KeyCode::End => usize::MAX,
+        _ => top,
+    };
+    // `draw` brings it back to what there is to scroll.
+    app.overlay = Overlay::Notices { top };
+    true
 }
 
 /// Keep the selection on a panel the user can actually see.

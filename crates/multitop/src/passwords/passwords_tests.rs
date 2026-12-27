@@ -177,7 +177,7 @@ mod passwords_tests {
 
         let action = crate::passwords::handle_key(&mut app, KeyCode::Enter);
         assert_eq!(action, PasswordAction::None);
-        assert!(app.password_manager.as_ref().unwrap().notice.is_some());
+        assert_eq!(app.notices.all().len(), 1);
         assert!(app.password_manager.as_ref().unwrap().draft.is_some());
     }
 
@@ -238,7 +238,7 @@ mod passwords_tests {
         let manager = app.password_manager.as_ref().unwrap();
         assert_eq!(manager.pending_delete, Some(0));
         assert!(
-            manager.notice.as_ref().unwrap().contains("host1"),
+            crate::passwords::removal_question(&app).is_some_and(|q| q.contains("host1")),
             "the question must name what is about to be removed"
         );
     }
@@ -271,13 +271,7 @@ mod passwords_tests {
         crate::passwords::open(&mut app, 0, false);
         crate::passwords::handle_key(&mut app, KeyCode::Char('d'));
 
-        let question = app
-            .password_manager
-            .as_ref()
-            .unwrap()
-            .notice
-            .clone()
-            .unwrap_or_default();
+        let question = crate::passwords::removal_question(&app).unwrap();
         assert!(
             !question.contains("Enter"),
             "the question does not offer Enter: {question}"
@@ -307,7 +301,7 @@ mod passwords_tests {
             assert_eq!(action, PasswordAction::None, "{cancel:?} must not remove");
             let manager = app.password_manager.as_ref().unwrap();
             assert_eq!(manager.pending_delete, None, "{cancel:?} disarms");
-            assert!(manager.notice.as_ref().unwrap().contains("cancelled"));
+            assert!(app.notices.all()[0].text.contains("cancelled"));
         }
     }
 
@@ -338,7 +332,7 @@ mod passwords_tests {
         assert_eq!(action, PasswordAction::None);
         let manager = app.password_manager.as_ref().unwrap();
         assert_eq!(manager.pending_delete, None, "nothing to confirm");
-        assert!(manager.notice.as_ref().unwrap().contains("Cannot remove"));
+        assert!(app.notices.all()[0].text.contains("Cannot remove"));
     }
 
     #[test]

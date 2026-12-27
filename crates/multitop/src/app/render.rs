@@ -56,7 +56,10 @@ impl App {
         for panel in 0..self.panels.len() {
             self.draw_history(panel, dims);
         }
-        for panel in &mut self.panels {
+        let sizes: Vec<_> = (0..self.panels.len())
+            .map(|panel| self.pane_dims(panel, dims))
+            .collect();
+        for (panel, dims) in self.panels.iter_mut().zip(sizes) {
             match panel.mode {
                 Mode::Monitor => {
                     if let Some(payload) = &panel.last_monitor {

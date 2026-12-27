@@ -1,7 +1,7 @@
 use super::*;
 
 // ===========================================================================
-// ui.rs — visible / pane_window / notice_split
+// ui.rs — visible / pane_window
 // ===========================================================================
 
 #[test]
@@ -45,7 +45,7 @@ fn visible_upgrade_composes_header_body_tail() {
     body.push("output line 2".into());
     let tail = vec!["notice: done".into()];
 
-    let (out, badge) = visible_upgrade(&header, 2, &body, &tail, 10, 80, 0);
+    let (out, badge) = visible_upgrade(&header, &body, &tail, 10, 80, 0);
     assert_ne!(out, [] as [std::string::String; 0]);
     assert_eq!(badge, 0);
 }
@@ -78,7 +78,7 @@ fn visible_upgrade_with_empty_body() {
     let header = vec!["Status: ready".into()];
     let body = RingLines::new(100);
     let tail: Vec<String> = vec![];
-    let (out, badge) = visible_upgrade(&header, 1, &body, &tail, 5, 80, 0);
+    let (out, badge) = visible_upgrade(&header, &body, &tail, 5, 80, 0);
     assert_ne!(out, [] as [std::string::String; 0]);
     assert_eq!(badge, 0);
 }

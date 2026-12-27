@@ -300,29 +300,8 @@ pub struct Panel {
     pub external_password: bool,
     /// Where the credential-store lookup for this host stands.
     pub lookup: CredentialLookup,
-
-    /// Things the app has told the user, kept out of `view` so a frame cannot
-    /// destroy them.
-    ///
-    /// `view` is *derived state*: [`Panel::show_frame`] rebuilds it from an
-    /// agent frame on every packet. A notice pushed straight into `view` was
-    /// therefore erased by the next frame -- about a second after startup,
-    /// which is exactly when every startup notice is written: the
-    /// plaintext-password migration, a clamped `upgrade_history_lines`, an
-    /// unreadable `state.toml`, a failed state write. Each appeared for one
-    /// second and was gone.
-    ///
-    /// That is the failure [`Panel::note`]'s own doc comment exists to prevent
-    /// -- "a message built, stored, and never drawn" -- reached by the other
-    /// door: not written to the wrong buffer, written to one that is rebuilt.
-    pub notes: Vec<String>,
     pub upgradable: Option<String>,
 }
-
-/// How many notices a pane carries. They are all things the user has to act on,
-/// so they stick; the bound is only so a repeated one (a state write failing
-/// once per upgrade) cannot crowd out the pane it is drawn in.
-const MAX_NOTES: usize = 4;
 
 impl Panel {
     #[must_use]
@@ -354,54 +333,12 @@ impl Panel {
             view_kind: Body::Frame,
             scroll_offset: 0,
             upgrade_scroll_offset: 0,
-            notes: Vec::new(),
             sudo_password: None,
             password_saved: false,
             external_password: false,
             lookup: CredentialLookup::NotAsked,
             upgradable: None,
         }
-    }
-
-    /// Append a user-facing notice to this panel.
-    ///
-    /// # One destination
-    ///
-    /// This used to branch on the panel's mode: the ring in the Upgrade view,
-    /// `notes` everywhere else. That was wrong twice over.
-    ///
-    /// First it decided *visibility* from the mode at the moment the notice was
-    /// **written**, while `ui::pane_lines` decides which pane to draw from the
-    /// mode at the moment of the **frame**. The two need not agree, and for the
-    /// notices that matter they never did: every startup notice is written in
-    /// Monitor mode, so pressing `u` made them all vanish. `notes` is drawn by
-    /// every pane now, which fixed that.
-    ///
-    /// What the branch became after that was a *placement* choice -- and it made
-    /// the same notice appear twice. A state write that fails once in the
-    /// Monitor view and again during a run leaves one copy in `notes` and one in
-    /// the ring, and the Upgrade pane draws both. The ring copy is also the
-    /// worse of the two: the ring is fitted to the pane, not wrapped, so it
-    /// arrives hard-truncated mid-word, which is the exact defect the wrapping
-    /// in `pane_lines` exists to prevent.
-    ///
-    /// So there is one destination. Upgrade *output* still goes to the ring --
-    /// `Msg::Status` and `note_nothing_to_upgrade` push there directly, and
-    /// belong in the log in order. An app-level notice is not upgrade output.
-    pub fn note(&mut self, line: String) {
-        // Already on screen. A second copy says nothing new and takes a row from
-        // the pane, and the bound on notices is the whole reason the pane still
-        // shows the host. Checked against every notice held rather than only the
-        // last: two that alternate -- a failed state write and a vault report,
-        // each repeating once per run -- passed a `last()`-only guard every
-        // single time, which is the shape of guard this round keeps finding.
-        if self.notes.contains(&line) {
-            return;
-        }
-        if self.notes.len() >= MAX_NOTES {
-            self.notes.remove(0);
-        }
-        self.notes.push(line);
     }
 
     /// Show app-authored lines in the pane, reserving row 0 for the banner.
@@ -423,13 +360,8 @@ impl Panel {
 
     /// Show a rendered frame.
     ///
-    /// The one place that replaces `view` with a frame -- it was four, and a
-    /// notice re-appended in one of them would have been dropped by the other
-    /// three. Notices are no longer appended here at all: they live in
-    /// [`Panel::notes`] and are added by `ui::pane_lines`, which is the only
-    /// place that knows the pane's width and can therefore wrap them. Appended
-    /// here they were hard-truncated by the pane, which loses the end of a
-    /// sentence -- and the end of a notice is the part that says what to do.
+    /// The one place that replaces `view` with a frame. Notices are not in it:
+    /// `ui::pane_lines` puts them under it.
     pub fn show_frame(&mut self, lines: Vec<String>) {
         self.placeholder = None;
         self.view_kind = Body::Frame;

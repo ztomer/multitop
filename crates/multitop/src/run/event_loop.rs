@@ -9,19 +9,20 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crossterm::event::{Event, MouseEventKind};
-use ratatui::layout::Rect;
+use ratatui::layout::{Rect, Size};
 use tokio::sync::mpsc;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 use tokio_stream::StreamExt as _;
 
-use crate::app::{App, Msg};
+use crate::app::{App, Msg, Overlay};
 use crate::config::Server;
 use crate::diag::Phase;
+use crate::notices::{About, Notice};
 
 use super::boot::boot_app;
-use super::dims::{self, AgentDims};
+use super::dims::{self, AgentDims, Grid};
 use super::handle_key::handle_key;
 use super::start_panels::start_panels;
 use super::tasks::Tasks;
@@ -64,7 +65,17 @@ fn handle_mouse(
     let Some((w, h)) = size else {
         return false;
     };
-    let term_area = Rect::new(0, 0, w, h);
+    if let Overlay::Notices { top } = app.overlay {
+        let top = match mouse.kind {
+            MouseEventKind::ScrollUp => top.saturating_sub(3),
+            MouseEventKind::ScrollDown => top.saturating_add(3),
+            _ => return false,
+        };
+        app.overlay = Overlay::Notices { top };
+        return true;
+    }
+    let strip = crate::ui::strip_rows(app, Size::new(w, h));
+    let term_area = Rect::new(0, 0, w, h.saturating_sub(strip));
     // The same list `ui::draw` lays the grid out from, so the rectangles
     // being tested are the ones on screen.
     let Some(target_panel) =
@@ -143,8 +154,34 @@ fn refit<B>(terminal: &ratatui::Terminal<B>, dims: &mut AgentDims, app: &mut App
 where
     B: ratatui::backend::Backend,
 {
-    if let Some(d) = dims::size_change(terminal.size(), dims, app.visible_panes()) {
+    let size = terminal.size();
+    let now = grid(app, size.as_ref().copied().unwrap_or_default());
+    if let Some(d) = dims::size_change(size, dims, now) {
         app.rerender_all(d);
+    }
+}
+
+/// The same after a message: it can bring a notice, and that takes rows. The
+/// terminal has the size it had.
+fn refit_to_notices(dims: &mut AgentDims, app: &mut App) -> bool {
+    let Some((width, height)) = dims.last_size() else {
+        return false;
+    };
+    let size = Size { width, height };
+    let refitted = dims.refresh(size, grid(app, size));
+    if let Some(d) = refitted {
+        app.rerender_all(d);
+    }
+    refitted.is_some()
+}
+
+/// What the screen is divided into at this size.
+fn grid(app: &App, size: Size) -> Grid {
+    let of_a_host = |n: &&Notice| matches!(n.about, About::Host(_));
+    Grid {
+        panes: app.visible_panes(),
+        strip: crate::ui::strip_rows(app, size),
+        in_panes: app.notices.all().iter().filter(of_a_host).count(),
     }
 }
 
@@ -219,7 +256,9 @@ where
     let mut tasks = Tasks::new(servers.len());
 
     let dims_rx = Arc::new(dims_tx.subscribe());
-    let mut dims = AgentDims::new(dims_tx, &terminal.size(), app.visible_panes());
+    let size = terminal.size();
+    let start = grid(&app, size.as_ref().copied().unwrap_or_default());
+    let mut dims = AgentDims::new(dims_tx, &size, start);
     start_panels(&mut app, &mut tasks, &dims_rx, &tx);
 
     // Tracks which panel list the running tasks were started for.
@@ -304,6 +343,7 @@ where
             Some(msg) = rx.recv() => {
                 diag.set_phase(Phase::Applying);
                 dirty |= drain_messages(&mut app, msg, &mut rx, &diag, &tasks);
+                dirty |= refit_to_notices(&mut dims, &mut app);
             }
             () = resize_wait, if resize_at.is_some() => {
                 diag.set_phase(Phase::Resizing);

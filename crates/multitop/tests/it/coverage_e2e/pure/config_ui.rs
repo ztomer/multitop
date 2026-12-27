@@ -125,7 +125,7 @@ fn visible_upgrade_composes() {
     let mut body = multitop::panel::RingLines::new(100);
     body.push("output".into());
     let tail = vec!["notice".into()];
-    let (out, badge) = multitop::ui::visible_upgrade(&header, 1, &body, &tail, 10, 80, 0);
+    let (out, badge) = multitop::ui::visible_upgrade(&header, &body, &tail, 10, 80, 0);
     assert_ne!(out, [] as [std::string::String; 0]);
     assert_eq!(badge, 0);
 }

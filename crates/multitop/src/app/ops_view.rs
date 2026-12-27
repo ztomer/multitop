@@ -51,6 +51,7 @@ impl App {
             if self.panels[i].upgrade_state != UpgradeState::STARTED {
                 self.bump(i);
             }
+            let dims = self.pane_dims(i, dims);
             let p = &mut self.panels[i];
             p.mode = Mode::Ops;
             if crate::ops::Source::of(&p.server).is_some() {
@@ -78,6 +79,7 @@ impl App {
         }
         let pal = self.current_theme();
         let pal = pal.as_ref();
+        let dims = self.pane_dims(panel, dims);
         let p = &mut self.panels[panel];
         p.last_ops = Some(state);
         if p.mode == Mode::Ops {

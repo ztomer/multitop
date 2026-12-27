@@ -64,11 +64,7 @@ impl Harness {
     }
 
     fn notice(&self) -> String {
-        self.app
-            .password_manager
-            .as_ref()
-            .and_then(|m| m.notice.clone())
-            .unwrap_or_default()
+        crate::notices_test::said(&self.app)
     }
 }
 

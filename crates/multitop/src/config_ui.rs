@@ -1,7 +1,10 @@
 //! Rendering for the full-screen configuration panel.
 
 use crate::layout::wrap_words;
+use crate::notices::About;
+use crate::passwords::PasswordEdit;
 use crate::ui::ink;
+use crate::ui::notices::fit;
 use multitop_agent::chrome::Chrome;
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -34,9 +37,11 @@ fn clip(text: &str, width: usize) -> String {
 }
 
 /// Nothing is drawn when configuration is not open (no manager).
-pub fn draw(f: &mut Frame, app: &App) {
+///
+/// Answers the places of the notices that are drawn to their end.
+pub fn draw(f: &mut Frame, app: &App) -> Vec<usize> {
     let Some(manager) = app.password_manager.as_ref() else {
-        return;
+        return Vec::new();
     };
     // The panel paints the bar's fill, so it draws in the bar's chrome: every
     // ink adapted against that fill, never a named terminal colour.
@@ -56,8 +61,7 @@ pub fn draw(f: &mut Frame, app: &App) {
     let inner = usize::from(f.area().width.saturating_sub(2));
     let (host_w, user_w, cmd_w) = column_widths(app, inner);
 
-    let mut hints: Vec<Line> = Vec::new();
-    let mut lines = vec![Line::from(Span::styled(
+    let mut table = vec![Line::from(Span::styled(
         format!(
             "  {:<host_w$} {:<user_w$} {:<PORT_W$} {:<cmd_w$} {}",
             clip("Server", host_w),
@@ -96,7 +100,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         } else {
             ("\u{b7} Unset", ink(chrome.muted))
         };
-        lines.push(Line::from(vec![
+        table.push(Line::from(vec![
             Span::styled(
                 format!(
                     "{marker} {:<host_w$} {:<user_w$} {:<PORT_W$} {:<cmd_w$} ",
@@ -110,41 +114,24 @@ pub fn draw(f: &mut Frame, app: &App) {
             Span::styled(state, Style::default().fg(state_color)),
         ]));
     }
-    lines.push(Line::from(""));
 
+    let mut hints: Vec<Line> = Vec::new();
+    let mut lines = vec![Line::from("")];
+    let editing = manager.draft.is_some() || manager.editing();
     if let Some(draft) = &manager.draft {
         draft_lines(draft, &chrome, &mut lines);
-    } else if manager.editing() {
-        master_password_lines(&manager.input, &chrome, &mut lines);
+    } else if let Some(stage) = &manager.edit {
+        master_password_lines(stage, &manager.input, &chrome, &mut lines);
     } else {
         appearance_lines(app, &chrome, inner, &mut lines);
         hints = hint_lines(inner, &chrome);
     }
-    // The notice goes ABOVE the hints, and before them in the height budget.
-    // It is the app answering something the user just did -- "Banner: Wide",
-    // "Could not save server configuration" -- and it used to be appended last,
-    // so on a 12-row panel it was pushed off the bottom by four lines of
-    // permanent signage. A result the user cannot see is a result they did not
-    // get.
-    if let Some(notice) = &manager.notice {
-        lines.push(Line::from(""));
-        // Wrapped, not clipped. A notice is prose, so unlike a row of labels it
-        // has nothing to shed -- and `Paragraph` cut it at the pane edge, which
-        // took `[y] confirm  [Esc] cancel` off the end of the *delete*
-        // confirmation at 40 columns. A destructive prompt amputating its own
-        // cancel instruction is the defect the keybar confirm row exists to
-        // remove; it was still here, one screen over.
-        //
-        // The whole `Paragraph` cannot simply be given `.wrap()`: the rows above
-        // are a table, and wrapping them would break the columns away from the
-        // header they line up with.
-        for line in wrap_words(notice, inner) {
-            lines.push(Line::from(Span::styled(
-                line,
-                Style::default().fg(ink(chrome.warn)),
-            )));
-        }
-    }
+
+    let height = usize::from(f.area().height.saturating_sub(2));
+    let (answers, read) = answer_lines(app, &chrome, inner, height, table.len() + lines.len());
+    let room = height.saturating_sub(answers.len());
+    let mut lines = above_answers(table, lines, manager.selected, editing, room);
+    lines.extend(answers);
     // Whole hint rows, as many as there is height for. `Paragraph` would simply
     // stop drawing at the bottom edge, which looks identical to a hint that was
     // never there -- but decides *which* by accident of order rather than by
@@ -167,6 +154,62 @@ pub fn draw(f: &mut Frame, app: &App) {
         // their own take the bar's text colour, not the terminal's default.
         .style(Style::default().bg(ink(chrome.bg)).fg(ink(chrome.text)));
     f.render_widget(Paragraph::new(lines).block(block), f.area());
+    read
+}
+
+/// What the screen asks, and what it has to say of what was done on it: the
+/// app answering the last key. It goes above the hints, wrapped and never cut:
+/// a delete confirmation that lost its `[Esc] cancel` at 40 columns is why.
+///
+/// `used` is how many rows the rest wants. The notices take what is left of the
+/// height or half of it, whichever is more.
+fn answer_lines(
+    app: &App,
+    chrome: &Chrome,
+    inner: usize,
+    height: usize,
+    used: usize,
+) -> (Vec<Line<'static>>, Vec<usize>) {
+    let warn = Style::default().fg(ink(chrome.warn));
+    let mut lines: Vec<Line> = crate::passwords::removal_question(app)
+        .map_or_else(Vec::new, |question| wrap_words(&question, inner))
+        .into_iter()
+        .map(|row| Line::from(Span::styled(row, warn)))
+        .collect();
+    let ranked = app.notices.ranked(|n| n.about == About::Settings);
+    let budget = height
+        .saturating_sub(used + 1)
+        .max(height / 2)
+        .saturating_sub(lines.len());
+    let shown = fit(&app.notices, &ranked, &[], (inner, budget), false);
+    lines.extend(shown.rows.into_iter().map(|row| row.line(chrome)));
+    if !lines.is_empty() {
+        lines.insert(0, Line::from(""));
+    }
+    (lines, shown.places)
+}
+
+/// The table and what is under it, in `room` rows. When they do not fit, the
+/// appearance goes first; then the table shows the rows around the selected one,
+/// which is the one that the question or the editor is about.
+fn above_answers(
+    mut table: Vec<Line<'static>>,
+    mut under: Vec<Line<'static>>,
+    selected: usize,
+    editing: bool,
+    room: usize,
+) -> Vec<Line<'static>> {
+    if !editing && table.len() + under.len() > room {
+        under.clear();
+    }
+    let hosts = room.saturating_sub(1 + under.len()).max(1);
+    if table.len() > hosts + 1 {
+        table.truncate((selected + 2).max(hosts + 1));
+        table.drain(1..table.len() - hosts);
+    }
+    table.extend(under);
+    table.truncate(room);
+    table
 }
 
 /// The Server / User / Upgrade-command column widths: the state cell and
@@ -267,10 +310,23 @@ fn draft_lines(
     )));
 }
 
-/// The master-password change prompt.
-fn master_password_lines(input: &str, chrome: &Chrome, lines: &mut Vec<Line<'static>>) {
+/// The master-password change prompt, which asks twice.
+fn master_password_lines(
+    stage: &PasswordEdit,
+    input: &str,
+    chrome: &Chrome,
+    lines: &mut Vec<Line<'static>>,
+) {
     let accent = ink(chrome.accent);
     lines.push(Line::from("Changing the vault master password".to_string()));
+    let which = match stage {
+        PasswordEdit::RotateCurrent => "Enter the CURRENT master password:",
+        PasswordEdit::RotateNew { .. } => "Enter the NEW master password:",
+    };
+    lines.push(Line::from(Span::styled(
+        which,
+        Style::default().fg(ink(chrome.warn)),
+    )));
     lines.push(Line::from(vec![
         Span::raw("Password: "),
         Span::styled(crate::fmt::mask_secret(input), Style::default().fg(accent)),

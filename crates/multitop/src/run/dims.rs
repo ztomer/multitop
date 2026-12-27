@@ -39,15 +39,33 @@ use crate::ui;
 pub(super) fn size_change<E>(
     query: Result<ratatui::layout::Size, E>,
     dims: &mut AgentDims,
-    panels: usize,
+    grid: Grid,
 ) -> Option<(u16, u16)> {
-    query.map_or(None, |size| dims.refresh(size, panels))
+    query.map_or(None, |size| dims.refresh(size, grid))
+}
+
+/// What the screen is divided into.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct Grid {
+    pub panes: usize,
+    /// The rows that the app's own notices take from the panes.
+    pub strip: u16,
+    /// The notices in the panes. They change no agent's size, but the frames in
+    /// those panes are rendered for what the notices leave.
+    pub in_panes: usize,
+}
+
+impl Grid {
+    fn dims(self, size: ratatui::layout::Size) -> (u16, u16) {
+        let height = size.height.saturating_sub(self.strip);
+        ui::agent_dims(ratatui::layout::Size { height, ..size }, self.panes)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct DimsInputs {
     size: (u16, u16),
-    panels: usize,
+    grid: Grid,
 }
 
 /// The agent render size, and the only thing allowed to publish it.
@@ -75,7 +93,7 @@ impl AgentDims {
     pub(super) fn new<E>(
         tx: watch::Sender<(u16, u16)>,
         query: &Result<ratatui::layout::Size, E>,
-        panels: usize,
+        grid: Grid,
     ) -> Self {
         let Ok(size) = *query else {
             let dims = *tx.borrow();
@@ -87,9 +105,9 @@ impl AgentDims {
         };
         let inputs = Some(DimsInputs {
             size: (size.width, size.height),
-            panels,
+            grid,
         });
-        let dims = ui::agent_dims(size, panels);
+        let dims = grid.dims(size);
         let _ = tx.send(dims);
         Self { inputs, dims, tx }
     }
@@ -108,19 +126,20 @@ impl AgentDims {
     pub(super) fn refresh(
         &mut self,
         size: ratatui::layout::Size,
-        panels: usize,
+        grid: Grid,
     ) -> Option<(u16, u16)> {
         let inputs = Some(DimsInputs {
             size: (size.width, size.height),
-            panels,
+            grid,
         });
         if inputs == self.inputs {
             return None;
         }
+        let in_panes = self.inputs.map_or(0, |was| was.grid.in_panes);
         self.inputs = inputs;
-        let dims = ui::agent_dims(size, panels);
+        let dims = grid.dims(size);
         if dims == self.dims {
-            return None;
+            return (in_panes != grid.in_panes).then_some(dims);
         }
         self.dims = dims;
         let _ = self.tx.send(dims);
@@ -133,6 +152,14 @@ mod tests {
 
     use super::*;
     use ratatui::layout::Size;
+
+    fn grid(panes: usize) -> Grid {
+        Grid {
+            panes,
+            strip: 0,
+            in_panes: 0,
+        }
+    }
 
     fn size(w: u16, h: u16) -> Size {
         Size {
@@ -147,7 +174,8 @@ mod tests {
     #[test]
     fn a_failed_first_query_keeps_what_was_already_published() {
         let (tx, rx) = watch::channel((100, 20));
-        let dims = AgentDims::new::<std::io::Error>(tx, &Err(std::io::Error::other("no ioctl")), 3);
+        let dims =
+            AgentDims::new::<std::io::Error>(tx, &Err(std::io::Error::other("no ioctl")), grid(3));
 
         assert_eq!(dims.current(), (100, 20), "the published size was replaced");
         assert_eq!(*rx.borrow(), (100, 20), "a value was published on failure");
@@ -162,7 +190,7 @@ mod tests {
     #[test]
     fn a_successful_first_query_publishes_and_records_it() {
         let (tx, rx) = watch::channel((0, 0));
-        let dims = AgentDims::new::<std::io::Error>(tx, &Ok(size(120, 40)), 2);
+        let dims = AgentDims::new::<std::io::Error>(tx, &Ok(size(120, 40)), grid(2));
 
         assert_eq!(dims.last_size(), Some((120, 40)));
         assert_eq!(dims.current(), ui::agent_dims(size(120, 40), 2));
@@ -172,10 +200,10 @@ mod tests {
     #[test]
     fn recomputing_from_unchanged_inputs_publishes_nothing() {
         let (tx, mut rx) = watch::channel((0, 0));
-        let mut dims = AgentDims::new::<std::io::Error>(tx, &Ok(size(120, 40)), 2);
+        let mut dims = AgentDims::new::<std::io::Error>(tx, &Ok(size(120, 40)), grid(2));
         rx.borrow_and_update();
 
-        assert_eq!(dims.refresh(size(120, 40), 2), None);
+        assert_eq!(dims.refresh(size(120, 40), grid(2)), None);
         assert!(
             !rx.has_changed().unwrap(),
             "an unchanged size was republished"
@@ -187,7 +215,7 @@ mod tests {
     #[test]
     fn inputs_that_change_without_changing_the_render_size_publish_nothing() {
         let (tx, mut rx) = watch::channel((0, 0));
-        let mut dims = AgentDims::new::<std::io::Error>(tx, &Ok(size(120, 40)), 2);
+        let mut dims = AgentDims::new::<std::io::Error>(tx, &Ok(size(120, 40)), grid(2));
         rx.borrow_and_update();
 
         // The grid quantises in principle, so a different terminal size can
@@ -200,7 +228,7 @@ mod tests {
             .find(|&(w, h)| ui::agent_dims(size(w, h), 2) == dims.current());
         if let Some((w, h)) = same {
             assert_eq!(
-                dims.refresh(size(w, h), 2),
+                dims.refresh(size(w, h), grid(2)),
                 None,
                 "a size that draws identically was republished"
             );
@@ -213,13 +241,38 @@ mod tests {
     #[test]
     fn a_changed_panel_count_republishes_without_any_resize() {
         let (tx, rx) = watch::channel((0, 0));
-        let mut dims = AgentDims::new::<std::io::Error>(tx, &Ok(size(120, 40)), 3);
+        let mut dims = AgentDims::new::<std::io::Error>(tx, &Ok(size(120, 40)), grid(3));
         let before = dims.current();
 
-        let after = dims.refresh(size(120, 40), 2);
+        let after = dims.refresh(size(120, 40), grid(2));
         assert_eq!(after, Some(ui::agent_dims(size(120, 40), 2)));
         assert_ne!(after.unwrap(), before);
         assert_eq!(*rx.borrow(), after.unwrap());
+    }
+
+    /// The app's notices take rows from every pane, and one host's from its own:
+    /// the first is a new size for the agents, the second only a new frame.
+    #[test]
+    fn notices_change_the_size_or_only_ask_for_new_frames() {
+        let (tx, mut rx) = watch::channel((0, 0));
+        let mut dims = AgentDims::new::<std::io::Error>(tx, &Ok(size(120, 40)), grid(2));
+        rx.borrow_and_update();
+        let in_panes = Grid {
+            in_panes: 1,
+            ..grid(2)
+        };
+        let same = dims.current();
+        assert_eq!(dims.refresh(size(120, 40), in_panes), Some(same));
+        assert!(!rx.has_changed().unwrap(), "no agent has a new size");
+
+        let strip = Grid {
+            strip: 3,
+            ..in_panes
+        };
+        let less = ui::agent_dims(size(120, 37), 2);
+        assert_eq!(dims.refresh(size(120, 40), strip), Some(less));
+        assert_eq!(*rx.borrow_and_update(), less);
+        assert_eq!(dims.last_size(), Some((120, 40)), "the terminal's own");
     }
 
     /// A transient `ioctl` failure while the user drags a window corner used
@@ -227,16 +280,20 @@ mod tests {
     #[test]
     fn a_failed_query_mid_session_is_survivable_rather_than_fatal() {
         let (tx, _rx) = watch::channel((0, 0));
-        let mut dims = AgentDims::new::<std::io::Error>(tx, &Ok(size(120, 40)), 3);
+        let mut dims = AgentDims::new::<std::io::Error>(tx, &Ok(size(120, 40)), grid(3));
         let before = dims.current();
 
         assert_eq!(
-            size_change(Err(std::io::Error::other("ioctl failed")), &mut dims, 3),
+            size_change(
+                Err(std::io::Error::other("ioctl failed")),
+                &mut dims,
+                grid(3)
+            ),
             None
         );
         assert_eq!(dims.current(), before, "the last known size was discarded");
 
         // And a successful query after it still recomputes.
-        assert!(size_change::<std::io::Error>(Ok(size(80, 24)), &mut dims, 3).is_some());
+        assert!(size_change::<std::io::Error>(Ok(size(80, 24)), &mut dims, grid(3)).is_some());
     }
 }

@@ -1,5 +1,6 @@
 use crate::app::App;
 use crate::app::{AppMode, VaultState};
+use crate::notices::{About, Level, Topic};
 impl App {
     /// Ask for the master password, if there is a locked vault to unlock.
     ///
@@ -27,7 +28,7 @@ impl App {
     /// prompt, since the bind needs the master password either way, and opens
     /// again when the bind succeeds.
     ///
-    /// Returns whether the prompt went up; with no vault, the panels say why.
+    /// Returns whether the prompt went up; with no vault, a notice says why.
     pub fn begin_biometric_bind(&mut self) -> bool {
         if self.vault.is_none() {
             self.note_no_vault("bind biometric unlock to");
@@ -41,9 +42,8 @@ impl App {
                     ..
                 }
         ) {
-            self.note_vault(
-                "The vault is busy: try `vault biometric` again once it settles.".to_string(),
-            );
+            let text = "The vault is busy: try `vault biometric` again once it settles.";
+            self.say_of_vault(Topic::Vault, Level::Warning, text);
             return false;
         }
         self.bump_vault_epoch();
@@ -113,29 +113,21 @@ impl App {
         }
     }
 
-    /// Tell every panel there is no vault to `action`, and how one comes to be:
-    /// a status with its setup action, not a modal about something else.
+    /// Say that there is no vault to `action`, and how one comes to be: a status
+    /// with its setup action, not a modal about something else.
     pub fn note_no_vault(&mut self, action: &str) {
-        self.note_vault(format!(
+        let text = format!(
             "No vault to {action}: one is created the first time a password is \
              saved (`add server` saves one)."
-        ));
+        );
+        self.say_of_vault(Topic::Vault, Level::Warning, text);
     }
 
-    /// Report a vault result to every panel, or, with no panel open to carry it,
-    /// hold it as the status note the empty view draws. A note appended to zero
-    /// panels reached no one: a user running a vault command from the palette
-    /// saw nothing (MON.VAULTNOTENOPANEL). A filter hiding every panel draws
-    /// the same empty view, so a note sent only to the hidden panels reached no
-    /// one either: it is held as the status note too (MON.VAULTNOTESNOPANEL2),
-    /// and still goes to the panels, which carry it once the filter clears.
-    pub fn note_vault(&mut self, line: String) {
-        let none_shown = self.filtered_indices().is_empty();
-        for p in &mut self.panels {
-            p.note(line.clone());
-        }
-        if none_shown {
-            self.status_note = Some(line);
+    /// The vault is open now, so what was said of a missing, busy or locked one
+    /// is no longer so.
+    pub(super) fn end_vault_status(&mut self) {
+        for about in [About::App, About::Settings] {
+            self.notices.end(&about, &Topic::Vault);
         }
     }
 
@@ -273,13 +265,13 @@ impl App {
         true
     }
 
-    pub(crate) fn report_rotation(&mut self, outcome: String) {
+    /// The change of the master password came to an end. The Settings screen may
+    /// have closed since, and then the panels' screen says it.
+    pub(crate) fn report_rotation(&mut self, level: Level, outcome: String) {
         if let Some(manager) = self.password_manager.as_mut() {
             manager.rotating = false;
-            manager.notice = Some(outcome);
-            return;
         }
-        self.note_vault(outcome);
+        self.say_in_settings(Topic::MasterPassword, level, outcome);
     }
 
     #[must_use]
@@ -313,11 +305,11 @@ impl App {
         // Say so rather than leaving the user believing the vault holds
         // passwords it never received.
         if failed > 0 {
-            let note = format!(
-                "\u{26a0} could not write {} to the new vault; still in the OS credential store.",
+            let text = format!(
+                "could not write {} to the new vault; still in the OS credential store.",
                 crate::fmt::counted(failed, "password")
             );
-            self.note_vault(note);
+            self.say_of_vault(Topic::VaultSeed, Level::Error, text);
         }
     }
 

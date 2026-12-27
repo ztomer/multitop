@@ -1,4 +1,4 @@
-use crate::app::App;
+use crate::app::{App, Overlay};
 use multitop_agent::palette_view::PaletteView;
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
@@ -341,6 +341,14 @@ pub fn keybar_line(
     Line::from(spans)
 }
 
+/// Whether the row shows the keys, and no prompt, question or way out.
+pub(super) fn is_keys(app: &App) -> bool {
+    app.overlay == Overlay::None
+        && !app.is_focused()
+        && !app.is_filtering()
+        && app.active_confirm().is_none()
+}
+
 /// What the keybar row should be right now: a confirm row for a quit or an
 /// upgrade when one is armed, the filter prompt while typing, and the ordinary
 /// keybar otherwise.
@@ -370,6 +378,15 @@ pub fn keybar_content(
             Span::styled("] close  ", label),
             Span::styled("Enter", key_hi),
             Span::styled(" run", label),
+        ]);
+    }
+    if matches!(app.overlay, Overlay::Notices { .. }) {
+        return Line::from(vec![
+            Span::styled("[", label),
+            Span::styled("Esc", key_hi),
+            Span::styled("] close, ends those read  ", label),
+            Span::styled("\u{2191} \u{2193}", key_hi),
+            Span::styled(" scroll", label),
         ]);
     }
     if app.is_focused() {

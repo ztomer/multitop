@@ -4,6 +4,7 @@
 
 use crate::app::App;
 use crate::app::{AppMode, VaultState};
+use crate::notices::{Level, Topic};
 use secrecy::ExposeSecret;
 use std::sync::Arc;
 
@@ -23,17 +24,12 @@ impl App {
             vault: unlocked,
             awaiting_biometric: false,
         };
+        self.end_vault_status();
         self.seed_vault_from_panels();
         self.vault_password_input.clear();
-        let note = "Vault created. Sudo passwords are now stored encrypted; \
+        let text = "Vault created. Sudo passwords are now stored encrypted; \
              unlock with Touch ID.";
-        // Said where the user is looking. Creating a vault starts in
-        // Server Settings, whose panel covers the whole screen, so a
-        // line appended to the panels behind it is a line nobody reads.
-        if let Some(manager) = self.password_manager.as_mut() {
-            manager.notice = Some(note.to_string());
-        }
-        self.note_vault(note.to_string());
+        self.say_of_vault(Topic::Vault, Level::Information, text);
         true
     }
 
@@ -71,10 +67,12 @@ impl App {
             vault: unlocked,
             awaiting_biometric: false,
         };
+        self.end_vault_status();
         // The unlock behind a `vault biometric` prompt runs only after the bind
         // succeeded, so arriving here with the flag set is the bind's report.
         if std::mem::take(&mut self.vault_bind_biometric) {
-            self.note_vault("Biometric unlock enabled for this vault.".to_string());
+            let text = "Biometric unlock enabled for this vault.";
+            self.say_of_vault(Topic::Vault, Level::Information, text);
         }
         // Reload vault passwords into panels now that the vault is
         // open — otherwise the upgrade view still says "will prompt"
@@ -116,7 +114,7 @@ impl App {
         // The vault key is unchanged by a rotation, so an unlocked
         // handle stays valid and any Secure Enclave wrapper still
         // decrypts. Only the password that unwraps it has moved.
-        self.report_rotation("Master password changed.".to_string());
+        self.report_rotation(Level::Information, "Master password changed.".to_string());
         true
     }
 
@@ -126,7 +124,10 @@ impl App {
         }
         // Said plainly, because the common cause is a mistyped current
         // password and the useful fact is that nothing changed.
-        self.report_rotation(format!("Master password NOT changed: {error}"));
+        self.report_rotation(
+            Level::Error,
+            format!("Master password NOT changed: {error}"),
+        );
         true
     }
 

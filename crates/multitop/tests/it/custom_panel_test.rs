@@ -31,7 +31,7 @@ impl Running {
             ..common::local_server("127.0.0.1")
         };
         let mut app = App::new(vec![server.clone()]);
-        open_custom(&mut app.panels[0]);
+        open_custom(&mut app, 0);
         let (size, dims) = watch::channel((203, 51));
         let (tx, rx) = mpsc::channel(64);
         let gen = app.panels[0].gen;

@@ -1,5 +1,6 @@
 use crate::app::App;
 use crate::config::{Origin, Server};
+use crate::notices::{Level, Topic};
 use crate::passwords::types::{PasswordAction, PasswordEdit, PasswordManager, ServerDraft};
 use crossterm::event::KeyCode;
 use secrecy::{ExposeSecret, SecretString};
@@ -64,15 +65,8 @@ fn answer_pending_delete(app: &mut App, key: KeyCode) -> PasswordAction {
     // not read" -- and this is that instance's surviving sibling.
     let confirmed = matches!(key, KeyCode::Char('y' | 'Y'));
     if !confirmed || idx >= app.panels.len() {
-        if let Some(m) = app.password_manager.as_mut() {
-            m.notice = Some("Removal cancelled.".to_string());
-        }
+        app.say_in_settings(Topic::ServerList, Level::Information, "Removal cancelled.");
         return PasswordAction::None;
-    }
-
-    let host = app.panels[idx].server.host.clone();
-    if let Some(m) = app.password_manager.as_mut() {
-        m.notice = Some(format!("Removed {host}."));
     }
     PasswordAction::RemoveServer { panel: idx }
 }
@@ -86,13 +80,13 @@ fn prompt_key(app: &mut App, key: KeyCode) -> PasswordAction {
         KeyCode::Esc => {
             manager.edit = None;
             manager.input.clear();
-            manager.notice = None;
         }
         KeyCode::Enter => {
             let typed = std::mem::take(&mut manager.input);
             let stage = manager.edit.take();
             if typed.is_empty() {
-                manager.notice = Some("Password was not changed.".to_string());
+                let text = "Password was not changed.";
+                app.say_in_settings(Topic::MasterPassword, Level::Information, text);
                 return PasswordAction::None;
             }
             match stage {
@@ -105,7 +99,6 @@ fn prompt_key(app: &mut App, key: KeyCode) -> PasswordAction {
                     manager.edit = Some(PasswordEdit::RotateNew {
                         current: SecretString::from(typed),
                     });
-                    manager.notice = Some("Enter the NEW master password:".to_string());
                 }
                 Some(PasswordEdit::RotateNew { current }) => {
                     return PasswordAction::RotateVaultPassword {
@@ -179,8 +172,8 @@ fn draft_key(app: &mut App, key: KeyCode) -> PasswordAction {
                     };
                 }
                 Err(error) => {
-                    manager.notice = Some(error);
                     manager.draft = Some(draft);
+                    app.say_in_settings(Topic::ServerList, Level::Error, error);
                 }
             }
         }
@@ -243,7 +236,7 @@ fn row_key(app: &mut App, key: KeyCode) -> PasswordAction {
         .iter()
         .all(|p| p.server.origin == Origin::CommandLine);
     if let Some(why) = not_ours_to_write(key, row, given) {
-        manager.notice = Some(why);
+        app.say_in_settings(Topic::ServerList, Level::Warning, why);
         return PasswordAction::None;
     }
 
@@ -252,7 +245,10 @@ fn row_key(app: &mut App, key: KeyCode) -> PasswordAction {
         // in the app. `e` used to close it -- the key that opens the panel is
         // not the key that closes it, and `e` is needed for Edit, which is the
         // one thing this list is for.
-        KeyCode::Esc | KeyCode::Char('q' | 'Q') => app.password_manager = None,
+        KeyCode::Esc | KeyCode::Char('q' | 'Q') => {
+            app.password_manager = None;
+            app.notices.end_read();
+        }
         KeyCode::Up | KeyCode::Char('k' | 'K') => {
             manager.selected = manager.selected.saturating_sub(1);
         }
@@ -275,34 +271,11 @@ fn row_key(app: &mut App, key: KeyCode) -> PasswordAction {
         // Not the length of the list: a file whose only entries are
         // `[[panels]]` does not load.
         KeyCode::Char('d' | 'D') if servers > 1 => {
-            let host = app
-                .panels
-                .get(manager.selected)
-                .map_or_else(String::new, |p| p.server.host.clone());
-            let selected = manager.selected;
-            // Applying the edit stops every run in flight -- the generations all
-            // move, so nothing could report on them afterwards anyway. That is
-            // an interrupted package transaction, and the operator is told
-            // before the key that does it, not after. Asked through the same
-            // method the quit path names its hosts with, so the two answers
-            // cannot drift apart.
-            let running = app.running_upgrade_hosts();
-            let notice = if running.is_empty() {
-                format!("Remove {host} from the configuration? [y] confirm  [Esc] cancel")
-            } else {
-                format!(
-                    "Remove {host}? This interrupts the upgrade running on {}. \
-                     [y] confirm  [Esc] cancel",
-                    running.join(", ")
-                )
-            };
-            if let Some(manager) = app.password_manager.as_mut() {
-                manager.pending_delete = Some(selected);
-                manager.notice = Some(notice);
-            }
+            manager.pending_delete = Some(manager.selected);
         }
         KeyCode::Char('d' | 'D') => {
-            manager.notice = Some("Cannot remove the last remaining server.".to_string());
+            let text = "Cannot remove the last remaining server.";
+            app.say_in_settings(Topic::ServerList, Level::Warning, text);
         }
         // Import from ~/.ssh/config. Additive only: see `config::merge_ssh_hosts`
         // for why nothing already configured is touched.
@@ -312,18 +285,40 @@ fn row_key(app: &mut App, key: KeyCode) -> PasswordAction {
         // and only when one is not already being changed.
         KeyCode::Char('r' | 'R') => {
             if manager.rotating {
-                manager.notice =
-                    Some("The master password is already being changed; one moment.".to_string());
+                let text = "The master password is already being changed; one moment.";
+                app.say_in_settings(Topic::MasterPassword, Level::Information, text);
             } else if app.vault.is_some() {
                 manager.edit = Some(PasswordEdit::RotateCurrent);
                 manager.input.clear();
-                manager.notice = Some("Enter the CURRENT master password:".to_string());
             } else {
-                manager.notice =
-                    Some("No vault to rotate; save a password to create one.".to_string());
+                let text = "No vault to rotate; save a password to create one.";
+                app.say_in_settings(Topic::MasterPassword, Level::Warning, text);
             }
         }
         _ => {}
     }
     PasswordAction::None
+}
+
+/// The question that a pending removal asks, while it is asked.
+///
+/// Applying the edit stops every run in flight -- the generations all move, so
+/// nothing could report on them afterwards anyway. That is an interrupted
+/// package transaction, and the operator is told before the key that does it,
+/// not after. Asked through the same method the quit path names its hosts with,
+/// so the two answers cannot drift apart.
+#[must_use]
+pub fn removal_question(app: &App) -> Option<String> {
+    let at = app.password_manager.as_ref()?.pending_delete?;
+    let host = &app.panels.get(at)?.server.host;
+    let running = app.running_upgrade_hosts();
+    Some(if running.is_empty() {
+        format!("Remove {host} from the configuration? [y] confirm  [Esc] cancel")
+    } else {
+        format!(
+            "Remove {host}? This interrupts the upgrade running on {}. \
+             [y] confirm  [Esc] cancel",
+            running.join(", ")
+        )
+    })
 }

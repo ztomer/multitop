@@ -86,29 +86,10 @@ pub fn visible(
 /// ring's slots are borrowed, not cloned. The windowing rule itself is
 /// `pane_window`, shared with `visible`.
 ///
-/// `tail` is the pane's notices, already wrapped. They go here rather than being
-/// left to `Panel::note`'s mode check because that check runs when the notice is
-/// *written* and this one runs when the pane is *drawn*, and the two modes need
-/// not agree: every startup notice is written in Monitor mode, so pressing `u`
-/// made them all disappear -- including the one that says the Upgrade pane's
-/// scrollback was clamped, which is about the very pane that was hiding it.
-///
-/// # `pinned` is a parameter, not `header.len()`
-///
-/// It was `header.len()`, and that was correct exactly as long as `header` held
-/// nothing but pinned content. The twenty-ninth pass then appended the *held*
-/// notices to it -- lines whose whole purpose is to be above the content and
-/// reached by scrolling -- and the clamp pinned them: the pane drew "1 earlier
-/// notice above" with that notice four rows higher, on screen. A label stating
-/// something the frame contradicts.
-///
-/// Measuring a slice is a derivation like any other, and it is only right while
-/// nothing else can get into the slice. The count comes from the one place that
-/// knows what it built.
+/// `tail` is the pane's notices, already wrapped. The whole header is pinned.
 #[must_use]
 pub fn visible_upgrade(
     header: &[String],
-    pinned: usize,
     body: &crate::panel::RingLines,
     tail: &[String],
     height: usize,
@@ -122,7 +103,7 @@ pub fn visible_upgrade(
     if total == 0 {
         return (Vec::new(), 0);
     }
-    let (pinned, start, end, badge) = pane_window(total, height, pinned, scroll_offset);
+    let (pinned, start, end, badge) = pane_window(total, height, header.len(), scroll_offset);
     // `height` is the caller's; a caller asking for a height larger than the
     // content must not make this reserve it.
     let mut out = Vec::with_capacity(height.min(total));
@@ -153,80 +134,6 @@ pub fn visible_upgrade(
         }
     }
     (out, badge)
-}
-
-/// The pane's notices, split into what it draws at rest and what it pushes
-/// above the content.
-///
-/// # Why a pane's notices need a bound at all
-///
-/// `MAX_NOTES` bounds how many notices a panel *keeps*, and its comment says the
-/// bound exists so a repeated one "cannot crowd out the pane it is drawn in".
-/// It could not do that. A pane's cost is in **wrapped lines**, and at forty
-/// columns one notice is four of them -- so four notices are sixteen rows, and
-/// in an eleven-row pane they were the entire pane. Rendered at 40x12 over a
-/// live monitor frame, not one line of the machine was on screen: no cpu, no
-/// memory, no load. A bound stated in one quantity to govern a different one,
-/// and converting between them needs the width, which `Panel` does not have.
-///
-/// # Why it is a split and not a truncation
-///
-/// Held-back notices go *above* the pane's content rather than being dropped,
-/// so `Home` still reaches every one of them -- that was the twenty-seventh
-/// pass's finding and it does not get to be undone by this one. What the two
-/// rules together give is: the newest notices and the content are both on screen
-/// at rest, a line says how many are above, and scrolling back finds them.
-///
-/// The share is half the pane, which is what `pane_window` already allows the
-/// pinned block, and for the same reason: the thing being announced must not
-/// displace the thing it is about. Whole notices only -- a notice cut in half is
-/// the defect the wrapping exists to prevent.
-pub fn notice_split(
-    notes: &[String],
-    target_cols: usize,
-    height: usize,
-) -> (Vec<String>, Vec<String>) {
-    if notes.is_empty() || target_cols == 0 {
-        return (Vec::new(), Vec::new());
-    }
-    let wrapped: Vec<Vec<String>> = notes
-        .iter()
-        .map(|note| crate::layout::wrap_words(note, target_cols))
-        .collect();
-
-    // Newest first, whole blocks only, until the next one would not fit.
-    let fit = |budget: usize| -> usize {
-        let mut used = 0;
-        let mut kept = 0;
-        for block in wrapped.iter().rev() {
-            if used + block.len() > budget {
-                break;
-            }
-            used += block.len();
-            kept += 1;
-        }
-        kept
-    };
-
-    let budget = (height / 2).max(1);
-    if fit(budget) == wrapped.len() {
-        return (Vec::new(), wrapped.into_iter().flatten().collect());
-    }
-    // Something is going above, so a row of the budget goes to saying so.
-    let kept = fit(budget.saturating_sub(1));
-    let split = wrapped.len() - kept;
-    let hidden = split;
-    let mut shown = crate::layout::wrap_words(
-        &format!(
-            "\u{2026} {} above",
-            crate::fmt::counted(hidden, "earlier notice")
-        ),
-        target_cols,
-    );
-    let mut iter = wrapped.into_iter();
-    let held: Vec<String> = iter.by_ref().take(split).flatten().collect();
-    shown.extend(iter.flatten());
-    (held, shown)
 }
 
 /// Rows an ordinary pane pins: row 0, which the host banner owns.
@@ -260,13 +167,6 @@ pub fn pane_lines(
     let Some(p) = app.panels.get(panel) else {
         return (Vec::new(), 0);
     };
-    // Composed here because here is the only place that knows the pane's width
-    // *and* its height -- see `notice_split` for why both are needed. One place
-    // for both panes; it was the ordinary pane's business alone, and the Upgrade
-    // pane consequently drew no notices at all.
-    //
-    // `held` goes above the pane's content, where scrolling back reaches it;
-    // `shown` goes below, where it is on screen at rest.
     // The run's pinned status line -- apt's progress bar -- takes the bottom
     // row and keeps it however the log scrolls, as it does on a terminal: the
     // tool drew it outside the scroll region precisely so it would stay put.
@@ -308,19 +208,15 @@ fn pane_body(
     target_cols: usize,
     scroll_offset: usize,
 ) -> (Vec<String>, usize) {
-    let (held, shown) = notice_split(&p.notes, target_cols, height);
+    // At the pane's end, whatever the view, and made here: only a frame knows
+    // the pane's width and height.
+    let notices = super::notices::pane_rows(app, panel, height, target_cols);
     if p.mode == crate::app::Mode::Upgrade {
-        let mut header = app.upgrade_pane_header(panel);
-        // Only the status block is pinned. The held notices go after it so they
-        // sit above the log, in the scrollable part -- which is the whole claim
-        // the "N earlier notices above" line makes.
-        let pinned = header.len();
-        header.extend(held);
+        let header = app.upgrade_pane_header(panel);
         visible_upgrade(
             &header,
-            pinned,
             &p.last_upgrade,
-            &shown,
+            &notices,
             height,
             target_cols,
             scroll_offset,
@@ -331,23 +227,14 @@ fn pane_body(
         // banner's and is kept as it is.
         let mut view = p.view.iter();
         let mut body: Vec<String> = view.next().cloned().into_iter().collect();
-        body.extend(held);
         body.extend(view.flat_map(|line| crate::prose::wrap_styled(line, target_cols)));
-        body.extend(shown);
+        body.extend(notices);
         visible(&body, height, ORDINARY_PINNED, target_cols, scroll_offset)
-    } else if held.is_empty() && shown.is_empty() {
+    } else if notices.is_empty() {
         visible(&p.view, height, ORDINARY_PINNED, target_cols, scroll_offset)
     } else {
-        // The clone is paid only when a notice exists, which is rare and never
-        // on the streaming path.
-        let mut body = Vec::with_capacity(p.view.len() + held.len() + shown.len());
-        // Row 0 is the banner's and must stay row 0, so the held block goes
-        // *after* it rather than at the front.
-        let mut view = p.view.iter().cloned();
-        body.extend(view.next());
-        body.extend(held);
-        body.extend(view);
-        body.extend(shown);
+        // The clone is paid only when a notice exists, which is rare.
+        let body = [p.view.as_slice(), &notices].concat();
         visible(&body, height, ORDINARY_PINNED, target_cols, scroll_offset)
     }
 }

@@ -167,6 +167,15 @@ Ops, Alerts and Upgrade need a live task behind them, so panels always reopen in
 Stats (or Graphs, if that is where they were) — a restarted Docker view would
 otherwise sit on "connecting..." with nothing behind it.
 
+## Notices
+
+What multitop itself has to say — a state file it could not write, a vault that is busy — stands once under the
+panels, whatever they show. What is about one host stands in that host's pane, and the result of something done in
+Settings on that screen. Each starts with a sign: `✗` an error, `⚠` a warning, `·` for information.
+
+A notice stays until it is read, until a newer one on the same matter takes its place, or until its cause is gone.
+Only whole notices are drawn, the most serious first; a row counts the ones that did not fit. **n** lists all of them.
+
 ## Keys
 
 | Key | Action |
@@ -181,6 +190,7 @@ otherwise sit on "connecting..." with nothing behind it.
 | **f** | Toggle the Fetch view |
 | **p** | The Ops view: health, cron, containers, the tunnel, the pools, the disk and alerts from each host's `mcp_host` |
 | **e** | Open Settings: servers, passwords, vault |
+| **n** | Every notice in full: what it is about, how serious it is and when it was said. Closing the list ends the ones it has shown to their end |
 | **/** | Filter the grid. Matches the host and user in every view, plus whatever the panes are showing right now: process names in **Stats** and **Graphs** (every process the host is running, not only the ones its table had room to draw), container names, images and status in **Docker**, the OS/kernel/model card in **Fetch**, check, job and container names and alert subjects (and why a session failed) in **Ops**, the log in **Update**. **Enter** keeps it, **ESC** clears it |
 | **1**–**9** | Select a panel |
 | **t** | Cycle the active theme |

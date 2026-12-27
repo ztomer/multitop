@@ -28,6 +28,22 @@ now, muted and without a bar, and sorts below a measured zero.
 The agent and multitop speak protocol 7 for this and for the temperatures below; an older agent is replaced at the
 first connection, as always.
 
+### Fixed — a notice is said once, and none is lost unread (MON.READINGS)
+
+What multitop has to say was a line in some panel. One about the app stood in every panel, a panel kept four and
+dropped the oldest unread, and the Settings screen glued two results of one key into one text. There is one list now.
+
+- A notice about the app stands once, under the panels; one about a host in its pane; the result of something done in
+  Settings on that screen, and under the panels when it comes, or is still unread, after that screen has closed.
+- **`n`** lists every notice in full, with what it is about, how serious it is and when it was said. Closing the list
+  ends the ones it has shown to their end.
+- A notice also ends when a newer one on the same matter takes its place or its cause is gone: a state file that can
+  be written again ends the error. An unread error only gives way to a newer error on the same matter.
+- Each starts with a sign, `✗`, `⚠` or `·`, and the most serious stand first. Where one does not fit whole, a row
+  counts it: `✗ 3 more notices  [N] read`.
+- Notices no longer push the processor and memory rows out of a pane: the frame is drawn for the rows that are left.
+- A low Settings screen keeps the question it asks, the answer to the last key and the row it is about.
+
 ### Fixed — time without a sample is a gap in the graphs, not closed up (MON.READINGS)
 
 A sample carries its time now. A lost link, a sleeping laptop and a figure that was not taken used to vanish from `G`

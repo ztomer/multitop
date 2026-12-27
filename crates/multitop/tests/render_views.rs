@@ -169,6 +169,8 @@ fn hosts(n: usize) -> Vec<Server> {
         .collect()
 }
 
+#[path = "render_views/notices.rs"]
+mod notices;
 #[path = "render_views/ops.rs"]
 mod ops_screen;
 #[path = "render_views/panels_row.rs"]
@@ -249,29 +251,11 @@ const SCREENS: &[Screen] = &[
         app.filter_query = "nothing-matches-this".to_string();
         app
     }},
-    // A pane carrying a startup notice, at every size.
-    //
-    // Nothing rendered this before. The notices are written during startup --
-    // the plaintext-password migration, a clamped `upgrade_history_lines`, an
-    // unreadable `state.toml` -- and every one of them used to be erased by the
-    // first agent frame, about a second later, because they were pushed into
-    // `view`, which the frame rebuilds. A screen that draws one is how that
-    // stays fixed.
-    Screen { name: "monitor-with-notice", build: |t| {
-        let mut app = base(2, t);
-        for p in &mut app.panels {
-            p.note(
-                "config: upgrade_history_lines = 0 would leave the Upgrade pane \
-                 with nothing to show; using 50 instead."
-                    .to_string(),
-            );
-        }
-        // The frame that used to wipe it.
-        for p in &mut app.panels {
-            p.show_last_frame(&multitop::palette_store::current());
-        }
-        app
-    }},
+    Screen { name: "monitor-with-notice", build: notices::app_after_a_frame },
+    Screen { name: "notice-app-3-hosts", build: notices::app_with_three_hosts },
+    Screen { name: "notices-five-one-host", build: notices::five_about_one_host },
+    Screen { name: "notices-list", build: notices::list },
+    Screen { name: "settings-two-results", build: notices::settings_two_results },
     Screen { name: "upgrade-ready", build: |t| {
         let mut app = base(2, t);
         app.panels[0].password_saved = true;
@@ -364,7 +348,6 @@ const SCREENS: &[Screen] = &[
         let mut app = settings(2, t);
         let m = app.password_manager.as_mut().unwrap();
         m.pending_delete = Some(0);
-        m.notice = Some("Remove web-01 from the configuration? [y] confirm  [Esc] cancel".to_string());
         app
     }},
     Screen { name: "settings-rotate-prompt", build: |t| {
@@ -373,7 +356,6 @@ const SCREENS: &[Screen] = &[
         let m = app.password_manager.as_mut().unwrap();
         m.edit = Some(PasswordEdit::RotateCurrent);
         m.input = "hunter2".to_string();
-        m.notice = Some("Enter the CURRENT master password:".to_string());
         app
     }},
     Screen { name: "vault-create-prompt", build: |t| {

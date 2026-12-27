@@ -14,10 +14,11 @@ use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
 
 use super::exec_runner::{exec_within, ExecAction};
-use crate::app::Msg;
+use crate::app::{App, Msg};
 use crate::config::{CustomCommand, Server, SHORT_PANEL_INTERVAL};
 use crate::fmt::error_line;
-use crate::panel::{Mode, Panel};
+use crate::notices::{Level, Topic};
+use crate::panel::Mode;
 use crate::ssh::STOP_GRACE;
 
 /// How long a run may take before it is ended, when its interval is shorter.
@@ -105,24 +106,27 @@ where
     }
 }
 
-/// Show a custom panel as a Fetch card, so it is there without `f`, and say
+/// Show a user's own panel as a Fetch card, so it is there without `f`, and say
 /// what its interval costs when that is under [`SHORT_PANEL_INTERVAL`]. The
 /// interval stays as the user wrote it. Any other panel is left alone.
 ///
 /// A notice, because every frame draws those: a line in the panel's body goes
 /// off the top when the command prints more than the pane holds.
-pub fn open_custom(panel: &mut Panel) {
-    let Some(custom) = &panel.server.custom_command else {
+pub fn open_custom(app: &mut App, panel: usize) {
+    let Some(p) = app.panels.get_mut(panel) else {
         return;
     };
-    let every = custom.every;
-    panel.mode = Mode::Fetch;
+    let Some(every) = p.server.custom_command.as_ref().map(|c| c.every) else {
+        return;
+    };
+    p.mode = Mode::Fetch;
     if every < SHORT_PANEL_INTERVAL {
         let secs = every.as_secs_f64();
         let starts = 60.0 / secs;
-        panel.note(format!(
+        let text = format!(
             "config: interval_s = {secs} starts this command up to {starts:.0} times a minute."
-        ));
+        );
+        app.say_of_host(panel, Topic::Interval, Level::Warning, text);
     }
 }
 

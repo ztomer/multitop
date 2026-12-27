@@ -46,7 +46,7 @@ impl App {
             alert_targets: Vec::new(),
             saved_filters: Vec::new(),
             kill_confirm: None,
-            status_note: None,
+            notices: crate::notices::Notices::default(),
             clipboard: crate::clipboard::Clipboard::default(),
             durability: crate::state::Durability::Sync,
         }
@@ -248,6 +248,7 @@ impl App {
         let mut cmds = Vec::with_capacity(self.panels.len());
         for i in 0..self.panels.len() {
             let gen = self.bump(i);
+            let dims = self.pane_dims(i, dims);
             let p = &mut self.panels[i];
             p.mode = Mode::Fetch;
             // Show cached data immediately if we have it; the spawned task refreshes.
@@ -273,6 +274,7 @@ impl App {
         let mut cmds = Vec::with_capacity(self.panels.len());
         for i in 0..self.panels.len() {
             let gen = self.bump(i);
+            let dims = self.pane_dims(i, dims);
             let p = &mut self.panels[i];
             p.mode = Mode::Docker;
             // Show cached data immediately if we have it; the spawned task refreshes.

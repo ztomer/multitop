@@ -38,7 +38,9 @@ pub(super) fn start_panels(
     let dims = *dims_rx.borrow();
     let cmds = app.reopen_views(dims);
     super::commands::execute_cmds(cmds, app, dims, tx, tasks);
-    app.panels.iter_mut().for_each(crate::tasks::open_custom);
+    for i in 0..app.panels.len() {
+        crate::tasks::open_custom(app, i);
+    }
 }
 
 /// Start one panel in a slot that held another: its old monitor and its old

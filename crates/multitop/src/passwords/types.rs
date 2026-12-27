@@ -97,7 +97,6 @@ pub struct PasswordManager {
     pub input: String,
     pub resume_upgrade: bool,
     pub draft: Option<ServerDraft>,
-    pub notice: Option<String>,
     /// Index awaiting confirmation for removal, if any.
     ///
     /// Deleting a server rewrites config.toml and cannot be undone, so it takes
@@ -144,7 +143,6 @@ impl PasswordManager {
             input: String::new(),
             resume_upgrade,
             draft: None,
-            notice: None,
             pending_delete: None,
             rotating: false,
         }

@@ -120,9 +120,16 @@ impl Started {
         std::fs::read_to_string(self.dir.path().join("config.toml")).unwrap()
     }
 
-    fn notice(&self) -> &str {
-        let manager = self.app.password_manager.as_ref();
-        manager.and_then(|m| m.notice.as_deref()).unwrap_or("")
+    /// What the Settings screen answers.
+    fn notice(&self) -> String {
+        let texts: Vec<&str> = self
+            .app
+            .notices
+            .all()
+            .iter()
+            .map(|n| n.text.as_str())
+            .collect();
+        texts.join("\n")
     }
 
     /// The hosts a restart without arguments shows, the notes still there.
@@ -277,7 +284,7 @@ async fn a_list_from_the_command_line_is_not_saved_over_the_files() {
             let mut m = Started::with(args).await;
             let shown = m.app.panels.len();
             m.press(&[KeyCode::Char(key)]);
-            let said = m.notice().to_string();
+            let said = m.notice();
             m.press(&[KeyCode::Char('x'), Y, ENTER]);
             assert_eq!(m.file(), FILE, "{args:?} {key:?}");
             assert_eq!(said, REFUSED, "{args:?} {key:?}");
