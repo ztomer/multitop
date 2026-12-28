@@ -305,15 +305,11 @@ pub fn render_alerts(
         return out;
     }
 
-    let cpu_alert = f64::from(cfg.cpu.unwrap_or(80));
-    let mem_alert = f64::from(cfg.mem.unwrap_or(85));
-    let disk_alert = f64::from(cfg.disk.unwrap_or(90));
+    let limits = crate::health::Limits::new(cfg.cpu, cfg.mem, cfg.disk);
     let columns = history.columns(ALERT_HISTORY_WINDOW_COLUMNS, now);
     let samples = figures(&columns, |s| {
-        let judged = [(s.cpu, cpu_alert), (s.mem, mem_alert), (s.disk, disk_alert)];
-        let measured = judged.iter().any(|(value, _)| value.is_some());
-        let over = |(value, alert): &(Option<f64>, f64)| value.is_some_and(|v| v >= *alert);
-        let breaching = cfg.vault_locked || judged.iter().any(over);
+        let measured = s.cpu.or(s.mem).or(s.disk).is_some();
+        let breaching = cfg.vault_locked || !limits.over(s.cpu, s.mem, s.disk).is_empty();
         measured.then_some(if breaching { 100.0 } else { 0.0 })
     });
     let n = samples.iter().flatten().count();

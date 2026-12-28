@@ -93,8 +93,8 @@ pub fn pct_u8(pct: f64) -> u8 {
 /// never for a figure that was not measured, whatever the line.
 #[must_use]
 pub fn reached(line: Option<u8>, pct: Option<f64>) -> Option<(u8, u8)> {
-    let (line, value) = (line?, pct_u8(pct?));
-    (value >= line).then_some((value, line))
+    let (line, value) = (line?, pct?);
+    crate::health::at_least(pct, f64::from(line)).then(|| (pct_u8(value), line))
 }
 
 /// Asynchronously dispatch metric breach notifications to all configured
@@ -221,6 +221,8 @@ mod tests {
         assert_eq!(reached(Some(80), Some(92.4)), Some((92, 80)));
         assert_eq!(reached(Some(80), Some(80.0)), Some((80, 80)));
         assert_eq!(reached(Some(80), Some(79.0)), None);
+        // Judged as the rest of the app judges it, not by the rounded figure.
+        assert_eq!(reached(Some(80), Some(79.6)), None);
         assert_eq!(reached(None, Some(100.0)), None);
         // A line at 0 is reached by every reading, and this is none.
         assert_eq!(reached(Some(0), None), None);

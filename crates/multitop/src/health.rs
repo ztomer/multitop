@@ -1,6 +1,7 @@
 //! Health score and alert checks per host.
 
 use crate::config::Config;
+use multitop_agent::proc::DISK_MOUNT;
 use multitop_agent::render::Snapshot;
 
 /// 0-100 health, where 100 is perfect.
@@ -43,9 +44,8 @@ pub fn health(snap: &Snapshot, cfg: &Config) -> Option<u8> {
 pub fn health_with_vault(snap: &Snapshot, cfg: &Config, vault_locked: bool) -> Option<u8> {
     let (cpu, mem, disk) = (snap.cpu_pct, snap.mem.pct, snap.disk.pct);
     cpu.or(mem).or(disk)?;
-    let cpu_alert = cfg.alert_cpu.unwrap_or(80);
-    let mem_alert = cfg.alert_mem.unwrap_or(85);
-    let disk_alert = cfg.alert_disk.unwrap_or(90);
+    let limits = Limits::of(cfg);
+    let (cpu_alert, mem_alert, disk_alert) = (limits.cpu, limits.mem, limits.disk);
 
     let mut score: i16 = i16::from(MAX_HEALTH);
 
@@ -88,25 +88,91 @@ pub fn health_with_vault(snap: &Snapshot, cfg: &Config, vault_locked: bool) -> O
 }
 
 /// Whether a figure was measured and reaches `line`.
-fn at_least(pct: Option<f64>, line: f64) -> bool {
+pub(crate) fn at_least(pct: Option<f64>, line: f64) -> bool {
     pct.is_some_and(|pct| pct >= line)
+}
+
+/// The percent at which each figure is over: the config's, else the defaults.
+#[derive(Clone, Copy)]
+pub(crate) struct Limits {
+    cpu: u8,
+    mem: u8,
+    disk: u8,
+}
+
+/// One figure that is over its limit.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct Over {
+    /// What it is, in the word a person reads.
+    pub what: &'static str,
+    /// Where a disk is mounted; nothing else has one.
+    pub mount: Option<&'static str>,
+    pub pct: f64,
+    pub limit: u8,
+}
+
+impl Over {
+    /// How much of the room above its limit is taken, 0 to 1: a disk at 98 of
+    /// 90 is worse than a processor at 85 of 80.
+    fn severity(&self) -> f64 {
+        let room = f64::from(100_u8.saturating_sub(self.limit)).max(1.0);
+        (self.pct - f64::from(self.limit)) / room
+    }
+}
+
+impl Limits {
+    pub(crate) fn new(cpu: Option<u8>, mem: Option<u8>, disk: Option<u8>) -> Self {
+        Self {
+            cpu: cpu.unwrap_or(80),
+            mem: mem.unwrap_or(85),
+            disk: disk.unwrap_or(90),
+        }
+    }
+
+    fn of(cfg: &Config) -> Self {
+        Self::new(cfg.alert_cpu, cfg.alert_mem, cfg.alert_disk)
+    }
+
+    /// Which of the three figures are over, the worst first. The one judge of
+    /// it: the terminal, its history of alerts, the API and the phone ask here.
+    pub(crate) fn over(self, cpu: Option<f64>, mem: Option<f64>, disk: Option<f64>) -> Vec<Over> {
+        let mut over: Vec<Over> = [
+            ("processor", None, cpu, self.cpu),
+            ("memory", None, mem, self.mem),
+            ("disk", Some(DISK_MOUNT), disk, self.disk),
+        ]
+        .into_iter()
+        .filter_map(|(what, mount, pct, limit)| {
+            let pct = pct.filter(|pct| at_least(Some(*pct), f64::from(limit)))?;
+            Some(Over {
+                what,
+                mount,
+                pct,
+                limit,
+            })
+        })
+        .collect();
+        over.sort_by(|a, b| b.severity().total_cmp(&a.severity()));
+        over
+    }
+}
+
+/// What of a snapshot is over its limit now, the worst first. A figure that was
+/// not measured is never in it.
+#[must_use]
+pub fn over(snap: &Snapshot, cfg: &Config) -> Vec<Over> {
+    Limits::of(cfg).over(snap.cpu_pct, snap.mem.pct, snap.disk.pct)
 }
 
 /// Whether a snapshot breaches any configured threshold.
 #[must_use]
 pub fn is_breaching(snap: &Snapshot, cfg: &Config) -> bool {
-    is_breaching_with_vault(snap, cfg, false)
+    !over(snap, cfg).is_empty()
 }
 
 #[must_use]
 pub fn is_breaching_with_vault(snap: &Snapshot, cfg: &Config, vault_locked: bool) -> bool {
-    let cpu_alert = cfg.alert_cpu.unwrap_or(80);
-    let mem_alert = cfg.alert_mem.unwrap_or(85);
-    let disk_alert = cfg.alert_disk.unwrap_or(90);
-    at_least(snap.cpu_pct, f64::from(cpu_alert))
-        || at_least(snap.mem.pct, f64::from(mem_alert))
-        || at_least(snap.disk.pct, f64::from(disk_alert))
-        || vault_locked
+    vault_locked || is_breaching(snap, cfg)
 }
 
 #[cfg(test)]
@@ -158,6 +224,44 @@ mod tests {
         assert!(is_breaching(&snap(10.0, 90, 10), &cfg()));
         assert!(is_breaching(&snap(10.0, 10, 95), &cfg()));
         assert!(!is_breaching(&snap(10.0, 10, 10), &cfg()));
+    }
+
+    #[test]
+    fn what_is_over_is_named_with_its_limit_the_worst_first() {
+        let names =
+            |s: &Snapshot, c: &Config| -> Vec<&str> { over(s, c).iter().map(|o| o.what).collect() };
+        assert_eq!(over(&snap(79.9, 84, 89), &cfg()), []);
+        let at_the_line = names(&snap(80.0, 85, 90), &cfg());
+        assert_eq!(at_the_line, ["processor", "memory", "disk"]);
+        // 98 of 90 has taken more of the room left than 85 of 80.
+        let s = snap(85.0, 10, 98);
+        let disk = Over {
+            what: "disk",
+            mount: Some("/"),
+            pct: 98.0,
+            limit: 90,
+        };
+        assert_eq!(over(&s, &cfg())[0], disk);
+        assert_eq!(names(&s, &cfg()), ["disk", "processor"]);
+        // The config's own line, one with no room above it too.
+        let own = Config {
+            alert_cpu: Some(100),
+            alert_mem: Some(5),
+            ..cfg()
+        };
+        assert_eq!(names(&snap(100.0, 50, 10), &own), ["memory", "processor"]);
+        assert_eq!(names(&snap(99.9, 4, 10), &own), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn a_figure_that_was_not_measured_is_never_over() {
+        let mut s = snap(99.0, 99, 99);
+        s.mem = Usage::default();
+        let what: Vec<_> = over(&s, &cfg()).iter().map(|o| o.what).collect();
+        assert_eq!(what, ["processor", "disk"]);
+        s.cpu_pct = None;
+        s.disk = Usage::default();
+        assert_eq!(over(&s, &cfg()), []);
     }
 
     #[test]

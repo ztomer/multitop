@@ -9,6 +9,10 @@
 
 use crate::proc::Usage;
 
+/// The one filesystem that is read, by its mount.
+pub const DISK_MOUNT: &str = "/";
+const DISK_PATH: &std::ffi::CStr = c"/";
+
 /// `(total, available)` bytes of the filesystem holding `path`. A `CStr`, so
 /// asking costs no allocation: the root is asked every tick.
 #[cfg(unix)]
@@ -40,7 +44,7 @@ pub const fn statvfs_bytes(_path: &std::ffi::CStr) -> Option<(u64, u64)> {
 
 #[must_use]
 pub fn get_disk() -> Usage {
-    if let Some((total, free)) = statvfs_bytes(c"/") {
+    if let Some((total, free)) = statvfs_bytes(DISK_PATH) {
         Usage::new(total, total.saturating_sub(free))
     } else {
         Usage::default()

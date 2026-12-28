@@ -20,14 +20,15 @@ use axum::{
     routing::get,
     Router,
 };
-use serde::Serialize;
 use tokio::sync::RwLock;
 
 use crate::config::Server;
-use crate::health;
 use crate::history::History;
 use multitop_agent::proto::Payload;
 use multitop_agent::render::Snapshot;
+
+mod hosts;
+use hosts::{health_of, hosts_of};
 
 /// Shared live state, updated by the same per-host monitor tasks as the TUI.
 ///
@@ -112,27 +113,6 @@ async fn require_token(State(state): State<AppState>, req: Request, next: Next) 
     }
 }
 
-#[derive(Serialize)]
-struct HostInfo {
-    host: String,
-    /// The machine's name from the config (`name = "gallery"`), when it has one.
-    name: Option<String>,
-    port: u16,
-    user: String,
-    has_snapshot: bool,
-    /// 0-100, and ABSENT until the host has been read: a score for nothing
-    /// measured would read as a perfect one.
-    health: Option<u8>,
-    /// Past a configured alert threshold, as `/api/health` counts it; `false`
-    /// until the host has been read (`has_snapshot` says which).
-    breaching: bool,
-    /// Whether the link to its agent stands now. A host that was read and
-    /// then lost keeps its last reading and is `false`. One whose first
-    /// connection is still being made is `true` with no snapshot: nothing says
-    /// it is down, and the phone would draw it as a fault.
-    reachable: bool,
-}
-
 async fn index() -> Html<&'static str> {
     Html(
         r#"<!doctype html><html><head><meta charset="utf-8"><title>multitop</title>
@@ -143,51 +123,6 @@ async fn index() -> Html<&'static str> {
 <p>Every <code>/api</code> request needs <code>Authorization: Bearer &lt;token&gt;</code>.</p>
 </body></html>"#,
     )
-}
-
-/// `/api/hosts` as read from one `live`.
-fn hosts_of(state: &AppState, live: &LiveState) -> Vec<HostInfo> {
-    state
-        .servers
-        .iter()
-        .map(|s| {
-            let snap = live.snapshots.get(&s.host);
-            HostInfo {
-                host: s.host.clone(),
-                name: s.name.clone(),
-                port: s.port,
-                user: s.user.clone(),
-                has_snapshot: snap.is_some(),
-                health: snap.and_then(|sn| health::health(sn, &state.config)),
-                breaching: snap.is_some_and(|sn| health::is_breaching(sn, &state.config)),
-                reachable: live.linked.contains(&s.host)
-                    || (snap.is_none() && !live.errors.contains_key(&s.host)),
-            }
-        })
-        .collect()
-}
-
-/// `/api/health` as read from one `live`: the server's own count.
-fn health_of(state: &AppState, live: &LiveState) -> serde_json::Value {
-    let mut total = 0;
-    let mut breaching = 0;
-    let mut unread = 0;
-    for s in &state.servers {
-        total += 1;
-        match live.snapshots.get(&s.host) {
-            Some(sn) if health::is_breaching(sn, &state.config) => breaching += 1,
-            Some(sn) if health::health(sn, &state.config).is_some() => {}
-            // Not read yet, or read with no figure in it: neither healthy nor
-            // breaching, and said so.
-            _ => unread += 1,
-        }
-    }
-    serde_json::json!({
-        "total": total,
-        "breaching": breaching,
-        "healthy": total - breaching - unread,
-        "unread": unread,
-    })
 }
 
 async fn api_hosts(State(state): State<AppState>) -> impl IntoResponse {

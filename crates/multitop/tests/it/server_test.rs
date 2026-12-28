@@ -47,6 +47,7 @@ fn test_state(token: &str) -> (AppState, multitop::server::SharedState) {
     let mut hist = History::default();
     hist.record(&snap, std::time::SystemTime::UNIX_EPOCH);
     live.snapshots.insert("test-host".to_string(), snap);
+    live.linked.insert("test-host".to_string());
     live.histories.insert("test-host".to_string(), hist);
     live.errors
         .insert("err-host".to_string(), "ssh connect error".to_string());

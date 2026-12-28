@@ -286,7 +286,7 @@ pub fn get_net() -> NetTotals {
     net_from("/proc/net/dev").unwrap_or_else(crate::sys::get_net_macos)
 }
 
-pub use crate::proc_disk::{get_disk, statvfs_bytes};
+pub use crate::proc_disk::{get_disk, statvfs_bytes, DISK_MOUNT};
 
 /// One row of the process table. `Copy`: the name is inline (`ProcName`), so
 /// the rows a tick sends are refilled in place with no heap work.

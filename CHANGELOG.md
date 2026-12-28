@@ -64,6 +64,22 @@ and `H`, and the curve before and after was joined as if nothing had happened.
 - `reachable` in `/api/hosts` and `/api/overview` turns `false` when the link is lost. It stayed `true` for ever after
   one reading.
 
+### Changed — the phone names what is over, and shows the hosts first (MON.READINGS)
+
+A host in trouble read `breaching, health 40/100` on the phone, never which of its figures it was, and the
+certificate's fingerprint stood above the hosts every time the app was opened.
+
+- A host's row names what is over its limit, the worst first: `db-02: processor 97%, memory 96% and 1 more`. A disk
+  has its mount: `web-01: disk (/) 94%`. A server older than this one is still worded as before.
+- The hosts stand first. The fingerprint is behind **Pairing details**, in full. Right after a pairing it stands first
+  until you say that it is the same.
+- `/api/hosts` and `/api/overview` have it as `over`: `what`, `mount`, `pct` and `limit` of each. It is empty for a
+  host whose link is down, and so is `breaching` false: its last reading says nothing of now.
+- `/api/health` counts such a host as `unread`, no longer as healthy or breaching, and has a new count,
+  `unreachable`. The phone's first line says `1 unreachable` where a lost host was counted as healthy.
+- One function judges what is over. An alert was sent at 79.6% for a line of 80, where nothing else in the app called
+  that over.
+
 ### Fixed — a core's temperature is that core's (MON.READINGS)
 
 - On Linux the first sensor of any device was taken for core 0, a disk's too, and then shown for every core without
