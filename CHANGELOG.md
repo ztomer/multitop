@@ -138,6 +138,13 @@ A cut or doubled paste was answered with a piece of itself, which could be a pie
 lengths crashed the app; it gets the same sentence. `multitop --serve` no longer repeats a piece of a hand-written
 token either.
 
+### Changed — the Android check shares the everyday build's libraries (MON.ONEBUILDSET)
+
+The guarded multitop the phone's end-to-end test drives had a cargo profile of its own, and with it a second copy of
+all 242 libraries. It is built with the dev profile now, in the same build folder, and is written to
+`target/android-e2e/`: 3 units compiled where it was 256, and 0.6 GB less for each checkout. `target/debug/multitop`
+stays the plain build, also when the check is stopped halfway. An old `target/e2e/` can be deleted.
+
 ## v0.73.0 — Saving servers in Settings leaves panels, hidden rows and command-line hosts alone, and a push builds less _(2026-12-23)_
 
 ### Fixed — Settings no longer writes hosts from the command line into the config file (MON.SAVECLIHOSTS)

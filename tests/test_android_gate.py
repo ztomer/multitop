@@ -10,7 +10,9 @@ red gate that says how to install it -- never a silent skip.
 import json
 import os
 import shutil
+import signal
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -30,10 +32,12 @@ def _goh() -> str:
     raise AssertionError("no gates_of_heck checkout (GOH_DIR) -- the gate sources its tui/lib.sh")
 
 
-def _proc(argv: list[str], env: dict[str, str] | None = None, timeout: int = 60) -> subprocess.CompletedProcess:
+def _proc(
+    argv: list[str], env: dict[str, str] | None = None, timeout: int = 60, cwd: Path = ROOT
+) -> subprocess.CompletedProcess:
     return subprocess.run(
         argv,
-        cwd=ROOT,
+        cwd=cwd,
         env=env,
         capture_output=True,
         text=True,
@@ -99,6 +103,10 @@ def test_the_coverage_floor_is_one_whole_number_and_the_roadmap_records_it():
 # compiler-artifact line of --message-format=json.
 
 _FAKE_CARGO = """#!/bin/sh
+if [ "$1" = metadata ]; then
+    printf '%s\\n' '{meta}'
+    exit 0
+fi
 printf '%s\\n' "$*" >"$(dirname "$0")/argv"
 printf '%s\\n' '{line}'
 """
@@ -120,7 +128,8 @@ def _fake_cargo(tmp_path: Path, features: list[str]) -> Path:
         "executable": str(exe),
     }
     cargo = tmp_path / "cargo"
-    cargo.write_text(_FAKE_CARGO.format(line=json.dumps(line)))
+    meta = {"target_directory": "/w/target", "build_directory": "/cache/w"}
+    cargo.write_text(_FAKE_CARGO.format(line=json.dumps(line), meta=json.dumps(meta)))
     cargo.chmod(0o755)
     return cargo
 
@@ -132,9 +141,12 @@ def test_the_end_to_end_binary_is_built_with_the_test_suite_guard(tmp_path):
     _check(proc.stdout.strip().splitlines()[-1] == str(tmp_path / "multitop"), proc.stdout)
     argv = (tmp_path / "argv").read_text().split()
     _check(argv[argv.index("--features") + 1] == "test-suite", str(argv))
-    # Its own profile: the guarded binary never replaces target/debug/multitop,
-    # which a person runs by hand and the pytest step drives.
-    _check(argv[argv.index("--profile") + 1] == "e2e", str(argv))
+    # Its own target dir: the guarded binary never replaces target/debug/multitop, which a person
+    # runs by hand and the pytest step drives. The everyday build's profile and build dir, so its
+    # libraries are not compiled a second time (MON.ONEBUILDSET).
+    _check(argv[argv.index("--target-dir") + 1] == "/w/target/android-e2e", str(argv))
+    _check(argv[argv.index("--config") + 1] == 'build.build-dir="/cache/w"', str(argv))
+    _check("--profile" not in argv and "--release" not in argv, str(argv))
 
 
 def test_a_planted_unguarded_end_to_end_binary_is_refused(tmp_path):
@@ -145,6 +157,71 @@ def test_a_planted_unguarded_end_to_end_binary_is_refused(tmp_path):
     _check(proc.returncode != 0, out)
     _check("without the test-suite feature" in out, out)
     _check(str(tmp_path / "multitop") not in proc.stdout, out)
+
+
+# A workspace of monitor's shape, small enough to build with the real cargo: `multitop` prints
+# whether it carries the guard, and its library stands for the 240 the real one links.
+_SMALL_WORKSPACE = {
+    "Cargo.toml": '[workspace]\nresolver = "2"\nmembers = ["multitop", "library"]\n',
+    "library/Cargo.toml": '[package]\nname = "library"\nversion = "0.1.0"\nedition = "2021"\n',
+    "library/src/lib.rs": 'pub const GUARDED: &str = "guarded";\n',
+    "multitop/Cargo.toml": (
+        '[package]\nname = "multitop"\nversion = "0.1.0"\nedition = "2021"\n'
+        '[dependencies]\nlibrary = { path = "../library" }\n[features]\ntest-suite = []\n'
+    ),
+    "multitop/src/main.rs": (
+        'fn main() {\n    println!("{}", if cfg!(feature = "test-suite") { library::GUARDED } else { "plain" });\n}\n'
+    ),
+}
+
+# The real cargo, its build output kept beside this file. `halfway` ends the script that asked, with
+# the signal nothing can clean up after, once cargo has written the guarded program.
+_STOPPING_CARGO = """#!/bin/sh
+[ "$1" = build ] || exec '{cargo}' "$@"
+'{cargo}' "$@" >"$0.out"
+code=$?
+{halfway}
+cat "$0.out"
+exit $code
+"""
+
+
+@pytest.mark.parametrize("stopped", [True, False])
+def test_the_everyday_program_is_never_the_guarded_one(tmp_path, stopped):
+    """Before, during and after the guarded build, target/debug/multitop is the file `cargo build`
+    wrote, and the guarded build compiles no library of its own (MON.ONEBUILDSET)."""
+    real = shutil.which("cargo")
+    _check(real, "no cargo on PATH")
+    tree = tmp_path / "tree"
+    for name, text in _SMALL_WORKSPACE.items():
+        path = tree / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    cargo = tmp_path / "cargo"
+    cargo.write_text(_STOPPING_CARGO.format(cargo=real, halfway="kill -9 $PPID" if stopped else ""))
+    cargo.chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k not in ("CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR")}
+    env |= {"CARGO_BUILD_BUILD_DIR": str(tmp_path / "build"), "MONITOR_ANDROID_CARGO": str(cargo)}
+
+    def run(*argv: str) -> subprocess.CompletedProcess:
+        return _proc(list(argv), env, timeout=300, cwd=tree)
+
+    built = run(str(real), "build", "-p", "multitop")
+    _check(built.returncode == 0, built.stderr)
+    everyday = tree / "target" / "debug" / "multitop"
+    before = (everyday.stat().st_ino, everyday.stat().st_mtime_ns, everyday.read_bytes())
+
+    guarded = run(sys.executable, str(ROOT / "tools" / "android_e2e_binary.py"))
+    _check((guarded.returncode == -signal.SIGKILL) == stopped, guarded.stdout + guarded.stderr)
+    made = [json.loads(line) for line in Path(f"{cargo}.out").read_text().splitlines()]
+    fresh = {m["target"]["name"]: m["fresh"] for m in made if m["reason"] == "compiler-artifact"}
+    _check(fresh == {"library": True, "multitop": False}, str(fresh))
+
+    after = (everyday.stat().st_ino, everyday.stat().st_mtime_ns, everyday.read_bytes())
+    _check(after == before, "the guarded build replaced target/debug/multitop")
+    _check(run(str(everyday)).stdout == "plain\n", "target/debug/multitop is the guarded build")
+    if not stopped:
+        _check(run(guarded.stdout.strip()).stdout == "guarded\n", guarded.stdout)
 
 
 def test_the_plain_build_build_sh_makes_has_no_test_suite_feature():
