@@ -222,6 +222,46 @@ async fn a_new_vault_that_cannot_hold_the_session_passwords_says_so() {
     );
 }
 
+/// The credential store takes a password and gives it back, and the vault does
+/// neither: that is an error, in words that name the vault.
+#[tokio::test]
+async fn a_vault_that_keeps_or_misses_a_password_is_an_error() {
+    let _g = isolate().await;
+    let dir = tempfile::tempdir().unwrap();
+    let vault_path = dir.path().join("vault.bin");
+    let vault = multitop_vault::Vault::new(multitop::vault::config_for(vault_path));
+    vault.initialize(MASTER).expect("initialise");
+    let mut app = App::new(vec![test_server("alpha")]);
+    app.vault_state = VaultState::Unlocked {
+        vault: Box::new(vault.unlock_with_password(MASTER).expect("unlock")),
+        awaiting_biometric: false,
+    };
+    multitop::passwords::open(&mut app, 0, false);
+    let (tx, _rx) = mpsc::channel::<Msg>(16);
+    let mut tasks = Tasks::new(1);
+    let save = || multitop::passwords::PasswordAction::Save {
+        panel: 0,
+        password: "hunter2".into(),
+        resume_upgrade: false,
+    };
+    let delete = multitop::passwords::PasswordAction::Delete { panel: 0 };
+    multitop::password_actions::apply(save(), &mut app, (80, 24), &tx, &mut tasks);
+    assert_eq!(
+        app.notices.all()[0].level,
+        multitop::notices::Level::Information
+    );
+
+    // The file the vault writes to is gone, as in the test above.
+    std::fs::remove_dir_all(dir.path()).unwrap();
+    std::fs::write(dir.path(), b"now a file, not a directory").unwrap();
+    for (action, names) in [(save(), "NOT to the vault"), (delete, "NOT from the vault")] {
+        multitop::password_actions::apply(action, &mut app, (80, 24), &tx, &mut tasks);
+        let last = app.notices.all().last().unwrap();
+        assert!(last.text.contains(names), "{}", last.text);
+        assert_eq!(last.level, multitop::notices::Level::Error);
+    }
+}
+
 // ------------------------------------------------------------------ filter
 
 #[tokio::test]
