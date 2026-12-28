@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::RwLock;
 
-use keyring::{Entry, Error};
+use multitop_vault::credential_store::{self, Entry, Error};
 
 use crate::config::Server;
 
@@ -145,7 +145,7 @@ pub fn same_credential(a: &Server, b: &Server) -> bool {
 }
 
 fn entry(server: &Server) -> Result<Entry, String> {
-    Entry::new(SERVICE, &account(server)).map_err(|error| error.to_string())
+    credential_store::entry(SERVICE, &account(server)).map_err(|error| error.to_string())
 }
 
 /// Read a password for one server. A missing or locked credential store is not
@@ -237,6 +237,23 @@ pub fn delete(server: &Server) -> Result<(), String> {
 mod tests {
 
     use super::*;
+
+    /// A password saved by an earlier release is found by these two names. The mock stands in for
+    /// the store's calls, not for the naming, so the names are read here; the Keychain is not.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_password_is_kept_under_the_program_and_the_account() {
+        let server = Server {
+            host: "198.51.100.5".into(),
+            port: 22,
+            user: "me".into(),
+            ..Server::blank(crate::config::Origin::Servers)
+        };
+        let named = format!("{:?}", entry(&server).unwrap());
+        assert!(named.contains("service: \"multitop\""), "{named}");
+        let account = "account: \"me@198.51.100.5:22\"";
+        assert!(named.contains(account), "{named}");
+    }
 
     #[test]
     fn test_mock_keychain_operations() {

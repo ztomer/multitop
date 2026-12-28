@@ -22,13 +22,7 @@ workspace = true
 # line, so pinning sha2 without it, or it without sha2, is a lockfile that
 # resolves and a tree that does not build.
 #
-# NOT the whole tree, and worth not pretending otherwise. `sha2 0.10.9` and
-# `digest 0.10.7` are still in the lockfile, and the holder is neither of ours:
-# `cargo tree --target all -i digest@0.10.7` names `secret-service 5.1.0`,
-# reached through `keyring -> zbus-secret-service-keyring-store`. Transitive,
-# Linux-only, and not movable from here. So this commit ends OUR half of the
-# duplicate -- `goh.sh deps` reports no dependency pinned below the graph -- and
-# the 0.10 generation survives in the tree until keyring moves.
+# secret-service 6 (Linux) is on it too: no 0.10 generation is left in the lockfile.
 aes-gcm = "0.11"
 argon2 = "0.6"
 ed25519-dalek = { version = "3.0", features = ["zeroize"] }
@@ -49,8 +43,10 @@ thiserror = "2.0"
 hex = "0.4"
 fs2 = "0.4"
 
-# Keychain (unified on keyring 4 with multitop; one major per workspace)
-keyring = { version = "4", default-features = true }
+# The credential store (src/credential_store.rs), for this crate and for multitop. keyring 4 is the
+# same core over the same stores, but it asks for the Linux store at ^1, which is on zbus 5; so the
+# core and each system's store are named here, the stores in the tables below (MON.ZBUSADVISORY).
+keyring-core = "1.1"
 
 # Platform-specific
 #
@@ -62,6 +58,7 @@ keyring = { version = "4", default-features = true }
 # never calls a line of zbus -- went red with it. The sources were always gated
 # (`fprintd.rs`, `secure_enclave.rs`); now the dependency graph says the same.
 [target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
 security-framework = "3.7"
 security-framework-sys = "2.17"
 # secure_enclave's bioutil probe is its only user here: declared for Linux it is an unused
@@ -70,24 +67,14 @@ security-framework-sys = "2.17"
 multitop-spawn = { path = "../spawn" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# 5, and one manifest line: every call this crate makes through zbus --
-# `Connection::system`, the four-argument `Proxy::new`, `call_method`,
-# `Message::body().deserialize()`, and the
-# `DeserializeOwned + zbus::zvariant::Type` bound on the reply helper --
-# compiles against 5.19.0 unchanged. Verified by compiling the module's
-# whole zbus surface in a scratch crate against 5.19.0 with this exact
-# feature set, on 2026-10-05, rather than by reading a migration guide.
+# Not under 6.9: before it one message with an unknown header field, from any local program, ends the
+# connection (RUSTSEC-2026-0724). `tokio` runs fprintd.rs's connection on multitop's runtime. The
+# store below leaves zbus's own runtime on beside it, for a password read where no tokio runtime is.
 #
-# It also drops a hash crate we did not choose: zbus 4 held `sha1`, and with
-# it `rand 0.8` whose only parent in the tree was zbus 4. zbus 5.19 pulls in no
-# hash crate at all. What survives of the 0.10 generation is `secret-service`'s,
-# not ours -- see the sha2 note above.
-#
-# What is NOT verified here: the Linux BUILD of this crate. `fprintd.rs` is
-# `#[cfg(target_os = "linux")]`, so no macOS gate compiles it, and the
-# fingerprint DAEMON cannot be exercised without hardware. CI's ubuntu
-# jobs are what check that this compiles for the platform that ships it.
-zbus = { version = "5", features = ["tokio"] }
+# No macOS gate compiles this table: tools/lint_linux.sh does, in a container. The fingerprint
+# daemon itself cannot be exercised without hardware.
+zbus = { version = "6.9", default-features = false, features = ["proxy", "tokio"] }
+zbus-secret-service-keyring-store = { version = "2", features = ["crypto-rust"] }
 # tokio's timer is the fprintd poll's only use of tokio in the library, and
 # fprintd.rs is Linux-only, so tokio is a Linux dependency. Declared for every
 # target it was unused on macOS, which cargo 1.100's unused-dependency lint
@@ -104,6 +91,7 @@ libc = "0.2"
 # Windows (MON.WINDOWS, best effort, untested): VirtualLock/VirtualUnlock for mlock.rs.
 # 0.101 is the version dirs already resolves to; tokio, mio and socket2 still hold 0.61.
 [target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = "1"
 windows-sys = { version = "0.101", features = ["Win32_System_Memory"] }
 
 [dev-dependencies]

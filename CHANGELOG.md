@@ -9,6 +9,13 @@ Entries from v0.34.2 to v0.46.2 are short: they were written from git history on
 
 ## Unreleased
 
+### Fixed — on Linux another program can no longer cut multitop off from the password store (MON.ZBUSADVISORY)
+
+The library that speaks D-Bus stopped reading at a message with a header field it did not know, so any local program
+could end multitop's connection to the system's password store and the fingerprint reader (RUSTSEC-2026-0724). It is
+zbus 6.9.0 now, with the password store's library on the same release; 22 packages fewer are in the build. Saved passwords
+are found as before, on Linux and on the Mac, where nothing of this is built.
+
 ### Fixed — a figure that was not taken shows `--`, never 0 (MON.READINGS)
 
 A container whose stats call failed read `0.0%` and `0B`, a Mac that refused its memory statistics read 0% used, and

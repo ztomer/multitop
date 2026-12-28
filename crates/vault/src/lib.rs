@@ -8,6 +8,7 @@
 #![deny(clippy::print_stdout, clippy::print_stderr, clippy::dbg_macro)]
 
 pub mod api;
+pub mod credential_store;
 pub mod crypto;
 pub mod format;
 pub mod fprintd;

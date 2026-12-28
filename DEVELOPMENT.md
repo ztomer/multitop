@@ -209,12 +209,15 @@ silently -- they had, for long enough to drift a whole zbus major version, while
 CI was failing earlier for an unrelated reason and never reached them.
 
 CI builds them now, and that is the real gate. To check before pushing, without
-waiting for a CI round trip: `cargo check` does not link, so a stub `.pc` is
-enough to satisfy the `libdbus-sys` build script.
+waiting for a CI round trip: `cargo check` does not link, so stub `.pc` files are
+enough to satisfy the `tss-esapi-sys` build script.
 
 ```bash
 rustup target add x86_64-unknown-linux-gnu
-printf 'Name: dbus\nDescription: stub\nVersion: 1.14.10\nLibs:\nCflags:\n' > /tmp/pc/dbus-1.pc
+mkdir -p /tmp/pc
+for lib in tss2-sys tss2-esys tss2-tctildr tss2-mu; do
+  printf 'Name: %s\nDescription: stub\nVersion: 4.1.3\nLibs:\nCflags:\n' "$lib" > "/tmp/pc/$lib.pc"
+done
 PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_PATH=/tmp/pc \
   cargo clippy -p multitop-vault --all-targets --all-features \
   --target x86_64-unknown-linux-gnu -- -D warnings

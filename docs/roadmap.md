@@ -92,8 +92,7 @@ Each is dated and sourced; the later ruling wins where two disagree.
   one).
 * **2026-10-10, H1 (`ba9093e`), dependency currency is a ratchet**
   (`GOH_DEPS_RATCHET=tools/deps_ratchet.txt`), not a plain gate; do not chase the
-  remaining duplicate crates to zero (all transitive; `secret-service` via
-  `keyring` holds the 0.10 crypto generation); do not bundle a lockfile refresh
+  remaining duplicate crates to zero (all transitive); do not bundle a lockfile refresh
   with a major move.
 * **Standing, enforced by their checks.** No minimum Rust version without a job
   that builds on it (`tools/check_msrv_claim.py`). Do not delete the agent's bin

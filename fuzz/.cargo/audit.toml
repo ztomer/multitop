@@ -9,11 +9,4 @@ quiet = false
 deny = ["warnings", "unmaintained", "unsound", "yanked"]
 
 [advisories]
-# 2026-10-17: zvariant, zvariant_derive and zbus_names unmaintained (merged into zbus 6.0.0).
-# Reached here via multitop -> multitop-vault -> zbus 5, held on Linux by secret-service 5.2.0
-# (zbus ^5); see the root .cargo/audit.toml. They go when vault moves to zbus 6.
-ignore = [
-    "RUSTSEC-2026-0370", # zvariant unmaintained: held by secret-service 5.2.0 (zbus ^5)
-    "RUSTSEC-2026-0371", # zbus_names unmaintained: held by secret-service 5.2.0 (zbus ^5)
-    "RUSTSEC-2026-0372", # zvariant_derive unmaintained: held by secret-service 5.2.0 (zbus ^5)
-]
+ignore = []
