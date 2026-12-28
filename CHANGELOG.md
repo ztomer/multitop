@@ -9,6 +9,8 @@ Entries from v0.34.2 to v0.46.2 are short: they were written from git history on
 
 ## Unreleased
 
+## v0.74.0 — Readings that say when they were not taken, one list of notices, a phone page that names what is over its limit, and a closed terminal window that no longer aborts the program _(2026-12-27)_
+
 ### Fixed — on Linux another program can no longer cut multitop off from the password store (MON.ZBUSADVISORY)
 
 The library that speaks D-Bus stopped reading at a message with a header field it did not know, so any local program
