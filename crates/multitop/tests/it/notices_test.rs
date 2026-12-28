@@ -166,6 +166,23 @@ fn the_list_names_the_subject_the_level_and_the_time() {
     }
 }
 
+/// The list was full: it says so, where the notices would have been.
+#[test]
+fn the_list_says_how_many_it_had_to_drop() {
+    let _keychain = isolate_keychain();
+    let mut app = app(&["alpha"]);
+    for n in 0..66 {
+        let topic = Topic::SavedPassword(format!("ann@host-{n}:22"));
+        app.say(About::App, topic, Level::Information, format!("notice {n}"));
+    }
+    app.say_of_host(7, Topic::Interval, Level::Error, "of no host".into());
+    assert_eq!(app.notices.all().len(), 64);
+    press(&mut app, &[KeyCode::Char('n'), KeyCode::End]);
+    let end = screen(&mut app, 80, 24);
+    assert!(end.contains("notice 2 "), "the oldest there is:\n{end}");
+    assert!(end.contains("2 older notices dropped unread"), "{end}");
+}
+
 /// It was a line in every panel: with three hosts, three times.
 #[test]
 fn a_notice_about_the_app_is_drawn_once_whatever_is_on_screen() {

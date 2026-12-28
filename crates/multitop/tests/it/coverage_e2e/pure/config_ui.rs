@@ -161,3 +161,16 @@ fn agent_dims_minimum() {
     assert!(dims.0 >= multitop::ui::MIN_AGENT_COLS);
     assert!(dims.1 >= multitop::ui::MIN_AGENT_ROWS);
 }
+
+/// With the screen closed there is nothing to draw, and nothing is read.
+#[test]
+fn a_closed_settings_screen_reads_no_notice() {
+    let _keychain = multitop::password_store::lock_for_test();
+    multitop::password_store::enable_mock_store();
+    let app = multitop::app::App::new(Vec::new());
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(40, 12)).unwrap();
+    let mut read = vec![0];
+    term.draw(|f| read = multitop::config_ui::draw(f, &app))
+        .unwrap();
+    assert_eq!(read, Vec::<usize>::new());
+}

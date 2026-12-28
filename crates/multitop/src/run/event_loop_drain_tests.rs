@@ -1,6 +1,6 @@
 //! `drain_messages`: what one select poll applies, and where it stops.
 
-use super::drain_messages;
+use super::{drain_messages, refit_to_notices, AgentDims, Size};
 use crate::app::App;
 use crate::app::Msg;
 use crate::config::Server;
@@ -39,4 +39,30 @@ fn a_poll_drains_up_to_its_budget_and_leaves_the_rest() {
         3,
         "the budget's worth applied, the rest left queued"
     );
+}
+
+/// A notice that a message brought takes its rows from the panels at once, and
+/// one that takes none asks for nothing. Without a size there is nothing to fit.
+#[test]
+fn a_notice_from_a_message_refits_the_panels() {
+    use crate::notices::{About, Level, Topic};
+    let mut app = App::new(vec![Server {
+        host: "a".to_string(),
+        ..Server::blank(crate::config::Origin::Servers)
+    }]);
+    let started = |size: std::io::Result<Size>, app: &App| {
+        let (tx, _rx) = tokio::sync::watch::channel((0, 0));
+        let at = super::grid(app, size.as_ref().copied().unwrap_or_default());
+        AgentDims::new(tx, &size, at)
+    };
+    let mut known = started(Ok(Size::new(80, 24)), &app);
+    let mut unknown = started(Err(std::io::Error::other("no ioctl")), &app);
+    assert!(!refit_to_notices(&mut known, &mut app));
+    let before = known.current();
+
+    app.say(About::App, Topic::Banner, Level::Warning, "wide");
+    assert!(!refit_to_notices(&mut unknown, &mut app));
+    assert!(refit_to_notices(&mut known, &mut app));
+    assert_eq!(known.current(), (before.0, before.1 - 1));
+    assert!(!refit_to_notices(&mut known, &mut app));
 }

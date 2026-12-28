@@ -1,6 +1,7 @@
 //! Password and server management: types, actions, tests.
 
 mod actions;
+pub(crate) mod outcome;
 mod types;
 
 #[cfg(test)]

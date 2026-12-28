@@ -218,22 +218,17 @@ mod tests {
         let mut dims = AgentDims::new::<std::io::Error>(tx, &Ok(size(120, 40)), grid(2));
         rx.borrow_and_update();
 
-        // The grid quantises in principle, so a different terminal size can
-        // land on the same agent size and must not be republished. Searched
-        // rather than hardcoded, and skipped when this build's mapping happens
-        // to be injective over the range -- the assertion below is the point,
-        // not the search.
-        let same = (1..24)
-            .flat_map(|dw| (0..24).map(move |dh| (120 + dw, 40 + dh)))
-            .find(|&(w, h)| ui::agent_dims(size(w, h), 2) == dims.current());
-        if let Some((w, h)) = same {
-            assert_eq!(
-                dims.refresh(size(w, h), grid(2)),
-                None,
-                "a size that draws identically was republished"
-            );
-            assert!(!rx.has_changed().unwrap());
-        }
+        // Three rows more, and the app's notices take them.
+        let strip = Grid {
+            strip: 3,
+            ..grid(2)
+        };
+        assert_eq!(
+            dims.refresh(size(120, 43), strip),
+            None,
+            "a size that draws identically was republished"
+        );
+        assert!(!rx.has_changed().unwrap());
     }
 
     /// The panel count feeds the size as much as the terminal does: three

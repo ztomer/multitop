@@ -6,7 +6,7 @@ use tokio::sync::mpsc::Sender;
 use crate::app::{App, ListEdit, Msg};
 use crate::config::Server;
 use crate::notices::{About, Level, Topic};
-use crate::passwords::PasswordAction;
+use crate::passwords::{outcome, PasswordAction};
 use crate::run::Tasks;
 
 /// Write the server list, rebuild the panels from it, and retire what the
@@ -169,31 +169,13 @@ fn on_delete(panel: usize, app: &mut App) {
     let result = crate::password_store::delete(&app.panels[panel].server);
     let vault_error = app
         .vault_unlocked_mut()
-        .and_then(|unlocked| unlocked.remove_password(&key).err());
+        .and_then(|unlocked| unlocked.remove_password(&key).err())
+        .map(|e| e.to_string());
     app.panels[panel].sudo_password = None;
     app.panels[panel].password_saved = false;
     app.panels[panel].external_password = false;
     app.panels[panel].lookup = crate::panel::CredentialLookup::Answered;
-    let (level, text) = match (&result, &vault_error) {
-        (Ok(()), None) => (
-            Level::Information,
-            "Saved password removed; this host now has none.".to_string(),
-        ),
-        // Named separately, because a password still in the vault is
-        // a password that will come back, and the user has to know
-        // that rather than believe it is gone.
-        (Ok(()), Some(e)) => (
-            Level::Error,
-            format!(
-                "Removed from the credential store, but NOT from the vault: {e}. \
-                 It will be used again until the vault entry is removed."
-            ),
-        ),
-        (Err(error), _) => (
-            Level::Error,
-            format!("Could not remove saved password: {error}"),
-        ),
-    };
+    let (level, text) = outcome::password_removed(&result, vault_error.as_deref());
     app.say_in_settings(Topic::SavedPassword(key), level, text);
 }
 
@@ -306,24 +288,12 @@ fn on_save(
                 &SecretString::new(password.clone().into_boxed_str()),
             )
             .err()
+            .map(|e| e.to_string())
     });
     if let Some(manager) = app.password_manager.as_mut() {
         manager.resume_upgrade = false;
     }
-    let (level, text) = match (&result, &vault_error) {
-        (Ok(()), None) => (
-            Level::Information,
-            "Password saved securely in system credential store.".to_string(),
-        ),
-        (Ok(()), Some(e)) => (
-            Level::Error,
-            format!("Saved to the credential store, but NOT to the vault: {e}"),
-        ),
-        (Err(error), _) => (
-            Level::Error,
-            format!("Password kept for this session; save failed: {error}"),
-        ),
-    };
+    let (level, text) = outcome::password_saved(&result, vault_error.as_deref());
     app.say_in_settings(Topic::SavedPassword(key), level, text);
     // Saving the first password is the moment a vault becomes worth
     // having, so offer to create one here rather than expecting the

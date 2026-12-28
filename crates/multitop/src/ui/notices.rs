@@ -123,14 +123,14 @@ fn wrapped(notice: &Notice, width: usize) -> Vec<Row> {
         .map(|part| part.iter().collect::<String>())
         .collect::<Vec<_>>()
         .join(" ");
-    let mut rows: Vec<Row> = crate::layout::wrap_words(&broken, room)
+    crate::layout::wrap_words(&broken, room)
         .into_iter()
-        .map(Row::plain)
-        .collect();
-    if let Some(first) = rows.first_mut() {
-        first.sign = Some(notice.level);
-    }
-    rows
+        .enumerate()
+        .map(|(row, text)| Row {
+            sign: (row == 0).then_some(notice.level),
+            ..Row::plain(text)
+        })
+        .collect()
 }
 
 /// Those of the notices at `ranked` that fit whole into `budget` rows, and when
