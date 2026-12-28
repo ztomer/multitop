@@ -15,6 +15,10 @@
 //! `exec/pump`, `proc`, `proc_sys`, `proc_disk`, `fetch`, `sys`, `sys_temps`,
 //! `tty_reply` and `monitor`.
 
+// Linked into multitop, whose full-screen view a printing macro would break or, once the terminal
+// is gone, abort: see crates/multitop/src/lib.rs.
+#![deny(clippy::print_stdout, clippy::print_stderr, clippy::dbg_macro)]
+
 pub mod adapt;
 pub mod chrome;
 pub mod color;

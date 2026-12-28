@@ -201,9 +201,9 @@ async fn the_agent_passes_again_only_after_the_tick() {
     let counter = Arc::clone(&opened);
     let agent = tokio::spawn(async move {
         let mut open = opener(Some(300), counter);
-        // The loop's exit code is the task's output: a healthy agent never returns, and the
-        // abort below ends it, so there is no code to read -- but it is not thrown away here.
-        run(&servers, &cache, now, &mut open).await
+        // What the loop returns is the task's output: a healthy agent never returns, and the
+        // abort below ends it, so there is nothing to read -- but it is not thrown away here.
+        run(&servers, &cache, now, &mut open, None, &mut |_: &str| ()).await
     });
     // The first pass runs at once.
     tokio::task::yield_now().await;
@@ -259,6 +259,38 @@ fn the_agent_picks_up_a_replaced_binary() {
     assert!(
         replaced(&binary, Some(started)),
         "the agent did not notice the binary was replaced"
+    );
+}
+
+/// **THE LOOP SAYS ITS LOG THROUGH THE CALLER, AND ENDS WITH THE BINARY TO
+/// HAND OVER TO.** The program is replaced while the first pass is open.
+#[tokio::test(start_paused = true)]
+async fn the_loop_ends_with_the_binary_that_replaced_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = dir.path().join("multitop");
+    std::fs::write(&binary, b"the old one").unwrap();
+    let mut first = opener(Some(300), Arc::new(AtomicUsize::new(0)));
+    let mut open = |host: &Server| {
+        let later = SystemTime::now() + Duration::from_secs(5);
+        let program = std::fs::File::options().write(true).open(&binary).unwrap();
+        program.set_modified(later).unwrap();
+        first(host)
+    };
+    let mut said = Vec::new();
+    let new = run(
+        &[server("198.51.100.5")],
+        &cache(&dir),
+        now,
+        &mut open,
+        Some(binary.clone()),
+        &mut |line: &str| said.push(line.to_string()),
+    )
+    .await;
+    assert_eq!(new, binary);
+    assert!(said[0].contains("198.51.100.5 · "), "{said:?}");
+    assert_eq!(
+        said.last().map(String::as_str),
+        Some("the installed binary was replaced: this agent is now the new one")
     );
 }
 

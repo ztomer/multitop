@@ -138,6 +138,13 @@ A cut or doubled paste was answered with a piece of itself, which could be a pie
 lengths crashed the app; it gets the same sentence. `multitop --serve` no longer repeats a piece of a hand-written
 token either.
 
+### Changed — code under the full-screen view cannot print (MON.PRINTGATE)
+
+A printing macro that ran while multitop held the terminal wrote over the frame, and once the terminal was gone it
+ended the program. That was fixed by hand twice. clippy refuses `println!`, `eprintln!` and `dbg!` now in every
+library multitop is built from. `--serve`, `--ops-poll`, `--ops-agent` and `--ops-frame`, which print and have no
+view, are part of the program itself.
+
 ### Changed — the Android check shares the everyday build's libraries (MON.ONEBUILDSET)
 
 The guarded multitop the phone's end-to-end test drives had a cargo profile of its own, and with it a second copy of

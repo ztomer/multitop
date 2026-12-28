@@ -43,6 +43,7 @@ mod narrow_and_failing_test;
 mod no_real_process_action_test;
 mod notices_test;
 mod one_prompt_test;
+mod ops_agent_hand_over_test;
 mod ops_live_test;
 mod ops_view_e2e;
 mod panel_e2e_test;

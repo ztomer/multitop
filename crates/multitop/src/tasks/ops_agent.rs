@@ -29,10 +29,7 @@
 use std::collections::HashMap;
 use std::future::Future;
 use std::ops::DerefMut;
-#[cfg(unix)]
-use std::os::unix::process::CommandExt;
-use std::path::Path;
-use std::process::ExitCode;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -156,37 +153,39 @@ impl Log {
 /// The agent's loop: a pass, the tick's wait, and again.
 ///
 /// It does not return while the agent is healthy: the agent runs until it is
-/// stopped. It returns when the installed binary has been replaced under it
-/// and the new one could not be started - the one failure the agent cannot
-/// go on with.
-pub async fn run<S, R, W, F, Fut>(
+/// stopped. It returns when `binary`, the program it was started from, has
+/// been replaced under it, and what it returns is the one to hand over to.
+///
+/// `say` is given each line of the log. This library runs under the
+/// full-screen view and prints nothing itself (lib.rs); the binary does.
+pub async fn run<S, R, W, F, Fut, P>(
     servers: &[Server],
     cache: &Cache,
     now: fn() -> i64,
     open: &mut F,
-) -> ExitCode
+    binary: Option<PathBuf>,
+    say: &mut P,
+) -> PathBuf
 where
+    P: FnMut(&str),
     F: FnMut(&Server) -> Fut,
     Fut: Future<Output = Result<S, String>>,
     S: DerefMut<Target = Client<R, W>>,
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin,
 {
-    let binary = std::env::current_exe().ok();
     let started = binary.as_deref().and_then(stamp_of);
     let mut log = Log::default();
     loop {
         let cycle = cycle(servers, cache, now, open).await;
         for line in log.news(&cycle, now()) {
-            println!("{line}");
+            say(&line);
         }
         // The binary was replaced under this agent: hand over to the new
         // one, so the estate is read by the binary that is installed.
-        if let Some(binary) = binary.as_deref() {
-            if replaced(binary, started) {
-                println!("the installed binary was replaced: this agent is now the new one");
-                return hand_over(binary);
-            }
+        if let Some(new) = binary.as_ref().filter(|b| replaced(b, started)) {
+            say("the installed binary was replaced: this agent is now the new one");
+            return new.clone();
         }
         tokio::time::sleep(cycle.wait).await;
     }
@@ -212,42 +211,16 @@ pub fn replaced(binary: &Path, started: Option<SystemTime>) -> bool {
     stamp_of(binary).is_some_and(|now| now != started)
 }
 
-/// Hand this process over to the binary that is now installed.
-///
-/// `exec` REPLACES this process, so the launchd job keeps its identity and
-/// the estate is read by the new binary from the next tick. `exec` only
-/// returns when it failed - and then the agent cannot go on as the thing
-/// the operator installed, so it says so and lets launchd try again.
-/// Windows (MON.WINDOWS, best effort, untested) has no `exec`: the new binary runs as a
-/// child and this process exits with its status, so whatever supervises it still sees one
-/// agent that ends when the installed one ends.
-#[cfg(windows)]
-fn hand_over(binary: &Path) -> ExitCode {
-    match multitop_spawn::command(binary).arg("--ops-agent").status() {
-        Ok(status) if status.success() => ExitCode::SUCCESS,
-        Ok(_) => ExitCode::FAILURE,
-        Err(err) => {
-            eprintln!("[Error] the new binary could not be run: {err}");
-            ExitCode::FAILURE
-        }
-    }
-}
-
-#[cfg(unix)]
-fn hand_over(binary: &Path) -> ExitCode {
-    let err = multitop_spawn::command(binary).arg("--ops-agent").exec();
-    eprintln!("[Error] the new binary could not be run: {err}");
-    ExitCode::FAILURE
-}
-
-/// The agent, over ssh.
-pub async fn run_real(servers: &[Server], cache: &Cache) -> ExitCode {
+/// The agent, over ssh. Returns the binary to hand over to, as [`run`] does.
+pub async fn run_real<P: FnMut(&str)>(servers: &[Server], cache: &Cache, say: &mut P) -> PathBuf {
     let mut open = |server: &Server| {
         let server = server.clone();
         let cache = cache.clone();
         async move { pass::open_ssh(server, &cache).await }
     };
-    run(servers, cache, crate::tasks::ops_poll::now_epoch, &mut open).await
+    let now = crate::tasks::ops_poll::now_epoch;
+    let binary = std::env::current_exe().ok();
+    run(servers, cache, now, &mut open, binary, say).await
 }
 
 #[cfg(test)]

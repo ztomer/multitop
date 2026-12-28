@@ -11,7 +11,7 @@
 use serde_json::json;
 
 use super::*;
-use crate::ops::cache::{Cache, Raw, RawSnapshot};
+use multitop::ops::cache::{Cache, Raw, RawSnapshot};
 
 const NOW: i64 = 1_790_170_000;
 
@@ -23,7 +23,7 @@ fn server() -> config::Server {
         port: 22,
         user: "ztomer".into(),
         mcp: Some("/srv/media_server/bin/mcp_host --root /srv/media_server".into()),
-        ..config::Server::blank(crate::config::Origin::Servers)
+        ..config::Server::blank(multitop::config::Origin::Servers)
     }
 }
 
@@ -35,7 +35,7 @@ fn answer() -> RawSnapshot {
         at: NOW - 12,
         rule_every_s: 450,
         sampled_every_s: 450,
-        catalogue: crate::mcp::catalogue::Catalogue::Listed { ttl_s: 3_600 },
+        catalogue: multitop::mcp::catalogue::Catalogue::Listed { ttl_s: 3_600 },
         health: Raw::Value(json!({"checks": [
             {"instance": "media_server", "check": "native:check_disk_space", "ok": true, "rc": 0, "ms": 128, "ts": NOW - 600, "age_s": 600, "age": "10 min ago"},
         ], "oldest_age_s": 600, "oldest_age": "10 min ago",
@@ -58,7 +58,7 @@ fn answer() -> RawSnapshot {
 fn cached(dir: &std::path::Path) -> (PathBuf, Cache) {
     let config_path = dir.join("config.toml");
     let cache = Cache::beside(&config_path);
-    let key = crate::ops::cache::host_key(&server());
+    let key = multitop::ops::cache::host_key(&server());
     cache.write(&key, &answer()).expect("the answer is kept");
     (config_path, cache)
 }
@@ -182,6 +182,20 @@ fn serve_refuses_a_token_it_cannot_keep() {
         None,
     );
     assert_eq!(code, ExitCode::FAILURE);
+}
+
+/// The whole start runs - the token, the certificate, the runtime, the state -
+/// and a port that another program holds ends it with a failure, not a hang.
+#[test]
+fn serve_ends_when_its_port_is_taken() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let config = dir.path().join("config.toml");
+    let other = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+    let addr = other.local_addr().expect("its address").to_string();
+    let token = dir.path().join("serve-token");
+    let code = serve_headless(&addr, Some(token.clone()), &config, vec![], None);
+    assert_eq!(code, ExitCode::FAILURE);
+    assert!(token.exists(), "it got as far as its token");
 }
 
 // ---------------------------------------------------------------- --ops-frame

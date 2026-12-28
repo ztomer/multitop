@@ -6,11 +6,18 @@
 //! poll is a JOB - it was bound to the Ops view, so
 //! it ran only while a human was watching, and the estate's fingerprint
 //! tools fired 0.3 a day while the shared tools fired 87.
+//!
+//! A module of the BINARY, not of the library: these modes print, and what
+//! runs under the full-screen view must not. lib.rs denies the printing
+//! macros for the whole library, so a mode that prints belongs here.
 
+#[cfg(unix)]
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use crate::config;
+use multitop::config;
+use multitop::tasks::ops_agent;
 
 /// The `--serve` address: `:8080`, `8080` and `127.0.0.1:8080` all mean the
 /// loopback port; anything else must parse as a socket address.
@@ -46,9 +53,9 @@ pub fn serve_headless(
     let cfg = config::load(config_path).unwrap_or_else(|_| config::Config {
         servers: servers.clone(),
         theme: initial_theme,
-        upgrade_history_lines: crate::config::DEFAULT_UPGRADE_HISTORY_LINES,
+        upgrade_history_lines: multitop::config::DEFAULT_UPGRADE_HISTORY_LINES,
         history_lines_raised_from: None,
-        banner_style: crate::layout::BannerStyle::default(),
+        banner_style: multitop::layout::BannerStyle::default(),
         plaintext_passwords: vec![],
         alert_cpu: None,
         alert_mem: None,
@@ -64,13 +71,13 @@ pub fn serve_headless(
     };
     // Any failure -- the CSPRNG, a file, its mode -- REFUSES to serve rather than
     // falling back to a weaker token or to plain HTTP on a LAN bind.
-    let token_path = token_file.unwrap_or_else(|| crate::serve_token::default_path(config_path));
+    let token_path = token_file.unwrap_or_else(|| multitop::serve_token::default_path(config_path));
     let to_tty = std::io::IsTerminal::is_terminal(&std::io::stderr());
-    let ready = match crate::serve_start::prepare(
+    let ready = match multitop::serve_start::prepare(
         addr,
         &token_path,
         to_tty,
-        crate::pairing::route_source,
+        multitop::pairing::route_source,
     ) {
         Ok(r) => r,
         Err(e) => {
@@ -90,9 +97,10 @@ pub fn serve_headless(
         }
     };
     let code = runtime.block_on(async move {
-        let live =
-            std::sync::Arc::new(tokio::sync::RwLock::new(crate::server::LiveState::default()));
-        let app_state = crate::server::AppState {
+        let live = std::sync::Arc::new(tokio::sync::RwLock::new(
+            multitop::server::LiveState::default(),
+        ));
+        let app_state = multitop::server::AppState {
             live: live.clone(),
             token: ready.token,
             servers: servers.clone(),
@@ -100,8 +108,8 @@ pub fn serve_headless(
         };
         // Sort for collectors
         let sort = multitop_agent::SortBy::Cpu;
-        crate::server::spawn_collectors(servers, &live, sort);
-        crate::server::serve(addr, app_state, ready.tls).await
+        multitop::server::spawn_collectors(servers, &live, sort);
+        multitop::server::serve(addr, app_state, ready.tls).await
     });
     match code {
         Ok(()) => ExitCode::SUCCESS,
@@ -123,7 +131,7 @@ pub fn serve_headless(
 /// the next pass opens a fresh session. The exit code is the outcome - a
 /// host that could not be reached is a failure the operator has to see.
 pub fn ops_poll_pass(servers: &[config::Server], config_path: &Path) -> ExitCode {
-    let cache = crate::ops::cache::Cache::beside(config_path);
+    let cache = multitop::ops::cache::Cache::beside(config_path);
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -135,15 +143,15 @@ pub fn ops_poll_pass(servers: &[config::Server], config_path: &Path) -> ExitCode
         }
     };
     let code = runtime.block_on(async {
-        let pass = crate::ops::pass::run_real(
+        let pass = multitop::ops::pass::run_real(
             servers,
             &cache,
-            crate::tasks::ops_poll::now_epoch(),
-            crate::tasks::ops_poll::OPS_POLL,
+            multitop::tasks::ops_poll::now_epoch(),
+            multitop::tasks::ops_poll::OPS_POLL,
         )
         .await;
         for h in &pass.hosts {
-            println!("{} · {}", h.host, crate::ops::pass::said(h));
+            println!("{} · {}", h.host, multitop::ops::pass::said(h));
         }
         pass.complete()
     });
@@ -163,10 +171,11 @@ pub fn ops_poll_pass(servers: &[config::Server], config_path: &Path) -> ExitCode
 /// installs no interval at all, so there is no rate in this repo for the
 /// estate's cadence to move under.
 ///
-/// It runs until it is stopped, so the exit code is the outcome of the
-/// runtime it could not build, and nothing else.
+/// It runs until it is stopped or its binary is replaced, so the exit code
+/// is the outcome of the runtime it could not build, or of the new binary it
+/// could not start.
 pub fn ops_agent_run(servers: &[config::Server], config_path: &Path) -> ExitCode {
-    let cache = crate::ops::cache::Cache::beside(config_path);
+    let cache = multitop::ops::cache::Cache::beside(config_path);
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -177,7 +186,36 @@ pub fn ops_agent_run(servers: &[config::Server], config_path: &Path) -> ExitCode
             return ExitCode::FAILURE;
         }
     };
-    runtime.block_on(async { crate::tasks::ops_agent::run_real(servers, &cache).await })
+    let mut say = |line: &str| println!("{line}");
+    hand_over(&runtime.block_on(ops_agent::run_real(servers, &cache, &mut say)))
+}
+
+/// Hand this process over to the binary that is now installed.
+///
+/// `exec` REPLACES this process, so the launchd job keeps its identity and
+/// the estate is read by the new binary from the next tick. `exec` only
+/// returns when it failed - and then the agent cannot go on as the thing
+/// the operator installed, so it says so and lets launchd try again.
+/// Windows (MON.WINDOWS, best effort, untested) has no `exec`: the new binary runs as a
+/// child and this process exits with its status, so whatever supervises it still sees one
+/// agent that ends when the installed one ends.
+#[cfg(windows)]
+fn hand_over(binary: &Path) -> ExitCode {
+    match multitop_spawn::command(binary).arg("--ops-agent").status() {
+        Ok(status) if status.success() => ExitCode::SUCCESS,
+        Ok(_) => ExitCode::FAILURE,
+        Err(err) => {
+            eprintln!("[Error] the new binary could not be run: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(unix)]
+fn hand_over(binary: &Path) -> ExitCode {
+    let err = multitop_spawn::command(binary).arg("--ops-agent").exec();
+    eprintln!("[Error] the new binary could not be run: {err}");
+    ExitCode::FAILURE
 }
 
 #[cfg(test)]
@@ -227,22 +265,22 @@ pub fn ops_frame_lines(
 ) -> Result<Vec<String>, String> {
     let server = find_server(servers, host)
         .ok_or_else(|| format!("no host named `{host}` in the config"))?;
-    let cache = crate::ops::cache::Cache::beside(config_path);
-    let key = crate::ops::cache::host_key(server);
+    let cache = multitop::ops::cache::Cache::beside(config_path);
+    let key = multitop::ops::cache::host_key(server);
     let raw = cache
         .read(&key)
         .ok_or_else(|| format!("this client holds no answer for `{host}` yet"))?;
-    let snapshot = crate::ops::parse_snapshot(&raw);
-    let state = crate::ops::OpsState::Ready(Box::new(snapshot));
+    let snapshot = multitop::ops::parse_snapshot(&raw);
+    let state = multitop::ops::OpsState::Ready(Box::new(snapshot));
     // The frame, uncoloured: the picture is the glyph, and a checker reads
     // text.
     let pal = multitop_agent::palette_view::PaletteView::for_theme(&multitop_agent::color::PLAIN);
-    Ok(crate::ops::render::render(
-        &crate::ops::banner(server),
+    Ok(multitop::ops::render::render(
+        &multitop::ops::banner(server),
         &state,
         FRAME_COLS,
         FRAME_ROWS,
-        crate::tasks::ops_poll::now_epoch(),
+        multitop::tasks::ops_poll::now_epoch(),
         &pal,
     ))
 }

@@ -3,6 +3,10 @@
 //! Provides secure storage for sudo passwords with biometric unlock
 //! (Touch ID on macOS, fprintd on Linux) and password fallback.
 
+// Linked into multitop, whose full-screen view a printing macro would break or, once the terminal
+// is gone, abort: see crates/multitop/src/lib.rs.
+#![deny(clippy::print_stdout, clippy::print_stderr, clippy::dbg_macro)]
+
 pub mod api;
 pub mod crypto;
 pub mod format;

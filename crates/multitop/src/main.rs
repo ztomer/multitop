@@ -4,6 +4,8 @@
 // Cargo.toml note and tools/check_unsafe_scope.py).
 #![deny(unsafe_code)]
 
+mod headless;
+
 use multitop::{config, run, ssh};
 
 use std::path::{Path, PathBuf};
@@ -247,8 +249,6 @@ fn resolve_servers(
     Ok((servers, initial_theme))
 }
 
-/// The `--serve` address: `:8080`, `8080` and `127.0.0.1:8080` all mean the
-/// loopback port; anything else must parse as a socket address.
 fn main() -> ExitCode {
     let opts = match parse_cli(std::env::args().skip(1)) {
         Startup::Run(opts) => opts,
@@ -304,20 +304,20 @@ fn main() -> ExitCode {
     // the estate for nothing: it draws the answer this client's own poll
     // already found.
     if let Some(host) = opts.ops_frame.clone() {
-        return multitop::headless::ops_frame_pass(&servers, &config_path, &host);
+        return headless::ops_frame_pass(&servers, &config_path, &host);
     }
     // --ops-poll: one pass, and exit. --ops-agent: the poll in a loop,
     // paced by the cadence the estate publishes. It
     // runs until it is stopped.
     match opts.ops {
-        OpsMode::Pass => return multitop::headless::ops_poll_pass(&servers, &config_path),
-        OpsMode::Agent => return multitop::headless::ops_agent_run(&servers, &config_path),
+        OpsMode::Pass => return headless::ops_poll_pass(&servers, &config_path),
+        OpsMode::Agent => return headless::ops_agent_run(&servers, &config_path),
         OpsMode::Dashboard => {}
     }
 
     // --serve: headless HTTP companion reusing the MTOP pipeline.
     if let Some(addr) = opts.serve_addr.clone() {
-        return multitop::headless::serve_headless(
+        return headless::serve_headless(
             &addr,
             opts.serve_token_file,
             &config_path,

@@ -22,6 +22,10 @@
 //! `tokio::process::Command::new` everywhere but this crate (its own clippy.toml is the
 //! exemption), so a new bare spawn is a clippy error, not a habit.
 
+// Linked into multitop, whose full-screen view a printing macro would break or, once the terminal
+// is gone, abort: see crates/multitop/src/lib.rs.
+#![deny(clippy::print_stdout, clippy::print_stderr, clippy::dbg_macro)]
+
 use std::ffi::OsStr;
 #[cfg(unix)]
 use std::os::unix::ffi::OsStrExt;

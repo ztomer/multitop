@@ -26,11 +26,6 @@
       "reason": "attempt_once when ssh::spawn_exec cannot start the child (no ssh binary, or no agent executable for a local host): the suite always has both, and pointing MULTITOP_AGENT_EXE elsewhere would race every other test in the binary; the line it sends is spawn_failure's, tested in stream_tests"
     },
     {
-      "file": "crates/multitop/src/tasks/ops_agent.rs",
-      "text": "let err = multitop_spawn::command(binary).arg(\"--ops-agent\").exec();",
-      "reason": "hand_over's exec REPLACES the process (the launchd ops agent handing over to a newly installed binary): a test reaching it would become that binary; MON.SPAWNPATHPROBE only moved the line onto multitop_spawn::command"
-    },
-    {
       "file": "crates/vault/src/api/rewrap.rs",
       "text": "return Err(refused(\"built with other parameters or signature\"));",
       "reason": "check_rewrapped's guard on the header try_rewrap built itself (MON.VAULTKDFSTD): the exact-bytes check just before it has passed, so only a construction bug in try_rewrap reaches it; the damaged-temp, forged-key and crash tests cover the refusals disk trouble and forgery reach"
@@ -39,16 +34,6 @@
       "file": "crates/vault/src/api/rewrap.rs",
       "text": "return Err(refused(\"built around another key\"));",
       "reason": "check_rewrapped's guard on the header try_rewrap built itself (MON.VAULTKDFSTD): the exact-bytes check just before it has passed, so only a construction bug in try_rewrap reaches it; the damaged-temp, forged-key and crash tests cover the refusals disk trouble and forgery reach"
-    },
-    {
-      "file": "crates/multitop/src/headless.rs",
-      "text": "config: cfg,",
-      "reason": "serve_headless after its runtime starts (MON.PUSHRETIRE): the block that builds AppState, starts the collectors and serves until the process is stopped; no in-process test can enter it and return, so tests/it serve_tls_test drives the same AppState through serve_on in process and the Android ServeEndToEndTest runs the whole path as the binary, where this build's line counts do not reach; the refusals before it are tested in headless_tests"
-    },
-    {
-      "file": "crates/multitop/src/headless.rs",
-      "text": "crate::server::spawn_collectors(servers, &live, sort);",
-      "reason": "serve_headless after its runtime starts (MON.PUSHRETIRE): the block that builds AppState, starts the collectors and serves until the process is stopped; no in-process test can enter it and return, so tests/it serve_tls_test drives the same AppState through serve_on in process and the Android ServeEndToEndTest runs the whole path as the binary, where this build's line counts do not reach; the refusals before it are tested in headless_tests"
     },
     {
       "file": "crates/multitop/src/clipboard.rs",
