@@ -35,6 +35,7 @@ mod filter_scope_test;
 mod filtered_dims_test;
 mod graphs_test;
 mod handle_key_modals_test;
+mod headless_modes_test;
 #[path = "../live_ssh/mod.rs"]
 mod live_ssh;
 mod local_agent_test;
