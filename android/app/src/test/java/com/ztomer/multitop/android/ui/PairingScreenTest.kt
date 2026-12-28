@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performTextInput
 import com.ztomer.multitop.android.pairing.Fixtures
 import com.ztomer.multitop.android.pairing.PairingPayload
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +31,7 @@ class PairingScreenTest {
 
     private val printed = Fixtures.text("rust_server_pairing.txt").trim()
     private val pairing = (PairingPayload.parse(printed) as PairingPayload.Parsed).pairing
+    private val fingerprint = Copy.fingerprint(pairing.pin.hex)
     private val calls = mutableListOf<String>()
     private val actions =
         PairingActions(
@@ -60,13 +62,47 @@ class PairingScreenTest {
         assertEquals(listOf("submit:$printed", "cancel"), calls)
     }
 
+    private fun showPaired(justNow: Boolean) =
+        compose.setContent { PairingScreen(PairingState.Paired(pairing, justNow), actions, paired = { Text(HOSTS) }) {} }
+
+    private fun top(text: String): Float {
+        val node = compose.onNodeWithText(text).fetchSemanticsNode()
+        return node.positionInRoot.y
+    }
+
     @Test
-    fun pairedNamesTheHostAndTheFingerprintAndUnpairs() {
-        show(PairingState.Paired(pairing))
+    fun pairedNamesTheServerThenItsHostsAndUnpairs() {
+        showPaired(justNow = false)
         compose.onNodeWithText("✓ Paired to 203.0.113.20:8443").assertIsDisplayed()
-        compose.onNodeWithText(Copy.fingerprint(pairing.pin.hex)).assertExists()
+        compose.onNodeWithText(HOSTS).assertIsDisplayed()
+        compose.onNodeWithText(Copy.FINGERPRINT_DETAIL).assertDoesNotExist()
+        compose.onNodeWithText(fingerprint).assertDoesNotExist()
         compose.onNodeWithText(Copy.UNPAIR).performClick()
         assertEquals(listOf("unpair"), calls)
+    }
+
+    @Test
+    fun theFingerprintIsBehindPairingDetailsInFullAndBelowTheHosts() {
+        showPaired(justNow = false)
+        compose.onNodeWithText(Copy.DETAILS).performClick()
+        compose.onNodeWithText(fingerprint).performScrollTo()
+        compose.onNodeWithText(fingerprint).assertIsDisplayed()
+        assertEquals(FULL, fingerprint.removePrefix("sha256=").count { it in "0123456789abcdef" })
+        assertTrue(top(HOSTS) < top(fingerprint))
+        compose.onNodeWithText(Copy.HIDE_DETAILS).performScrollTo().performClick()
+        compose.onNodeWithText(fingerprint).assertDoesNotExist()
+    }
+
+    @Test
+    fun rightAfterPairingTheFingerprintStandsFirstAndInFullUntilItWasCompared() {
+        showPaired(justNow = true)
+        compose.onNodeWithText(Copy.FINGERPRINT_DETAIL).assertIsDisplayed()
+        compose.onNodeWithText(fingerprint).assertIsDisplayed()
+        assertTrue(top(fingerprint) < top(HOSTS))
+        compose.onNodeWithText(Copy.COMPARED).performClick()
+        compose.onNodeWithText(fingerprint).assertDoesNotExist()
+        compose.onNodeWithText(HOSTS).assertIsDisplayed()
+        compose.onNodeWithText(Copy.DETAILS).assertExists()
     }
 
     @Test
@@ -102,5 +138,7 @@ class PairingScreenTest {
 
     private companion object {
         const val SCANNER = "camera preview"
+        const val HOSTS = "the hosts"
+        const val FULL = 64
     }
 }

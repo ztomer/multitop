@@ -7,8 +7,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class HostsControllerTest {
-    private val one = Overview(HealthSummary(1, 1, 0, 0), emptyList())
-    private val two = Overview(HealthSummary(2, 2, 0, 0), emptyList())
+    private val one = Overview(HealthSummary(1, 1, 0, 0, 0), emptyList())
+    private val two = Overview(HealthSummary(2, 2, 0, 0, 0), emptyList())
 
     @Test
     fun `a read shows what it found, and a failure keeps the last overview it had`() {

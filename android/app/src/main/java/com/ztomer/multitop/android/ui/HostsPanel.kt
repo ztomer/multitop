@@ -9,7 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import com.ztomer.multitop.android.api.HealthSummary
 import com.ztomer.multitop.android.api.HostRow
+import com.ztomer.multitop.android.api.Over
 import com.ztomer.multitop.android.api.Overview
+import kotlin.math.roundToInt
 
 /**
  * The read-only view of the paired server: its own count (`/api/health`), then
@@ -91,31 +93,48 @@ object HostsCopy {
     fun failed(reason: String): String = "✗ Could not read the server: $reason"
 
     /**
-     * The server's count, never re-derived. ⚠ only when a host is breaching (the
-     * one fault); a host not read yet is a status (·), and ✓ only when every
-     * host was read and none breaches -- an unread host is never counted well.
+     * The server's count, never re-derived. ⚠ when a host is over a limit or
+     * cannot be reached, the two faults; a host not read yet is a status (·),
+     * and ✓ only when every host was read and none is over -- an unread host is
+     * never counted well.
      */
     fun summary(h: HealthSummary): String {
         if (h.total == 0) return NO_HOSTS
+        val unreachable = h.unreachable ?: 0
+        val waiting = h.unread - unreachable
         val glyph =
             when {
-                h.breaching > 0 -> "⚠"
+                h.breaching > 0 || unreachable > 0 -> "⚠"
                 h.unread > 0 -> "·"
                 else -> "✓"
             }
         val parts = mutableListOf("${h.healthy} healthy")
-        if (h.breaching > 0) parts += "${h.breaching} breaching"
-        if (h.unread > 0) parts += "${h.unread} not read yet"
+        if (h.breaching > 0) parts += "${h.breaching} over a limit"
+        if (unreachable > 0) parts += "$unreachable unreachable"
+        if (waiting > 0) parts += "$waiting not read yet"
         return "$glyph ${parts.joinToString(", ")} of ${h.total} ${if (h.total == 1) "host" else "hosts"}"
     }
 
+    /** A server too old to say what is over is worded with its own word for it, and its score. */
     fun row(r: HostRow): String =
         when {
             !r.reachable -> "✗ ${r.label}: unreachable"
             !r.hasReading || r.health == null -> "· ${r.label}: not read yet"
+            !r.over.isNullOrEmpty() -> "⚠ ${r.label}: ${over(r.over)}"
             r.breaching -> "⚠ ${r.label}: breaching, health ${r.health}/100"
             else -> "✓ ${r.label}: health ${r.health}/100"
         }
+
+    /** The worst of them by name, in the server's order, and how many more there are. */
+    private fun over(all: List<Over>): String {
+        val named = all.take(NAMED).joinToString(", ") { "${it.name} ${it.percent.roundToInt()}%" }
+        val more = all.size - NAMED
+        return if (more > 0) "$named and $more more" else named
+    }
+
+    private val Over.name: String get() = if (mount == null) what else "$what ($mount)"
+
+    private const val NAMED = 2
 }
 
 private const val ROW_GAP = 8

@@ -65,7 +65,7 @@ fun PairingScreen(
             when (state) {
                 PairingState.NotPaired -> NotPaired(actions)
                 PairingState.InProgress -> InProgress(actions, content)
-                is PairingState.Paired -> Paired(state.pairing, actions, paired)
+                is PairingState.Paired -> Paired(state, actions, paired)
                 is PairingState.Failed -> Failed(state.reason, actions)
             }
         }
@@ -108,21 +108,40 @@ private fun InProgress(
     }
 }
 
+/**
+ * The hosts are what the page is opened for, so they come first and the
+ * certificate is behind its button. The one time it has to be compared, right
+ * after the pairing, it stands first and in full until the person has answered.
+ */
 @Composable
 private fun Paired(
-    pairing: Pairing,
+    state: PairingState.Paired,
     actions: PairingActions,
     paired: @Composable (Pairing) -> Unit,
 ) {
-    Headline(Copy.paired(pairing))
+    var comparing by rememberSaveable { mutableStateOf(state.justNow) }
+    var details by rememberSaveable { mutableStateOf(false) }
+    Headline(Copy.paired(state.pairing))
+    if (comparing) {
+        Fingerprint(state.pairing)
+        Button(onClick = { comparing = false }) { Text(Copy.COMPARED) }
+    }
+    paired(state.pairing)
+    if (!comparing) {
+        OutlinedButton(onClick = { details = !details }) { Text(if (details) Copy.HIDE_DETAILS else Copy.DETAILS) }
+        if (details) Fingerprint(state.pairing)
+    }
+    OutlinedButton(onClick = actions.unpair) { Text(Copy.UNPAIR) }
+}
+
+@Composable
+private fun Fingerprint(pairing: Pairing) {
     Body(Copy.FINGERPRINT_DETAIL)
     Text(
         Copy.fingerprint(pairing.pin.hex),
         style = MaterialTheme.typography.bodyLarge,
         fontFamily = FontFamily.Monospace,
     )
-    paired(pairing)
-    OutlinedButton(onClick = actions.unpair) { Text(Copy.UNPAIR) }
 }
 
 @Composable
@@ -150,6 +169,9 @@ object Copy {
     const val PAIR_PASTED = "Pair"
     const val CANCEL = "Cancel"
     const val FINGERPRINT_DETAIL = "Certificate fingerprint -- compare it with the sha256= line multitop --serve printed:"
+    const val COMPARED = "It is the same"
+    const val DETAILS = "↓ Pairing details"
+    const val HIDE_DETAILS = "↑ Hide pairing details"
     const val UNPAIR = "Unpair"
     const val TRY_AGAIN = "Try again"
     const val BACK = "Back"

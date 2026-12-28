@@ -32,7 +32,7 @@ class PairingControllerTest {
         controller.begin()
         assertEquals(PairingState.InProgress, controller.state)
         controller.submit(printed)
-        assertEquals(PairingState.Paired(pairing), controller.state)
+        assertEquals(PairingState.Paired(pairing, justNow = true), controller.state)
         assertEquals(PairingState.Paired(pairing), PairingController(store()).state)
     }
 

@@ -17,8 +17,10 @@ sealed interface PairingState {
     /** The person is scanning or pasting a pairing string. */
     data object InProgress : PairingState
 
+    /** [justNow]: by the string that was just scanned or pasted, not from the store. */
     data class Paired(
         val pairing: Pairing,
+        val justNow: Boolean = false,
     ) : PairingState
 
     data class Failed(
@@ -77,7 +79,7 @@ class PairingController(
     private fun stored(pairing: Pairing): PairingState =
         try {
             store.save(pairing)
-            PairingState.Paired(pairing)
+            PairingState.Paired(pairing, justNow = true)
         } catch (e: IOException) {
             PairingState.Failed("the pairing could not be saved: ${e.message}")
         } catch (e: GeneralSecurityException) {
